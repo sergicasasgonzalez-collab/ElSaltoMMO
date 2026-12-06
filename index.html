@@ -803,7 +803,7 @@
         quote: "«¡Por menos de cien monedas te ofendo, viajero! ...Bueno, vale, regateemos un poco más.»"
       },
       {
-        art: "🧦 carpet · 3€",
+        art: "🧦 🕌 · 3€",
         title: "2. El lote de tres euros para el hotel",
         text: "Tras tanto tira y afloja en el zoco, consigues llevarte la tetera de latón, una alfombra enrollada y unas pantuflas sospechosamente cómodas para el hotel por tres euros.",
         quote: "«Tres euros por tetera, alfombra y pantuflas. Negocio redondo... hasta que llegas a la habitación.»"
@@ -890,7 +890,7 @@
     }
 
     function sanitizeKey(str) {
-      return String(str || "anon").replace(/[.#$/\[\]]/g, "_").slice(0, 40);
+      return String(str || "anon").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 40);
     }
 
     function escapeHtml(str) {
@@ -1058,7 +1058,8 @@
       const fields = ["apiKey", "authDomain", "databaseURL", "projectId", "storageBucket", "messagingSenderId", "appId"];
       const updated = { ...readConfigInputs() };
       for (const key of fields) {
-        const match = text.match(new RegExp(`${key}\s*[:=]\s*["']([^"']+)["']`));
+        const regex = new RegExp(key + "\\s*[:=]\\s*[\"']([^\"']+)[\"']");
+        const match = text.match(regex);
         if (match && match[1]) {
           updated[key] = match[1].trim();
         }
@@ -1091,7 +1092,6 @@
         if (!firebase.apps.length) {
           firebase.initializeApp(cfg);
         } else {
-          // Si cambia la databaseURL, usamos una instancia con nombre único
           const appName = "elsaltommo_" + sanitizeKey(cfg.databaseURL);
           const existing = firebase.apps.find(a => a.name === appName);
           const app = existing || firebase.initializeApp(cfg, appName);
@@ -1295,7 +1295,6 @@
         const lootGold = 6 + Math.floor(Math.random() * 10);
         state.player.hp = Math.max(0, state.player.hp - dmg);
         if (state.player.hp <= 0) {
-          // Deseo del elfito: reaparece en Villa Robledal
           state.player.zoneId = "villa_robledal";
           state.player.x = 10;
           state.player.y = 10;
@@ -1403,7 +1402,6 @@
       if (state.db && state.connected) {
         state.db.ref(`trades/${sanitizeKey(targetId)}`).push(offerPayload);
       } else {
-        // Fallback local si no hay red
         state.player.gold += goldAmount;
         if (sentItem) state.player.inventory.push(sentItem);
       }
@@ -1417,7 +1415,6 @@
     function handleIncomingTradeOffer(snap) {
       const offer = snap.val();
       if (!offer || offer.fromId === state.playerId) return;
-      // Aceptación directa inmediata en misma casilla o entrega directa
       if (offer.gold > 0) {
         state.player.gold += Number(offer.gold);
       }
