@@ -526,21 +526,30 @@
             <div>
               <div class="muted" style="font-size:11px;">Tipo / Brocha</div>
               <select id="selBrocha" onchange="sincronizarBrocha()">
-                <option value="camino">Camino (camino)</option>
-                <option value="casa">Casa / Cantina (casa)</option>
-                <option value="muro">Muro (muro)</option>
-                <option value="portal">Portal (portal)</option>
-                <option value="bosque">Bosque (bosque)</option>
-                <option value="duna">Duna (duna)</option>
-                <option value="hierba">Hierba (hierba)</option>
+                <option value="camino">Camino (transitable)</option>
+                <option value="casa">Casa / Cantina (solo puerta)</option>
+                <option value="muro">Muro (infranqueable)</option>
+                <option value="portal">Portal (transitable)</option>
+                <option value="bosque">Bosque (transitable)</option>
+                <option value="duna">Duna (transitable)</option>
+                <option value="hierba">Hierba (transitable)</option>
                 <option value="auto">Borrar edición (auto)</option>
               </select>
             </div>
-            <div style="flex:1; min-width:150px;">
+            <div>
+              <div class="muted" style="font-size:11px;">Puerta (si es Casa)</div>
+              <select id="selPuertaCasa">
+                <option value="sur">Sur (abajo)</option>
+                <option value="norte">Norte (arriba)</option>
+                <option value="este">Este (derecha)</option>
+                <option value="oeste">Oeste (izquierda)</option>
+              </select>
+            </div>
+            <div style="flex:1; min-width:140px;">
               <div class="muted" style="font-size:11px;">Nombre puntual (opcional, ej. Plaza)</div>
               <input id="inpTituloCasilla" type="text" placeholder="Ej. Plaza del pueblo" style="width:100%;" />
             </div>
-            <div style="flex:1; min-width:150px;">
+            <div style="flex:1; min-width:140px;">
               <div class="muted" style="font-size:11px;">Ruta imagen (opcional, ej. img/plaza.webp)</div>
               <input id="inpImgCasilla" type="text" placeholder="img/casilla.webp" style="width:100%;" />
             </div>
@@ -1055,9 +1064,80 @@
       moverA(nx, ny);
     }
 
+    function puertaDeCasa(zId, x, y) {
+      var ed = EDICIONES_MAPA[zId + ":" + x + "," + y];
+      if (ed && ed.puerta) return ed.puerta;
+      return "sur";
+    }
+
+    function vectorPuerta(dir) {
+      if (dir === "norte") return [0, -1];
+      if (dir === "sur") return [0, 1];
+      if (dir === "este") return [1, 0];
+      if (dir === "oeste") return [-1, 0];
+      return [0, 1];
+    }
+
+    function puedeMoverDeA(zId, ox, oy, dx, dy) {
+      if (dx < 0 || dx > 19 || dy < 0 || dy > 19) {
+        return { ok: false, motivo: "Límite del mapa." };
+      }
+      if (ox === dx && oy === dy) return { ok: true };
+
+      var tipoOrigen = tipoCasilla(zId, ox, oy);
+      var tipoDestino = tipoCasilla(zId, dx, dy);
+
+      // 1. Si ya estamos DENTRO de una casa, NO se puede atravesar: solo se puede salir por su puerta
+      if (tipoOrigen === "cantina") {
+        var puertaOri = puertaDeCasa(zId, ox, oy);
+        var vOri = vectorPuerta(puertaOri);
+        var salidaX = ox + vOri[0];
+        var salidaY = oy + vOri[1];
+        if (dx !== salidaX || dy !== salidaY) {
+          return {
+            ok: false,
+            motivo: "No puedes atravesar las paredes de la casa. Su puerta da al " + puertaOri.toUpperCase() + "."
+          };
+        }
+      }
+
+      // 2. El destino es un muro: siempre infranqueable
+      if (tipoDestino === "wall") {
+        return {
+          ok: false,
+          motivo: "El muro bloquea el paso: es infranqueable."
+        };
+      }
+
+      // 3. El destino es una casa: solo se puede entrar desde la casilla a la que da su puerta
+      if (tipoDestino === "cantina") {
+        var puertaDest = puertaDeCasa(zId, dx, dy);
+        var vDest = vectorPuerta(puertaDest);
+        var entradaX = dx + vDest[0];
+        var entradaY = dy + vDest[1];
+        if (ox !== entradaX || oy !== entradaY) {
+          return {
+            ok: false,
+            motivo: "Casa cerrada por ese lado. Solo puedes entrar por su puerta (cara " + puertaDest.toUpperCase() + ")."
+          };
+        }
+      }
+
+      return { ok: true };
+    }
+
     function moverA(nx, ny) {
-      yo.x = Math.max(0, Math.min(19, nx));
-      yo.y = Math.max(0, Math.min(19, ny));
+      var tx = Math.max(0, Math.min(19, nx));
+      var ty = Math.max(0, Math.min(19, ny));
+      var check = puedeMoverDeA(yo.zona, yo.x, yo.y, tx, ty);
+      if (!check.ok) {
+        var infoEl = document.getElementById("lblCasillaInfo");
+        if (infoEl) infoEl.textContent = "Paso bloqueado: " + check.motivo;
+        logMensaje("Movimiento", check.motivo);
+        return;
+      }
+      yo.x = tx;
+      yo.y = ty;
       var z = ZONAS[yo.zona];
       if (z.portal && yo.x === z.portal[0] && yo.y === z.portal[1]) {
         cambiarZona(yo.zona === "villa" ? "bosque" : "villa");
@@ -1186,8 +1266,9 @@
       var coordKey = yo.zona + ":" + yo.x + "," + yo.y;
       var edActual = EDICIONES_MAPA[coordKey] || null;
       var codigo = obtenerCodigoEscena(yo.zona, yo.x, yo.y, t);
+      var puertaInfo = t === "cantina" ? (" (Puerta: " + puertaDeCasa(yo.zona, yo.x, yo.y).toUpperCase() + ")") : "";
       var basePuntoNombre = t === "cantina"
-        ? "Casa / Cantina de " + z.nombre
+        ? ("Casa / Cantina de " + z.nombre + puertaInfo)
         : (t === "portal"
           ? "Portal de paso en " + z.nombre
           : (t === "wall"
@@ -1578,10 +1659,14 @@
         return;
       }
 
+      var puertaSel = document.getElementById("selPuertaCasa");
+      var puertaVal = (brocha === "casa" && puertaSel && puertaSel.value) ? puertaSel.value : "";
+
       EDICIONES_MAPA[key] = {
         tipo: brocha,
         titulo: tituloVal,
-        src: imgVal
+        src: imgVal,
+        puerta: puertaVal
       };
 
       if (tituloVal || imgVal) {
@@ -1668,7 +1753,8 @@
           var esYo = (yo.x === x && yo.y === y);
           var esEditada = Boolean(EDICIONES_MAPA[(yo.zona || "villa") + ":" + x + "," + y]);
           var marca = esYo ? "@" : (t === "cantina" ? "C" : (t === "portal" ? "P" : (t === "wall" ? "#" : (t === "tree" ? "T" : (t === "path" ? "." : "")))));
-          html += '<div class="cell ' + t + (esYo ? ' me' : '') + (esEditada ? ' custom-edited' : '') + '" onclick="irCasilla(' + x + ',' + y + ')">' + marca + '</div>';
+          var tipCasilla = "(" + x + "," + y + ") · " + t + (t === "cantina" ? (" · puerta " + puertaDeCasa(yo.zona, x, y)) : (t === "wall" ? " · infranqueable" : ""));
+          html += '<div class="cell ' + t + (esYo ? ' me' : '') + (esEditada ? ' custom-edited' : '') + '" title="' + tipCasilla + '" onclick="irCasilla(' + x + ',' + y + ')">' + marca + '</div>';
         }
       }
       document.getElementById("grid20").innerHTML = html;
