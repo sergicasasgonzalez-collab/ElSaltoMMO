@@ -247,7 +247,7 @@
         <button type="button" onclick="probarConexionDb()">Probar BD</button>
       </div>
       <div id="dbDetalleMsg" class="muted" style="margin-top:6px;">
-        Pega la URL de tu Realtime Database (ej. https://...firebaseio.com) para guardar y leer partidas reales en la nube. Si no pones URL, sigue funcionando en local.
+        Conectada por defecto a tu base de datos de ElSaltoMMO. Puedes cambiar la URL si quieres o pulsar Probar BD.
       </div>
     </div>
 
@@ -511,14 +511,21 @@
     var DB_CONFIG_KEY = "elsaltommo_db_url_v6";
     var dbUrlActiva = "";
 
+    var DB_URL_POR_DEFECTO = "https://elsaltommo-default-rtdb.europe-west1.firebasedatabase.app";
+
     function cargarConfigDb() {
+      var saved = "";
       try {
-        var saved = localStorage.getItem(DB_CONFIG_KEY) || "";
-        dbUrlActiva = saved.trim().replace(/\/+$/, "");
-        var inp = document.getElementById("inpDbUrl");
-        if (inp && dbUrlActiva) inp.value = dbUrlActiva;
+        saved = localStorage.getItem(DB_CONFIG_KEY) || "";
       } catch (e) {}
-      refrescarEstadoDb();
+      var limpia = (saved || DB_URL_POR_DEFECTO).trim().replace(/\/+$/, "");
+      if (limpia && !/^https?:\/\//i.test(limpia)) {
+        limpia = "https://" + limpia;
+      }
+      dbUrlActiva = limpia;
+      var inp = document.getElementById("inpDbUrl");
+      if (inp) inp.value = dbUrlActiva;
+      refrescarEstadoDb("BD configurada: " + dbUrlActiva);
     }
 
     function guardarConfigDb() {
