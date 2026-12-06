@@ -187,6 +187,10 @@
         <input id="inpNombre" type="text" value="TuristaAladin" maxlength="20" />
       </div>
       <div>
+        <div class="muted">Pass</div>
+        <input id="inpPass" type="password" placeholder="Tu pass" maxlength="30" />
+      </div>
+      <div>
         <div class="muted">Estilo inicial</div>
         <select id="selEstilo">
           <option value="Regateador">Regateador (+oro en tratos y botin)</option>
@@ -195,10 +199,11 @@
         </select>
       </div>
       <div style="align-self:flex-end;">
-        <button class="main" type="button" onclick="entrarMundo()">Entrar al Mundo</button>
+        <button class="main" type="button" onclick="entrarMundo()">Login y Entrar</button>
         <button type="button" onclick="abrirIntro()">Ver Intro (Zoco y Elfito)</button>
       </div>
     </div>
+    <div id="loginMsg" class="muted" style="margin-bottom:8px;">Introduce nombre y pass para guardar y recuperar tu partida en este navegador.</div>
 
     <div id="introBox" class="subbox hidden">
       <div class="row" style="justify-content:space-between;">
@@ -457,24 +462,86 @@
       document.getElementById("introFrase").textContent = item.f;
     }
 
+    var claveCuentaActiva = "";
+
+    function claveDeCuenta(nombre, pass) {
+      return "elsaltommo_cuenta_" + encodeURIComponent(nombre.toLowerCase()) + "_" + encodeURIComponent(pass);
+    }
+
+    function guardarPartida() {
+      if (!claveCuentaActiva) return;
+      try {
+        var logEl = document.getElementById("chatLog");
+        var payload = {
+          nombre: yo.nombre,
+          estilo: yo.estilo,
+          zona: yo.zona,
+          x: yo.x,
+          y: yo.y,
+          hp: yo.hp,
+          oro: yo.oro,
+          mochila: yo.mochila,
+          historialLog: logEl ? logEl.innerHTML : ""
+        };
+        localStorage.setItem(claveCuentaActiva, JSON.stringify(payload));
+      } catch (e) {}
+    }
+
     function entrarMundo() {
       var inp = document.getElementById("inpNombre");
+      var inpP = document.getElementById("inpPass");
       var sel = document.getElementById("selEstilo");
-      yo.nombre = (inp && inp.value ? inp.value.trim() : "") || "TuristaAladin";
-      yo.estilo = sel && sel.value ? sel.value : "Regateador";
-      yo.zona = "villa";
-      yo.x = 10;
-      yo.y = 10;
-      yo.hp = 100;
-      yo.oro = yo.estilo === "Regateador" ? 35 : 25;
+      var msgEl = document.getElementById("loginMsg");
+      var nombre = (inp && inp.value ? inp.value.trim() : "") || "TuristaAladin";
+      var pass = inpP && inpP.value ? inpP.value : "";
+
+      if (!pass) {
+        if (msgEl) msgEl.textContent = "Escribe una pass para hacer login y guardar tu progreso.";
+        if (inpP) inpP.focus();
+        return;
+      }
+
+      var clave = claveDeCuenta(nombre, pass);
+      var guardada = null;
+      try {
+        var raw = localStorage.getItem(clave);
+        if (raw) guardada = JSON.parse(raw);
+      } catch (e) {}
+
+      claveCuentaActiva = clave;
       document.getElementById("screenLogin").classList.add("hidden");
       document.getElementById("screenJuego").classList.remove("hidden");
-      document.getElementById("chatLog").innerHTML = "";
-      pintarTodo();
-      logMensaje("Elfito", "«Vale, " + yo.nombre + " (" + yo.estilo + "), ya estás dentro. Recuerda: no mueres nunca, solo vuelves a Villa Robledal.»");
+
+      if (guardada) {
+        yo.nombre = guardada.nombre || nombre;
+        yo.estilo = guardada.estilo || (sel && sel.value ? sel.value : "Regateador");
+        yo.zona = ZONAS[guardada.zona] ? guardada.zona : "villa";
+        yo.x = typeof guardada.x === "number" ? guardada.x : 10;
+        yo.y = typeof guardada.y === "number" ? guardada.y : 10;
+        yo.hp = typeof guardada.hp === "number" ? guardada.hp : 100;
+        yo.oro = typeof guardada.oro === "number" ? guardada.oro : 25;
+        yo.mochila = Array.isArray(guardada.mochila) && guardada.mochila.length ? guardada.mochila : ["Tetera de 3 EUR", "Alfombra de 3 EUR", "Pantuflas de hotel"];
+        document.getElementById("chatLog").innerHTML = guardada.historialLog || "";
+        pintarTodo();
+        logMensaje("Elfito", "«¡Has vuelto, " + yo.nombre + "! Tu progreso de hoy seguía aquí guardado.»");
+      } else {
+        yo.nombre = nombre;
+        yo.estilo = sel && sel.value ? sel.value : "Regateador";
+        yo.zona = "villa";
+        yo.x = 10;
+        yo.y = 10;
+        yo.hp = 100;
+        yo.oro = yo.estilo === "Regateador" ? 35 : 25;
+        yo.mochila = ["Tetera de 3 EUR", "Alfombra de 3 EUR", "Pantuflas de hotel"];
+        document.getElementById("chatLog").innerHTML = "";
+        pintarTodo();
+        logMensaje("Elfito", "«Vale, " + yo.nombre + " (" + yo.estilo + "), ya estás dentro. Recuerda: no mueres nunca, solo vuelves a Villa Robledal.»");
+      }
+      guardarPartida();
     }
 
     function salirMundo() {
+      guardarPartida();
       document.getElementById("screenJuego").classList.add("hidden");
       document.getElementById("screenLogin").classList.remove("hidden");
     }
@@ -520,6 +587,7 @@
         return;
       }
       pintarTodo();
+      guardarPartida();
     }
 
     function cambiarZona(zId) {
@@ -530,6 +598,7 @@
       mostrarNivel(2);
       pintarTodo();
       logMensaje("Viaje", "Cruzas hacia " + ZONAS[zId].nombre + " (" + ZONAS[zId].continente + ").");
+      guardarPartida();
     }
 
     function accionCasilla() {
@@ -561,6 +630,7 @@
           logMensaje("Aventura", "En " + z.nombre + " encajas -" + dano + " HP pero sacas +" + botin + " oro.");
         }
       }
+      guardarPartida();
     }
 
     function regatearObjeto() {
@@ -575,6 +645,7 @@
       pintarTodo();
       document.getElementById("msgComercio").textContent = "Regateaste por " + coste + " oro y te llevaste: " + pieza + ".";
       logMensaje("Zoco", yo.nombre + " regatea y suma «" + pieza + "» a su mochila.");
+      guardarPartida();
     }
 
     function comerciarOro() {
@@ -613,6 +684,7 @@
       var log = document.getElementById("chatLog");
       log.appendChild(div);
       log.scrollTop = log.scrollHeight;
+      guardarPartida();
     }
 
     function obtenerCodigoEscena(zId, x, y, t) {
