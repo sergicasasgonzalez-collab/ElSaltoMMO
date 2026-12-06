@@ -236,20 +236,7 @@
     </div>
     <div id="loginMsg" class="muted" style="margin-bottom:8px;">Introduce nombre y pass para guardar y recuperar tu partida en este navegador.</div>
 
-    <div class="subbox">
-      <div class="row" style="justify-content:space-between;">
-        <strong>Base de Datos Real (Firebase Realtime Database)</strong>
-        <span id="dbEstadoBadge" class="db-status warn">BD: Local + Lista para URL</span>
-      </div>
-      <div class="row" style="margin-top:8px;">
-        <input id="inpDbUrl" type="text" placeholder="https://TU-PROYECTO-default-rtdb.firebaseio.com" style="flex:1; min-width:260px;" />
-        <button type="button" onclick="guardarConfigDb()">Conectar BD</button>
-        <button type="button" onclick="probarConexionDb()">Probar BD</button>
-      </div>
-      <div id="dbDetalleMsg" class="muted" style="margin-top:6px;">
-        Conectada por defecto a tu base de datos de ElSaltoMMO. Puedes cambiar la URL si quieres o pulsar Probar BD.
-      </div>
-    </div>
+
 
     <div id="introBox" class="subbox hidden">
       <div class="row" style="justify-content:space-between;">
@@ -514,17 +501,11 @@
     var DB_URL_POR_DEFECTO = "https://elsaltommo-default-rtdb.europe-west1.firebasedatabase.app";
 
     function cargarConfigDb() {
-      var saved = "";
-      try {
-        saved = localStorage.getItem(DB_CONFIG_KEY) || "";
-      } catch (e) {}
-      var limpia = (saved || DB_URL_POR_DEFECTO).trim().replace(/\/+$/, "");
+      var limpia = (DB_URL_POR_DEFECTO || "").trim().replace(/\/+$/, "");
       if (limpia && !/^https?:\/\//i.test(limpia)) {
         limpia = "https://" + limpia;
       }
       dbUrlActiva = limpia;
-      var inp = document.getElementById("inpDbUrl");
-      if (inp) inp.value = dbUrlActiva;
       refrescarEstadoDb("BD configurada: " + dbUrlActiva);
     }
 
