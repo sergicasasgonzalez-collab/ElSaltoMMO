@@ -168,6 +168,37 @@
       color: #93c5fd;
       margin: 4px 0;
     }
+    .db-bar {
+      background: #0f1724;
+      border: 1px solid #2b3e5c;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-top: 12px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .db-status {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #1c283b;
+      color: #cbd5e1;
+      border: 1px solid #364b6e;
+    }
+    .db-status.ok {
+      background: #123322;
+      color: #86efac;
+      border-color: #266b45;
+    }
+    .db-status.warn {
+      background: #3b2b10;
+      color: #fde68a;
+      border-color: #855e19;
+    }
   </style>
 </head>
 <body>
@@ -204,6 +235,21 @@
       </div>
     </div>
     <div id="loginMsg" class="muted" style="margin-bottom:8px;">Introduce nombre y pass para guardar y recuperar tu partida en este navegador.</div>
+
+    <div class="subbox">
+      <div class="row" style="justify-content:space-between;">
+        <strong>Base de Datos Real (Firebase Realtime Database)</strong>
+        <span id="dbEstadoBadge" class="db-status warn">BD: Local + Lista para URL</span>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <input id="inpDbUrl" type="text" placeholder="https://TU-PROYECTO-default-rtdb.firebaseio.com" style="flex:1; min-width:260px;" />
+        <button type="button" onclick="guardarConfigDb()">Conectar BD</button>
+        <button type="button" onclick="probarConexionDb()">Probar BD</button>
+      </div>
+      <div id="dbDetalleMsg" class="muted" style="margin-top:6px;">
+        Pega la URL de tu Realtime Database (ej. https://...firebaseio.com) para guardar y leer partidas reales en la nube. Si no pones URL, sigue funcionando en local.
+      </div>
+    </div>
 
     <div id="introBox" class="subbox hidden">
       <div class="row" style="justify-content:space-between;">
@@ -462,29 +508,166 @@
       document.getElementById("introFrase").textContent = item.f;
     }
 
+    var DB_CONFIG_KEY = "elsaltommo_db_url_v6";
+    var dbUrlActiva = "";
+
+    function cargarConfigDb() {
+      try {
+        var saved = localStorage.getItem(DB_CONFIG_KEY) || "";
+        dbUrlActiva = saved.trim().replace(/\/+$/, "");
+        var inp = document.getElementById("inpDbUrl");
+        if (inp && dbUrlActiva) inp.value = dbUrlActiva;
+      } catch (e) {}
+      refrescarEstadoDb();
+    }
+
+    function guardarConfigDb() {
+      var inp = document.getElementById("inpDbUrl");
+      var val = (inp && inp.value ? inp.value.trim() : "").replace(/\/+$/, "");
+      if (val && !/^https?:\/\//i.test(val)) {
+        val = "https://" + val;
+      }
+      dbUrlActiva = val;
+      try {
+        localStorage.setItem(DB_CONFIG_KEY, dbUrlActiva);
+      } catch (e) {}
+      refrescarEstadoDb();
+      if (dbUrlActiva) {
+        document.getElementById("dbDetalleMsg").textContent = "URL guardada: " + dbUrlActiva + ". Al hacer login se sincronizara con la base de datos.";
+      } else {
+        document.getElementById("dbDetalleMsg").textContent = "URL vacia: usando guardado local en el navegador.";
+      }
+    }
+
+    function refrescarEstadoDb(textoExtra) {
+      var badge1 = document.getElementById("dbEstadoBadge");
+      var badge2 = document.getElementById("dbJuegoBadge");
+      var syncInfo = document.getElementById("dbSyncInfo");
+      if (dbUrlActiva) {
+        if (badge1) { badge1.textContent = "BD: Conectada"; badge1.className = "db-status ok"; }
+        if (badge2) { badge2.textContent = "BD: Online"; badge2.className = "db-status ok"; }
+        if (syncInfo) syncInfo.textContent = textoExtra || ("Base de datos: " + dbUrlActiva);
+      } else {
+        if (badge1) { badge1.textContent = "BD: Modo Local"; badge1.className = "db-status warn"; }
+        if (badge2) { badge2.textContent = "BD: Modo Local"; badge2.className = "db-status warn"; }
+        if (syncInfo) syncInfo.textContent = textoExtra || "Modo local activo (anade URL de BD en el inicio para nube real)";
+      }
+    }
+
+    function rutaJugadorDb(nombre, pass) {
+      var segNombre = encodeURIComponent((nombre || "viajero").trim().toLowerCase());
+      var segPass = encodeURIComponent(pass || "nopass");
+      return dbUrlActiva + "/jugadores/" + segNombre + "_" + segPass + ".json";
+    }
+
+    function probarConexionDb() {
+      var msg = document.getElementById("dbDetalleMsg");
+      if (!dbUrlActiva) {
+        if (msg) msg.textContent = "Primero pega una URL de Firebase Realtime Database y pulsa Conectar BD.";
+        return;
+      }
+      if (msg) msg.textContent = "Probando conexion con " + dbUrlActiva + "...";
+      fetch(dbUrlActiva + "/jugadores.json?shallow=true")
+        .then(function(res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .then(function() {
+          refrescarEstadoDb("Conexion BD OK");
+          if (msg) msg.textContent = "Conexion correcta con la base de datos en la nube.";
+        })
+        .catch(function(err) {
+          refrescarEstadoDb("Error de conexion BD");
+          if (msg) msg.textContent = "No se pudo conectar a la BD (" + err.message + "). Revisa la URL y reglas de lectura/escritura.";
+        });
+    }
+
+    function construirPayloadPartida() {
+      var logEl = document.getElementById("chatLog");
+      return {
+        nombre: yo.nombre,
+        estilo: yo.estilo,
+        zona: yo.zona,
+        x: yo.x,
+        y: yo.y,
+        hp: yo.hp,
+        oro: yo.oro,
+        mochila: yo.mochila,
+        historialLog: logEl ? logEl.innerHTML : "",
+        actualizadoEn: new Date().toISOString()
+      };
+    }
+
+    function aplicarPayloadPartida(guardada, nombreFallback, estiloFallback) {
+      yo.nombre = guardada.nombre || nombreFallback;
+      yo.estilo = guardada.estilo || estiloFallback;
+      yo.zona = ZONAS[guardada.zona] ? guardada.zona : "villa";
+      yo.x = typeof guardada.x === "number" ? guardada.x : 10;
+      yo.y = typeof guardada.y === "number" ? guardada.y : 10;
+      yo.hp = typeof guardada.hp === "number" ? guardada.hp : 100;
+      yo.oro = typeof guardada.oro === "number" ? guardada.oro : 25;
+      yo.mochila = Array.isArray(guardada.mochila) && guardada.mochila.length ? guardada.mochila : ["Tetera de 3 EUR", "Alfombra de 3 EUR", "Pantuflas de hotel"];
+      if (typeof guardada.historialLog === "string") {
+        document.getElementById("chatLog").innerHTML = guardada.historialLog;
+      }
+    }
+
+    function sincronizarDesdeDb() {
+      if (!dbUrlActiva || !cuentaNombreActual) return;
+      refrescarEstadoDb("Leyendo de BD...");
+      fetch(rutaJugadorDb(cuentaNombreActual, cuentaPassActual))
+        .then(function(res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .then(function(data) {
+          if (data && typeof data === "object") {
+            aplicarPayloadPartida(data, cuentaNombreActual, yo.estilo);
+            pintarTodo();
+            try {
+              if (claveCuentaActiva) localStorage.setItem(claveCuentaActiva, JSON.stringify(data));
+            } catch (e) {}
+            refrescarEstadoDb("Sincronizado con BD");
+            logMensaje("BD", "Partida cargada desde la base de datos.");
+          } else {
+            refrescarEstadoDb("BD lista (sin registro previo)");
+          }
+        })
+        .catch(function() {
+          refrescarEstadoDb("BD sin respuesta (usando local)");
+        });
+    }
+
     var claveCuentaActiva = "";
+    var cuentaNombreActual = "";
+    var cuentaPassActual = "";
 
     function claveDeCuenta(nombre, pass) {
       return "elsaltommo_cuenta_" + encodeURIComponent(nombre.toLowerCase()) + "_" + encodeURIComponent(pass);
     }
 
-    function guardarPartida() {
+    function guardarPartida(forzarAviso) {
       if (!claveCuentaActiva) return;
+      var payload = construirPayloadPartida();
       try {
-        var logEl = document.getElementById("chatLog");
-        var payload = {
-          nombre: yo.nombre,
-          estilo: yo.estilo,
-          zona: yo.zona,
-          x: yo.x,
-          y: yo.y,
-          hp: yo.hp,
-          oro: yo.oro,
-          mochila: yo.mochila,
-          historialLog: logEl ? logEl.innerHTML : ""
-        };
         localStorage.setItem(claveCuentaActiva, JSON.stringify(payload));
       } catch (e) {}
+
+      if (dbUrlActiva && cuentaNombreActual) {
+        if (forzarAviso) refrescarEstadoDb("Guardando en BD...");
+        fetch(rutaJugadorDb(cuentaNombreActual, cuentaPassActual), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        })
+          .then(function(res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            refrescarEstadoDb("Guardado en BD");
+          })
+          .catch(function() {
+            refrescarEstadoDb("Guardado local (sin red BD)");
+          });
+      }
     }
 
     function entrarMundo() {
@@ -509,24 +692,19 @@
       } catch (e) {}
 
       claveCuentaActiva = clave;
+      cuentaNombreActual = nombre;
+      cuentaPassActual = pass;
       document.getElementById("screenLogin").classList.add("hidden");
       document.getElementById("screenJuego").classList.remove("hidden");
 
+      var estiloDef = sel && sel.value ? sel.value : "Regateador";
       if (guardada) {
-        yo.nombre = guardada.nombre || nombre;
-        yo.estilo = guardada.estilo || (sel && sel.value ? sel.value : "Regateador");
-        yo.zona = ZONAS[guardada.zona] ? guardada.zona : "villa";
-        yo.x = typeof guardada.x === "number" ? guardada.x : 10;
-        yo.y = typeof guardada.y === "number" ? guardada.y : 10;
-        yo.hp = typeof guardada.hp === "number" ? guardada.hp : 100;
-        yo.oro = typeof guardada.oro === "number" ? guardada.oro : 25;
-        yo.mochila = Array.isArray(guardada.mochila) && guardada.mochila.length ? guardada.mochila : ["Tetera de 3 EUR", "Alfombra de 3 EUR", "Pantuflas de hotel"];
-        document.getElementById("chatLog").innerHTML = guardada.historialLog || "";
+        aplicarPayloadPartida(guardada, nombre, estiloDef);
         pintarTodo();
         logMensaje("Elfito", "«¡Has vuelto, " + yo.nombre + "! Tu progreso de hoy seguía aquí guardado.»");
       } else {
         yo.nombre = nombre;
-        yo.estilo = sel && sel.value ? sel.value : "Regateador";
+        yo.estilo = estiloDef;
         yo.zona = "villa";
         yo.x = 10;
         yo.y = 10;
@@ -537,8 +715,14 @@
         pintarTodo();
         logMensaje("Elfito", "«Vale, " + yo.nombre + " (" + yo.estilo + "), ya estás dentro. Recuerda: no mueres nunca, solo vuelves a Villa Robledal.»");
       }
+      refrescarEstadoDb();
       guardarPartida();
+      if (dbUrlActiva) {
+        sincronizarDesdeDb();
+      }
     }
+
+    cargarConfigDb();
 
     function salirMundo() {
       guardarPartida();
