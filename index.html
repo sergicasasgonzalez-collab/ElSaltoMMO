@@ -114,6 +114,30 @@
       font-style: italic;
       margin: 8px 0;
     }
+    .level1-banner {
+      background: linear-gradient(135deg, #1b283d 0%, #271e38 100%);
+      border: 2px solid #f59e0b;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .level1-code {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: #fbbf24;
+      font-family: "Courier New", monospace;
+    }
+    .level1-sub {
+      font-size: 13px;
+      color: #dbeafe;
+      margin-top: 2px;
+    }
   </style>
 </head>
 <body>
@@ -174,6 +198,30 @@
       <div class="row">
         <button type="button" onclick="abrirIntro()">Intro</button>
         <button type="button" onclick="salirMundo()">Salir</button>
+      </div>
+    </div>
+
+    <div id="nivel1Box" class="level1-banner">
+      <div>
+        <div class="muted" style="text-transform:uppercase; font-size:11px; letter-spacing:1px;">Nivel 1 · Escena / Localizacion Actual</div>
+        <div id="n1Codigo" class="level1-code">camino001</div>
+        <div id="n1Detalle" class="level1-sub">Villa Robledal · Sendero principal del pueblo</div>
+      </div>
+      <div class="row">
+        <button id="tab1" type="button" onclick="mostrarNivel(1)">Nivel 1: Escena</button>
+      </div>
+    </div>
+
+    <div id="panelN1" class="subbox hidden" style="margin-bottom:12px;">
+      <h3>Nivel 1 · Tu Personaje en la Escena</h3>
+      <p id="n1Descripcion" class="muted"></p>
+      <div class="row" style="margin-top:8px;">
+        <button type="button" onclick="moverA(yo.x, yo.y - 1)">Norte (W)</button>
+        <button type="button" onclick="moverA(yo.x, yo.y + 1)">Sur (S)</button>
+        <button type="button" onclick="moverA(yo.x - 1, yo.y)">Oeste (A)</button>
+        <button type="button" onclick="moverA(yo.x + 1, yo.y)">Este (D)</button>
+        <button class="main" type="button" onclick="accionCasilla()">Actuar aqui</button>
+        <button type="button" onclick="mostrarNivel(2)">Ver Mapa 20x20</button>
       </div>
     </div>
 
@@ -382,9 +430,11 @@
     }
 
     function mostrarNivel(n) {
+      document.getElementById("panelN1").classList.toggle("hidden", n !== 1);
       document.getElementById("panelN2").classList.toggle("hidden", n !== 2);
       document.getElementById("panelN3").classList.toggle("hidden", n !== 3);
       document.getElementById("panelN4").classList.toggle("hidden", n !== 4);
+      document.getElementById("tab1").className = n === 1 ? "main" : "";
       document.getElementById("tab2").className = n === 2 ? "main" : "";
       document.getElementById("tab3").className = n === 3 ? "main" : "";
       document.getElementById("tab4").className = n === 4 ? "main" : "";
@@ -515,6 +565,29 @@
       log.scrollTop = log.scrollHeight;
     }
 
+    function obtenerCodigoEscena(zId, x, y, t) {
+      var prefijo = zId === "villa" ? "camino" : (zId === "bosque" ? "bosque" : "duna");
+      if (t === "cantina") prefijo = "cantina";
+      else if (t === "portal") prefijo = "portal";
+      var num = (y * 20 + x + 1);
+      var pad = num < 10 ? "00" + num : (num < 100 ? "0" + num : String(num));
+      return prefijo + pad;
+    }
+
+    function actualizarNivel1(z, t) {
+      var codeEl = document.getElementById("n1Codigo");
+      var detEl = document.getElementById("n1Detalle");
+      var descEl = document.getElementById("n1Descripcion");
+      if (!codeEl || !detEl || !descEl) return;
+      var codigo = obtenerCodigoEscena(yo.zona, yo.x, yo.y, t);
+      var lugarTxt = t === "cantina"
+        ? "Cantina de " + z.nombre
+        : (t === "portal" ? "Portal dimensional en " + z.nombre : z.nombre);
+      codeEl.textContent = codigo;
+      detEl.textContent = lugarTxt + " · Casilla (" + yo.x + ", " + yo.y + ") · " + yo.nombre + " (" + yo.estilo + ")";
+      descEl.textContent = "Estas en [" + codigo + "] dentro de " + lugarTxt + (z.segura ? " (zona segura)." : " (zona hostil: cuidado con la vida, el elfito te devuelve a la villa).");
+    }
+
     function pintarTodo() {
       var z = ZONAS[yo.zona] || ZONAS.villa;
       var html = "";
@@ -535,7 +608,10 @@
       document.getElementById("lblHp").textContent = "HP " + yo.hp + "/100";
       document.getElementById("lblOro").textContent = "Oro " + yo.oro;
       document.getElementById("btnAccionPrincipal").textContent = z.accionTxt;
-      document.getElementById("lblCasillaInfo").textContent = "Estas en " + z.nombre + " (" + yo.x + ", " + yo.y + "). Haz clic en el mapa o usa los botones.";
+      var casillaActualTipo = tipoCasilla(yo.zona, yo.x, yo.y);
+      var codigoActual = obtenerCodigoEscena(yo.zona, yo.x, yo.y, casillaActualTipo);
+      actualizarNivel1(z, casillaActualTipo);
+      document.getElementById("lblCasillaInfo").textContent = "Escena [" + codigoActual + "] en " + z.nombre + " (" + yo.x + ", " + yo.y + "). Haz clic en el mapa o usa los botones.";
       document.getElementById("mochilaTxt").textContent = "Mochila: " + yo.mochila.join(" · ");
     }
   </script>
