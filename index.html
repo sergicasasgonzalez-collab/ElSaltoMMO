@@ -386,7 +386,7 @@
         <button type="button" onclick="abrirIntro()">Ver Intro (Zoco y Elfito)</button>
       </div>
     </div>
-    <div id="loginMsg" class="muted" style="margin-bottom:8px;">Introduce nombre y pass para guardar y recuperar tu partida en este navegador. (Tip: usa <strong>Master</strong> o activa el modo Master dentro del juego para editar el mapa).</div>
+    <div id="loginMsg" class="muted" style="margin-bottom:8px;">Introduce nombre y pass para guardar y recuperar tu partida en este navegador.</div>
 
 
 
@@ -416,7 +416,6 @@
         <span id="lblOro" class="pill"></span>
       </div>
       <div class="row">
-        <button type="button" onclick="activarPerfilMaster()">Modo Master</button>
         <button type="button" onclick="abrirIntro()">Intro</button>
         <button type="button" onclick="salirMundo()">Salir</button>
       </div>
@@ -992,8 +991,10 @@
       }
       refrescarEstadoDb();
       guardarPartida();
-      if (nombre.toLowerCase() === "master" || nombre.toLowerCase() === "admin") {
+      if (nombre.toLowerCase() === "admin") {
         activarPerfilMaster(true);
+      } else {
+        desactivarPerfilMaster();
       }
       if (dbUrlActiva) {
         sincronizarDesdeDb();
@@ -1502,22 +1503,39 @@
       } catch (e) {}
     }
 
+    function esPerfilAdminAutorizado() {
+      return Boolean(cuentaNombreActual && cuentaNombreActual.trim().toLowerCase() === "admin");
+    }
+
+    function desactivarPerfilMaster() {
+      esMasterActivo = false;
+      pintarAlClicActivo = false;
+      var lbl = document.getElementById("lblPintarEstado");
+      if (lbl) lbl.textContent = "OFF";
+      var panel = document.getElementById("panelMaster");
+      if (panel) panel.classList.add("hidden");
+    }
+
     function activarPerfilMaster(silencioso) {
+      if (!esPerfilAdminAutorizado()) {
+        desactivarPerfilMaster();
+        return;
+      }
       esMasterActivo = true;
       var panel = document.getElementById("panelMaster");
       if (panel) panel.classList.remove("hidden");
       var jugEl = document.getElementById("lblJugador");
-      if (jugEl && jugEl.textContent.indexOf("[MASTER]") === -1) {
-        jugEl.textContent = jugEl.textContent + " [MASTER]";
+      if (jugEl && jugEl.textContent.indexOf("[ADMIN]") === -1) {
+        jugEl.textContent = jugEl.textContent + " [ADMIN]";
       }
       if (!silencioso) {
-        logMensaje("Master", "Modo Administrador activado. Ya puedes editar casillas del mapa y moderar.");
+        logMensaje("Admin", "Modo Administrador activado para el perfil Admin.");
       }
       pintarTodo();
     }
 
     function toggleModoPintar() {
-      if (!esMasterActivo) activarPerfilMaster(true);
+      if (!esMasterActivo || !esPerfilAdminAutorizado()) return;
       pintarAlClicActivo = !pintarAlClicActivo;
       var lbl = document.getElementById("lblPintarEstado");
       if (lbl) lbl.textContent = pintarAlClicActivo ? "ON" : "OFF";
@@ -1541,7 +1559,7 @@
     }
 
     function aplicarBrochaCasilla(tx, ty) {
-      if (!esMasterActivo) activarPerfilMaster(true);
+      if (!esMasterActivo || !esPerfilAdminAutorizado()) return;
       var key = yo.zona + ":" + tx + "," + ty;
       var sel = document.getElementById("selBrocha");
       var brocha = sel ? sel.value : "camino";
