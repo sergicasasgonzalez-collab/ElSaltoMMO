@@ -323,6 +323,34 @@
       background-size: cover;
       background-position: center;
     }
+    .master-badge {
+      background: #4c1d95;
+      border-color: #a78bfa;
+      color: #ede9fe;
+    }
+    .editor-panel {
+      background: #141b2b;
+      border: 1px solid #7c3aed;
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 12px;
+    }
+    .brush-active {
+      outline: 2px solid #fbbf24;
+      background: #3b2f16 !important;
+      color: #fde68a !important;
+    }
+    .cell.wall {
+      background: #334155;
+      color: #e2e8f0;
+    }
+    .cell.grass {
+      background: #1a2d22;
+      color: #86efac;
+    }
+    .cell.custom-edited {
+      box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.55);
+    }
   </style>
 </head>
 <body>
@@ -358,7 +386,7 @@
         <button type="button" onclick="abrirIntro()">Ver Intro (Zoco y Elfito)</button>
       </div>
     </div>
-    <div id="loginMsg" class="muted" style="margin-bottom:8px;">Introduce nombre y pass para guardar y recuperar tu partida en este navegador.</div>
+    <div id="loginMsg" class="muted" style="margin-bottom:8px;">Introduce nombre y pass para guardar y recuperar tu partida en este navegador. (Tip: usa <strong>Master</strong> o activa el modo Master dentro del juego para editar el mapa).</div>
 
 
 
@@ -388,6 +416,7 @@
         <span id="lblOro" class="pill"></span>
       </div>
       <div class="row">
+        <button type="button" onclick="activarPerfilMaster()">Modo Master</button>
         <button type="button" onclick="abrirIntro()">Intro</button>
         <button type="button" onclick="salirMundo()">Salir</button>
       </div>
@@ -482,6 +511,62 @@
           <div class="row" style="margin-top:8px;">
             <button type="button" onclick="cambiarZona('villa')">Continente de Solaria</button>
             <button type="button" onclick="cambiarZona('dunas')">Tierras de Levante</button>
+          </div>
+        </div>
+
+        <div id="panelMaster" class="editor-panel hidden">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+            <div>
+              <strong style="color:#c4b5fd;">Modo Master / Administrador · Editor de Mapa y Moderación</strong>
+              <div class="muted" style="font-size:12px;">Activa «Pintar al clic» y haz clic en cualquier casilla del mapa 20x20 para ir rellenando el mundo.</div>
+            </div>
+            <button type="button" onclick="toggleModoPintar()">Pintar al clic: <span id="lblPintarEstado">OFF</span></button>
+          </div>
+
+          <div class="row" style="margin-bottom:8px;">
+            <div>
+              <div class="muted" style="font-size:11px;">Tipo / Brocha</div>
+              <select id="selBrocha" onchange="sincronizarBrocha()">
+                <option value="camino">Camino (camino)</option>
+                <option value="casa">Casa / Cantina (casa)</option>
+                <option value="muro">Muro (muro)</option>
+                <option value="portal">Portal (portal)</option>
+                <option value="bosque">Bosque (bosque)</option>
+                <option value="duna">Duna (duna)</option>
+                <option value="hierba">Hierba (hierba)</option>
+                <option value="auto">Borrar edición (auto)</option>
+              </select>
+            </div>
+            <div style="flex:1; min-width:150px;">
+              <div class="muted" style="font-size:11px;">Nombre puntual (opcional, ej. Plaza)</div>
+              <input id="inpTituloCasilla" type="text" placeholder="Ej. Plaza del pueblo" style="width:100%;" />
+            </div>
+            <div style="flex:1; min-width:150px;">
+              <div class="muted" style="font-size:11px;">Ruta imagen (opcional, ej. img/plaza.webp)</div>
+              <input id="inpImgCasilla" type="text" placeholder="img/casilla.webp" style="width:100%;" />
+            </div>
+          </div>
+
+          <div class="row" style="margin-bottom:10px;">
+            <button class="main" type="button" onclick="aplicarBrochaCasilla(yo.x, yo.y)">Aplicar en casilla actual</button>
+            <button type="button" onclick="exportarEdicionesMapa()">Ver JSON del mapa</button>
+            <button type="button" onclick="limpiarEdicionesZonaActual()">Limpiar zona actual</button>
+          </div>
+
+          <div style="border-top:1px solid #2b3954; padding-top:10px;">
+            <div class="muted" style="font-size:11px; text-transform:uppercase; margin-bottom:6px;">Moderación y control rápido</div>
+            <div class="row">
+              <button type="button" onclick="moderarCurarFull()">Curar 100 HP</button>
+              <button type="button" onclick="moderarDarOro(50)">+50 Oro</button>
+              <button type="button" onclick="moderarVolverSpawn()">Ir a Spawn</button>
+              <button type="button" onclick="moderarLimpiarChat()">Limpiar crónica</button>
+            </div>
+            <div class="row" style="margin-top:8px;">
+              <input id="inpAvisoMaster" type="text" placeholder="Aviso de Master para la zona..." style="flex:1;" onkeydown="if(event.key==='Enter') enviarAvisoMaster();" />
+              <button type="button" onclick="enviarAvisoMaster()">Anunciar</button>
+            </div>
+            <div id="msgMaster" class="muted" style="margin-top:6px; font-size:12px;"></div>
+            <pre id="outJsonMapa" class="hidden" style="background:#090d14; border:1px solid #2b3e5c; border-radius:8px; padding:8px; font-size:11px; max-height:140px; overflow:auto; color:#a5f3fc; margin-top:8px;"></pre>
           </div>
         </div>
 
@@ -907,6 +992,9 @@
       }
       refrescarEstadoDb();
       guardarPartida();
+      if (nombre.toLowerCase() === "master" || nombre.toLowerCase() === "admin") {
+        activarPerfilMaster(true);
+      }
       if (dbUrlActiva) {
         sincronizarDesdeDb();
       }
@@ -932,6 +1020,16 @@
     }
 
     function tipoCasilla(zId, x, y) {
+      var ed = EDICIONES_MAPA[zId + ":" + x + "," + y];
+      if (ed && ed.tipo) {
+        if (ed.tipo === "camino") return "path";
+        if (ed.tipo === "casa") return "cantina";
+        if (ed.tipo === "muro") return "wall";
+        if (ed.tipo === "portal") return "portal";
+        if (ed.tipo === "bosque") return "tree";
+        if (ed.tipo === "duna") return "sand";
+        if (ed.tipo === "hierba") return "grass";
+      }
       var z = ZONAS[zId];
       if (!z) return "grass";
       if (z.cantina && z.cantina[0] === x && z.cantina[1] === y) return "cantina";
@@ -943,6 +1041,10 @@
     }
 
     function irCasilla(tx, ty) {
+      if (esMasterActivo && pintarAlClicActivo) {
+        aplicarBrochaCasilla(tx, ty);
+        return;
+      }
       if (tx === yo.x && ty === yo.y) {
         accionCasilla();
         return;
@@ -1349,6 +1451,170 @@
       }
     }
 
+    // =========================================================================
+    // PERFIL ADMIN / MASTER: EDITOR DE MAPA 20x20 Y MODERACIÓN EN JUEGO
+    // =========================================================================
+    var esMasterActivo = false;
+    var pintarAlClicActivo = false;
+    var EDICIONES_MAPA_KEY = "elsaltommo_mapa_ediciones_v1";
+    // Estructura: { "villa:10,10": { tipo: "camino", titulo: "Plaza del pueblo", src: "" } }
+    var EDICIONES_MAPA = {};
+
+    function cargarEdicionesMapa() {
+      try {
+        var raw = localStorage.getItem(EDICIONES_MAPA_KEY);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") EDICIONES_MAPA = parsed;
+        }
+      } catch (e) {}
+    }
+
+    function guardarEdicionesMapa() {
+      try {
+        localStorage.setItem(EDICIONES_MAPA_KEY, JSON.stringify(EDICIONES_MAPA));
+      } catch (e) {}
+    }
+
+    function activarPerfilMaster(silencioso) {
+      esMasterActivo = true;
+      var panel = document.getElementById("panelMaster");
+      if (panel) panel.classList.remove("hidden");
+      var jugEl = document.getElementById("lblJugador");
+      if (jugEl && jugEl.textContent.indexOf("[MASTER]") === -1) {
+        jugEl.textContent = jugEl.textContent + " [MASTER]";
+      }
+      if (!silencioso) {
+        logMensaje("Master", "Modo Administrador activado. Ya puedes editar casillas del mapa y moderar.");
+      }
+      pintarTodo();
+    }
+
+    function toggleModoPintar() {
+      if (!esMasterActivo) activarPerfilMaster(true);
+      pintarAlClicActivo = !pintarAlClicActivo;
+      var lbl = document.getElementById("lblPintarEstado");
+      if (lbl) lbl.textContent = pintarAlClicActivo ? "ON" : "OFF";
+      var msg = document.getElementById("msgMaster");
+      if (msg) {
+        msg.textContent = pintarAlClicActivo
+          ? "Pintar al clic ACTIVADO: haz clic en cualquier casilla del mapa 20x20 para editarla."
+          : "Pintar al clic DESACTIVADO: los clics en el mapa vuelven a mover al personaje.";
+      }
+    }
+
+    function sincronizarBrocha() {
+      var sel = document.getElementById("selBrocha");
+      var val = sel ? sel.value : "camino";
+      var msg = document.getElementById("msgMaster");
+      if (msg) {
+        msg.textContent = val === "auto"
+          ? "Brocha «Borrar edición»: devolverá la casilla a su tipo automático."
+          : "Brocha seleccionada: " + val + ".";
+      }
+    }
+
+    function aplicarBrochaCasilla(tx, ty) {
+      if (!esMasterActivo) activarPerfilMaster(true);
+      var key = yo.zona + ":" + tx + "," + ty;
+      var sel = document.getElementById("selBrocha");
+      var brocha = sel ? sel.value : "camino";
+      var titInp = document.getElementById("inpTituloCasilla");
+      var imgInp = document.getElementById("inpImgCasilla");
+      var tituloVal = titInp && titInp.value ? titInp.value.trim() : "";
+      var imgVal = imgInp && imgInp.value ? imgInp.value.trim() : "";
+      var msg = document.getElementById("msgMaster");
+
+      if (brocha === "auto") {
+        delete EDICIONES_MAPA[key];
+        delete IMAGENES_PUNTUALES[key];
+        guardarEdicionesMapa();
+        pintarTodo();
+        if (msg) msg.textContent = "Edición eliminada en (" + tx + ", " + ty + ") [" + key + "].";
+        return;
+      }
+
+      EDICIONES_MAPA[key] = {
+        tipo: brocha,
+        titulo: tituloVal,
+        src: imgVal
+      };
+
+      if (tituloVal || imgVal) {
+        var previa = IMAGENES_PUNTUALES[key] || {};
+        IMAGENES_PUNTUALES[key] = {
+          titulo: tituloVal || previa.titulo || ("Casilla " + key),
+          src: imgVal || previa.src || ""
+        };
+      }
+
+      guardarEdicionesMapa();
+      pintarTodo();
+      if (msg) msg.textContent = "Guardado (" + tx + ", " + ty + ") como «" + brocha + "»" + (tituloVal ? " (" + tituloVal + ")" : "") + ".";
+    }
+
+    function limpiarEdicionesZonaActual() {
+      var pref = yo.zona + ":";
+      var borradas = 0;
+      Object.keys(EDICIONES_MAPA).forEach(function(k) {
+        if (k.indexOf(pref) === 0) {
+          delete EDICIONES_MAPA[k];
+          delete IMAGENES_PUNTUALES[k];
+          borradas++;
+        }
+      });
+      guardarEdicionesMapa();
+      pintarTodo();
+      var msg = document.getElementById("msgMaster");
+      if (msg) msg.textContent = "Se limpiaron " + borradas + " casilla(s) editadas en " + yo.zona + ".";
+    }
+
+    function exportarEdicionesMapa() {
+      var pre = document.getElementById("outJsonMapa");
+      if (!pre) return;
+      pre.classList.toggle("hidden");
+      pre.textContent = JSON.stringify(EDICIONES_MAPA, null, 2);
+    }
+
+    function moderarCurarFull() {
+      yo.hp = 100;
+      pintarTodo();
+      guardarPartida();
+      logMensaje("Master", "Vida restaurada a 100/100 HP.");
+    }
+
+    function moderarDarOro(cant) {
+      yo.oro = (yo.oro || 0) + cant;
+      pintarTodo();
+      guardarPartida();
+      logMensaje("Master", "Se añaden +" + cant + " de oro.");
+    }
+
+    function moderarVolverSpawn() {
+      var z = ZONAS[yo.zona] || ZONAS.villa;
+      yo.x = z.spawn[0];
+      yo.y = z.spawn[1];
+      pintarTodo();
+      guardarPartida();
+      logMensaje("Master", "Reposicionado en el spawn de " + z.nombre + " (" + yo.x + ", " + yo.y + ").");
+    }
+
+    function moderarLimpiarChat() {
+      var logEl = document.getElementById("chatLog");
+      if (logEl) logEl.innerHTML = "";
+      guardarPartida();
+    }
+
+    function enviarAvisoMaster() {
+      var inp = document.getElementById("inpAvisoMaster");
+      var txt = inp && inp.value ? inp.value.trim() : "";
+      if (!txt) return;
+      logMensaje("AVISO MASTER", "<span style='color:#c4b5fd;font-weight:700;'>" + txt + "</span>");
+      inp.value = "";
+    }
+
+    cargarEdicionesMapa();
+
     function pintarTodo() {
       var z = ZONAS[yo.zona] || ZONAS.villa;
       var html = "";
@@ -1356,8 +1622,9 @@
         for (var x = 0; x < 20; x++) {
           var t = tipoCasilla(yo.zona, x, y);
           var esYo = (yo.x === x && yo.y === y);
-          var marca = esYo ? "@" : (t === "cantina" ? "C" : (t === "portal" ? "P" : (t === "tree" ? "T" : (t === "path" ? "." : ""))));
-          html += '<div class="cell ' + t + (esYo ? ' me' : '') + '" onclick="irCasilla(' + x + ',' + y + ')">' + marca + '</div>';
+          var esEditada = Boolean(EDICIONES_MAPA[(yo.zona || "villa") + ":" + x + "," + y]);
+          var marca = esYo ? "@" : (t === "cantina" ? "C" : (t === "portal" ? "P" : (t === "wall" ? "#" : (t === "tree" ? "T" : (t === "path" ? "." : "")))));
+          html += '<div class="cell ' + t + (esYo ? ' me' : '') + (esEditada ? ' custom-edited' : '') + '" onclick="irCasilla(' + x + ',' + y + ')">' + marca + '</div>';
         }
       }
       document.getElementById("grid20").innerHTML = html;
