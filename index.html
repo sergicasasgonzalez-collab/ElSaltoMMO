@@ -641,6 +641,19 @@
       color: #fed7aa;
       margin-top: 2px;
     }
+    .undiscovered-cell {
+      color: #64748b;
+      font-style: italic;
+    }
+    .undiscovered-row td {
+      background: #0b1019 !important;
+      opacity: 0.85;
+    }
+    .enemy-editor-box {
+      border-top: 1px solid #2b3954;
+      margin-top: 10px;
+      padding-top: 10px;
+    }
   </style>
 </head>
 <body>
@@ -651,7 +664,7 @@
         <h1 class="accent">ElSaltoMMO</h1>
         <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
       </div>
-      <span class="pill">4 Niveles · Cantina · Bosque · Dunas</span>
+      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.29</span>
     </div>
 
     <div class="row" style="margin:14px 0;">
@@ -874,6 +887,55 @@
             <button type="button" onclick="limpiarEdicionesZonaActual()">Limpiar zona actual</button>
           </div>
 
+          <div class="enemy-editor-box">
+            <div class="muted" style="font-size:11px; text-transform:uppercase; font-weight:700; color:#c4b5fd; margin-bottom:6px;">Editor de Enemigos (Añadir / Modificar / Ajustar)</div>
+            <div class="row" style="margin-bottom:8px;">
+              <div>
+                <div class="muted" style="font-size:11px;">Zona</div>
+                <select id="selEnemigoZona" onchange="cargarEnemigoEnEditor()">
+                  <option value="bosque">Bosque Susurrante</option>
+                  <option value="dunas">Dunas del Espejismo</option>
+                </select>
+              </div>
+              <div>
+                <div class="muted" style="font-size:11px;">Enemigo existente</div>
+                <select id="selEnemigoExistente" onchange="cargarEnemigoEnEditor()">
+                  <option value="__nuevo__">+ Nuevo enemigo...</option>
+                </select>
+              </div>
+              <div style="flex:1; min-width:140px;">
+                <div class="muted" style="font-size:11px;">Nombre</div>
+                <input id="inpEnemigoNombre" type="text" placeholder="Ej. Escarabajo de Fuego" style="width:100%;" />
+              </div>
+              <div>
+                <div class="muted" style="font-size:11px;">Elemento</div>
+                <select id="selEnemigoElemento">
+                  <option value="fuego">Fuego</option>
+                  <option value="frio">Frío</option>
+                  <option value="viento">Viento</option>
+                  <option value="agua">Agua</option>
+                  <option value="luz">Luz</option>
+                  <option value="electrico">Eléctrico</option>
+                </select>
+              </div>
+            </div>
+            <div class="row" style="margin-bottom:8px;">
+              <label class="muted" style="font-size:11px;">PV Base <input id="inpEnemigoHp" type="number" min="1" value="16" style="width:68px; padding:5px 8px;" /></label>
+              <label class="muted" style="font-size:11px;">Atq Base <input id="inpEnemigoAtq" type="number" min="1" value="6" style="width:68px; padding:5px 8px;" /></label>
+              <label class="muted" style="font-size:11px;">XP Base <input id="inpEnemigoXp" type="number" min="0" value="14" style="width:68px; padding:5px 8px;" /></label>
+              <label class="muted" style="font-size:11px;">Oro Base <input id="inpEnemigoOro" type="number" min="0" value="5" style="width:68px; padding:5px 8px;" /></label>
+              <label class="muted" style="font-size:11px;">Prob. % <input id="inpEnemigoProb" type="number" min="5" max="100" value="55" style="width:68px; padding:5px 8px;" /></label>
+            </div>
+            <div class="row" style="margin-bottom:8px;">
+              <div style="flex:1; min-width:170px;">
+                <div class="muted" style="font-size:11px;">Drop principal (absorbible)</div>
+                <input id="inpEnemigoDrop" type="text" placeholder="Ej. Concha de escarabajo de fuego" style="width:100%;" />
+              </div>
+              <label class="muted" style="font-size:11px;">+Res. al absorber <input id="inpEnemigoResBonus" type="number" min="0" max="999" value="2" style="width:68px; padding:5px 8px;" /></label>
+              <button class="main" type="button" onclick="guardarEnemigoDesdeAdmin()">Guardar enemigo</button>
+              <button type="button" onclick="eliminarEnemigoDesdeAdmin()">Eliminar seleccionado</button>
+            </div>
+          </div>
           <div style="border-top:1px solid #2b3954; padding-top:10px;">
             <div class="muted" style="font-size:11px; text-transform:uppercase; margin-bottom:6px;">Moderación y control rápido</div>
             <div class="row">
@@ -1283,7 +1345,8 @@
       },
       nivel: 1,
       xp: 0,
-      puntosStat: 0
+      puntosStat: 0,
+      enemigosDescubiertos: []
     };
 
     function abrirIntro() {
@@ -1406,6 +1469,7 @@
         nivel: typeof yo.nivel === "number" ? yo.nivel : 1,
         xp: typeof yo.xp === "number" ? yo.xp : 0,
         puntosStat: typeof yo.puntosStat === "number" ? yo.puntosStat : 0,
+        enemigosDescubiertos: Array.isArray(yo.enemigosDescubiertos) ? yo.enemigosDescubiertos : [],
         historialLog: logEl ? logEl.innerHTML : "",
         actualizadoEn: new Date().toISOString()
       };
@@ -1426,6 +1490,7 @@
       yo.nivel = typeof guardada.nivel === "number" ? guardada.nivel : 1;
       yo.xp = typeof guardada.xp === "number" ? guardada.xp : 0;
       yo.puntosStat = typeof guardada.puntosStat === "number" ? guardada.puntosStat : 0;
+      yo.enemigosDescubiertos = Array.isArray(guardada.enemigosDescubiertos) ? guardada.enemigosDescubiertos : [];
       normalizarFichaJugador();
       if (typeof guardada.historialLog === "string") {
         document.getElementById("chatLog").innerHTML = guardada.historialLog;
@@ -1533,6 +1598,7 @@
         yo.nivel = 1;
         yo.xp = 0;
         yo.puntosStat = 0;
+        yo.enemigosDescubiertos = [];
         yo.mochila = ["Tetera de 3 EUR", "Alfombra de 3 EUR", "Pantuflas de hotel"];
         yo.equipo = equipoPorDefecto();
         document.getElementById("chatLog").innerHTML = "";
@@ -1772,6 +1838,20 @@
       logMensaje("Infusión", yo.nombre + " absorbe «" + obj + "» → +" + inc + " resistencia a " + elem + ".");
     }
 
+    function estaEnemigoDescubierto(enemyId) {
+      if (!enemyId) return false;
+      var lista = Array.isArray(yo.enemigosDescubiertos) ? yo.enemigosDescubiertos : [];
+      return lista.indexOf(enemyId) !== -1;
+    }
+
+    function marcarEnemigoDescubierto(enemyId) {
+      if (!enemyId) return;
+      if (!Array.isArray(yo.enemigosDescubiertos)) yo.enemigosDescubiertos = [];
+      if (yo.enemigosDescubiertos.indexOf(enemyId) === -1) {
+        yo.enemigosDescubiertos.push(enemyId);
+      }
+    }
+
     function pintarTablaBestiario() {
       var tbody = document.getElementById("tbodyEnemigosDrops");
       if (!tbody) return;
@@ -1783,23 +1863,183 @@
         var zNombre = ZONAS[zKey] ? ZONAS[zKey].nombre : zKey;
         for (var eIdx = 0; eIdx < lista.length; eIdx++) {
           var en = lista[eIdx];
-          var dropsLista = Array.isArray(en.dropsPosibles) && en.dropsPosibles.length > 0
-            ? en.dropsPosibles.join(", ")
-            : (en.dropGarantizadoOProb || "Reliquia");
+          var descubierto = estaEnemigoDescubierto(en.id) || esPerfilAdminAutorizado();
           var elem = en.elemento || "fuego";
-          var infTxt = "+" + ((DROPS_ABSORBIBLES[en.dropGarantizadoOProb] && DROPS_ABSORBIBLES[en.dropGarantizadoOProb].resistenciaBonus) || 2) + " Res. " + elem.toUpperCase();
-          html +=
-            "<tr>" +
-              "<td><div class='enemy-mini-svg'>" + (en.svgArte || "") + "</div></td>" +
-              "<td><strong>" + en.nombre + "</strong><div class='muted'>PV " + en.hpBase + " · Atq " + en.ataqueBase + "</div></td>" +
-              "<td>" + zNombre + "<div class='muted'>" + (en.rangoNivel || "Base") + "</div></td>" +
-              "<td><strong>" + en.xpBase + " XP</strong><div class='muted'>~" + en.oroBase + " Oro</div></td>" +
-              "<td>" + dropsLista + "</td>" +
-              "<td><span class='absorb-badge'>" + infTxt + "</span><div class='muted'>Al absorber/comer</div></td>" +
-            "</tr>";
+
+          if (!descubierto) {
+            html +=
+              "<tr class='undiscovered-row'>" +
+                "<td><div class='enemy-mini-svg undiscovered-cell'>?</div></td>" +
+                "<td><strong>" + en.nombre + "</strong><div class='undiscovered-cell'>Rumores por la zona...</div></td>" +
+                "<td>" + zNombre + "<div class='undiscovered-cell'>No derrotado aún</div></td>" +
+                "<td class='undiscovered-cell'>??? XP · ??? Oro</td>" +
+                "<td class='undiscovered-cell'>??? (derrota para revelar)</td>" +
+                "<td class='undiscovered-cell'>??? (sin revelar)</td>" +
+              "</tr>";
+          } else {
+            var dropsLista = Array.isArray(en.dropsPosibles) && en.dropsPosibles.length > 0
+              ? en.dropsPosibles.join(", ")
+              : (en.dropGarantizadoOProb || "Reliquia");
+            var resBonus = (DROPS_ABSORBIBLES[en.dropGarantizadoOProb] && DROPS_ABSORBIBLES[en.dropGarantizadoOProb].resistenciaBonus) || 2;
+            var infTxt = "+" + resBonus + " Res. " + elem.toUpperCase();
+            html +=
+              "<tr>" +
+                "<td><div class='enemy-mini-svg'>" + (en.svgArte || "") + "</div></td>" +
+                "<td><strong>" + en.nombre + "</strong><div class='muted'>PV " + en.hpBase + " · Atq " + en.ataqueBase + "</div></td>" +
+                "<td>" + zNombre + "<div class='muted'>" + (en.rangoNivel || "Descubierto") + "</div></td>" +
+                "<td><strong>" + en.xpBase + " XP</strong><div class='muted'>~" + en.oroBase + " Oro</div></td>" +
+                "<td>" + dropsLista + "</td>" +
+                "<td><span class='absorb-badge'>" + infTxt + "</span><div class='muted'>Al absorber/comer</div></td>" +
+              "</tr>";
+          }
         }
       }
       tbody.innerHTML = html;
+      poblarSelectorEnemigosAdmin();
+    }
+
+    function poblarSelectorEnemigosAdmin() {
+      var selZ = document.getElementById("selEnemigoZona");
+      var selE = document.getElementById("selEnemigoExistente");
+      if (!selZ || !selE) return;
+      var zKey = selZ.value || "bosque";
+      var prevVal = selE.value;
+      var lista = obtenerEnemigosZona(zKey);
+      var opts = '<option value="__nuevo__">+ Nuevo enemigo...</option>';
+      for (var i = 0; i < lista.length; i++) {
+        opts += '<option value="' + lista[i].id + '">' + lista[i].nombre + ' (' + lista[i].elemento + ')</option>';
+      }
+      selE.innerHTML = opts;
+      if (prevVal && Array.prototype.some.call(selE.options, function(o) { return o.value === prevVal; })) {
+        selE.value = prevVal;
+      }
+    }
+
+    function cargarEnemigoEnEditor() {
+      var selZ = document.getElementById("selEnemigoZona");
+      var selE = document.getElementById("selEnemigoExistente");
+      if (!selZ || !selE) return;
+      var zKey = selZ.value || "bosque";
+      var lista = obtenerEnemigosZona(zKey);
+      var idSel = selE.value;
+      var encontrado = null;
+      for (var i = 0; i < lista.length; i++) {
+        if (lista[i].id === idSel) {
+          encontrado = lista[i];
+          break;
+        }
+      }
+      if (!encontrado) {
+        document.getElementById("inpEnemigoNombre").value = "";
+        document.getElementById("selEnemigoElemento").value = zKey === "dunas" ? "fuego" : "viento";
+        document.getElementById("inpEnemigoHp").value = 20;
+        document.getElementById("inpEnemigoAtq").value = 8;
+        document.getElementById("inpEnemigoXp").value = 18;
+        document.getElementById("inpEnemigoOro").value = 6;
+        document.getElementById("inpEnemigoProb").value = 55;
+        document.getElementById("inpEnemigoDrop").value = "";
+        document.getElementById("inpEnemigoResBonus").value = 2;
+        return;
+      }
+      document.getElementById("inpEnemigoNombre").value = encontrado.nombre || "";
+      document.getElementById("selEnemigoElemento").value = encontrado.elemento || "fuego";
+      document.getElementById("inpEnemigoHp").value = encontrado.hpBase || 16;
+      document.getElementById("inpEnemigoAtq").value = encontrado.ataqueBase || 6;
+      document.getElementById("inpEnemigoXp").value = encontrado.xpBase || 14;
+      document.getElementById("inpEnemigoOro").value = encontrado.oroBase || 5;
+      document.getElementById("inpEnemigoProb").value = Math.round((encontrado.probBase || 0.55) * 100);
+      var dropPrim = encontrado.dropGarantizadoOProb || (Array.isArray(encontrado.dropsPosibles) && encontrado.dropsPosibles[0]) || "";
+      document.getElementById("inpEnemigoDrop").value = dropPrim;
+      var resB = (DROPS_ABSORBIBLES[dropPrim] && DROPS_ABSORBIBLES[dropPrim].resistenciaBonus) || 2;
+      document.getElementById("inpEnemigoResBonus").value = resB;
+    }
+
+    function guardarEnemigoDesdeAdmin() {
+      if (!esMasterActivo || !esPerfilAdminAutorizado()) return;
+      var zKey = document.getElementById("selEnemigoZona").value || "bosque";
+      var selE = document.getElementById("selEnemigoExistente");
+      var nombre = (document.getElementById("inpEnemigoNombre").value || "").trim();
+      var msg = document.getElementById("msgMaster");
+      if (!nombre) {
+        if (msg) msg.textContent = "Escribe un nombre para el enemigo.";
+        return;
+      }
+      var elemento = document.getElementById("selEnemigoElemento").value || "fuego";
+      var hpBase = Math.max(1, parseInt(document.getElementById("inpEnemigoHp").value || "16", 10) || 16);
+      var ataqueBase = Math.max(1, parseInt(document.getElementById("inpEnemigoAtq").value || "6", 10) || 6);
+      var xpBase = Math.max(0, parseInt(document.getElementById("inpEnemigoXp").value || "14", 10) || 14);
+      var oroBase = Math.max(0, parseInt(document.getElementById("inpEnemigoOro").value || "5", 10) || 5);
+      var probPct = Math.max(5, Math.min(100, parseInt(document.getElementById("inpEnemigoProb").value || "55", 10) || 55));
+      var dropNombre = (document.getElementById("inpEnemigoDrop").value || "").trim();
+      var resBonus = Math.max(0, Math.min(999, parseInt(document.getElementById("inpEnemigoResBonus").value || "2", 10) || 2));
+
+      if (!Array.isArray(ENEMIGOS_POR_ZONA[zKey])) ENEMIGOS_POR_ZONA[zKey] = [];
+      var lista = ENEMIGOS_POR_ZONA[zKey];
+      var idActual = selE && selE.value && selE.value !== "__nuevo__" ? selE.value : (nombre.toLowerCase().replace(/[^a-z0-9]+/g, "_") + "_" + Date.now().toString().slice(-4));
+
+      var nuevoObj = {
+        id: idActual,
+        nombre: nombre,
+        elemento: elemento,
+        rangoNivel: "Ajustado Admin",
+        hpBase: hpBase,
+        ataqueBase: ataqueBase,
+        xpBase: xpBase,
+        oroBase: oroBase,
+        probBase: probPct / 100,
+        dropGarantizadoOProb: dropNombre || "",
+        dropsPosibles: dropNombre ? [dropNombre] : ["Reliquia del zoco"],
+        svgArte: '<svg viewBox="0 0 48 48" width="40" height="40" xmlns="http://www.w3.org/2000/svg"><rect width="48" height="48" rx="6" fill="#271410"/><circle cx="24" cy="25" r="11" fill="#ef4444" stroke="#fbbf24" stroke-width="2"/><circle cx="20" cy="23" r="2" fill="#fff"/><circle cx="28" cy="23" r="2" fill="#fff"/></svg>'
+      };
+
+      var idxExist = -1;
+      for (var i = 0; i < lista.length; i++) {
+        if (lista[i].id === idActual) { idxExist = i; break; }
+      }
+      if (idxExist !== -1) lista[idxExist] = nuevoObj;
+      else lista.push(nuevoObj);
+
+      if (dropNombre && resBonus > 0) {
+        DROPS_ABSORBIBLES[dropNombre] = {
+          elemento: elemento,
+          resistenciaBonus: resBonus,
+          accionTxt: "Absorber / Comer",
+          desc: "Drop de " + nombre + " · Absorber/comer da +" + resBonus + " Res. " + elemento.toUpperCase()
+        };
+        if (!CATALOGO_OBJETOS[dropNombre]) {
+          var objRes = {};
+          objRes[elemento] = resBonus;
+          CATALOGO_OBJETOS[dropNombre] = { slot: "pecho", desc: DROPS_ABSORBIBLES[dropNombre].desc, resistencias: objRes };
+        }
+      }
+
+      pintarTodo();
+      poblarSelectorEnemigosAdmin();
+      selE.value = idActual;
+      if (msg) msg.textContent = "Enemigo «" + nombre + "» guardado en " + zKey + ".";
+      logMensaje("Admin", "Enemigo «" + nombre + "» actualizado en zona " + zKey + ".");
+    }
+
+    function eliminarEnemigoDesdeAdmin() {
+      if (!esMasterActivo || !esPerfilAdminAutorizado()) return;
+      var zKey = document.getElementById("selEnemigoZona").value || "bosque";
+      var selE = document.getElementById("selEnemigoExistente");
+      var msg = document.getElementById("msgMaster");
+      if (!selE || !selE.value || selE.value === "__nuevo__") {
+        if (msg) msg.textContent = "Selecciona un enemigo existente para eliminar.";
+        return;
+      }
+      var lista = obtenerEnemigosZona(zKey);
+      if (lista.length <= 1) {
+        if (msg) msg.textContent = "Debe quedar al menos un enemigo en la zona.";
+        return;
+      }
+      var filtrada = lista.filter(function(item) { return item.id !== selE.value; });
+      ENEMIGOS_POR_ZONA[zKey] = filtrada;
+      pintarTodo();
+      poblarSelectorEnemigosAdmin();
+      cargarEnemigoEnEditor();
+      if (msg) msg.textContent = "Enemigo eliminado de " + zKey + ".";
     }
 
     var ESTADO_COMBATE = null;
@@ -1987,6 +2227,7 @@
     function finalizarVictoriaCombate() {
       if (!ESTADO_COMBATE) return;
       var en = ESTADO_COMBATE.enemigo;
+      marcarEnemigoDescubierto(en.id);
       var zId = ESTADO_COMBATE.zId;
       var bonosEq = calcularBonosEquipo();
       var sue = (yo.atributos && yo.atributos.suerte) ? yo.atributos.suerte : 1;
