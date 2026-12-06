@@ -664,7 +664,7 @@
         <h1 class="accent">ElSaltoMMO</h1>
         <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
       </div>
-      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.29</span>
+      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.30</span>
     </div>
 
     <div class="row" style="margin:14px 0;">
@@ -741,7 +741,7 @@
     <div class="n1-n2-row">
       <div id="nivel1Box" class="level1-banner">
         <div>
-          <div class="muted" style="text-transform:uppercase; font-size:11px; letter-spacing:1px;">Nivel 1 · Punto Concreto (Camino / Casa / Bosque)</div>
+          <div class="muted" style="text-transform:uppercase; font-size:11px; letter-spacing:1px;">Punto Concreto (Camino / Casa / Bosque)</div>
           <div id="n1Codigo" class="level1-code">Camino</div>
           <div id="n1Detalle" class="level1-sub">Villa Robledal · Sendero principal del pueblo</div>
           <div class="scene-art-frame">
@@ -754,7 +754,7 @@
           </div>
         </div>
         <div class="row">
-          <button id="tab1" type="button" onclick="mostrarNivel(1)">Foco Nivel 1</button>
+          <button id="tab1" type="button" onclick="mostrarNivel(1)">Detalle del punto</button>
           <button class="main" type="button" onclick="accionCasilla()">Actuar en este punto</button>
         </div>
       </div>
@@ -762,7 +762,7 @@
       <div id="nivel2Box" class="level2-card">
         <div>
           <div class="row" style="justify-content:space-between;">
-            <span class="muted" style="text-transform:uppercase; font-size:11px; letter-spacing:1px;">Nivel 2 · Mapa 20x20</span>
+            <span class="muted" style="text-transform:uppercase; font-size:11px; letter-spacing:1px;">Mapa 20x20</span>
             <span id="n2Resumen" class="muted" style="font-weight:700; color:#93c5fd;">Villa Robledal (10, 10)</span>
           </div>
           <div id="grid20" class="grid20"></div>
@@ -773,13 +773,13 @@
           <button type="button" onclick="moverA(yo.x, yo.y + 1)">Sur</button>
           <button type="button" onclick="moverA(yo.x - 1, yo.y)">Oeste</button>
           <button type="button" onclick="moverA(yo.x + 1, yo.y)">Este</button>
-          <button id="tab2" class="main" type="button" onclick="mostrarNivel(2)">Foco Nivel 2</button>
+          <button id="tab2" class="main" type="button" onclick="mostrarNivel(2)">Vista Mapa</button>
         </div>
       </div>
     </div>
 
     <div id="panelN1" class="subbox hidden" style="margin-bottom:12px;">
-      <h3>Nivel 1 · Tu Personaje en la Escena</h3>
+      <h3>Punto Concreto · Tu Personaje en la Escena</h3>
       <p id="n1Descripcion" class="muted"></p>
       <div class="row" style="margin-top:8px;">
         <button type="button" onclick="moverA(yo.x, yo.y - 1)">Norte (W)</button>
@@ -791,9 +791,9 @@
       </div>
     </div>
 
-    <div class="row" style="margin:12px 0;">
-      <button id="tab3" type="button" onclick="mostrarNivel(3)">Nivel 3: Zonas</button>
-      <button id="tab4" type="button" onclick="mostrarNivel(4)">Nivel 4: Continentes</button>
+    <div class="row hidden" id="navNivelesSuperiores" style="margin:12px 0;">
+      <button id="tab3" type="button" onclick="mostrarNivel(3)">Zonas</button>
+      <button id="tab4" type="button" onclick="mostrarNivel(4)">Continentes</button>
     </div>
 
     <div class="split">
@@ -1144,7 +1144,7 @@
           <strong>Pistas del Elfito</strong>
           <div class="muted" style="margin-top:4px;">
             • En <strong>Villa Robledal</strong> la casilla <strong>[C]</strong> es la cantina: descansar cura y da buen rollo.<br/>
-            • La casilla <strong>[P]</strong> cruza al <strong>Bosque Susurrante</strong>.<br/>
+            • La puerta Este <strong>[P]</strong> (19, 10) cruza al <strong>Bosque Susurrante</strong> (fuego) y la puerta Norte <strong>[P]</strong> (10, 0) lleva a <strong>Dunas del Espejismo</strong> (eléctrico).<br/>
             • En <strong>Villa Robledal</strong> estás protegido (sin encuentros aleatorios al moverte).<br/>• Al salir a zonas hostiles (<strong>Bosque</strong> o <strong>Dunas</strong>), cada casilla a la que entras tiene un <strong>% de encuentro</strong> con el enemigo de la zona.
           </div>
         </div>
@@ -1280,6 +1280,7 @@
         spawn: [10, 10],
         cantina: [12, 8],
         portal: [19, 10],
+        portalNorte: [10, 0],
         accionTxt: "Beber y descansar en la Villa"
       },
       bosque: {
@@ -1294,8 +1295,8 @@
         nombre: "Dunas del Espejismo",
         continente: "Levante",
         segura: false,
-        spawn: [2, 10],
-        portal: [0, 10],
+        spawn: [10, 18],
+        portal: [10, 19],
         accionTxt: "Buscar ruinas en las Dunas (-HP / +Oro)"
       }
     };
@@ -1651,6 +1652,9 @@
       if (!z) return "grass";
       if (z.cantina && z.cantina[0] === x && z.cantina[1] === y) return "cantina";
       if (z.portal && z.portal[0] === x && z.portal[1] === y) return "portal";
+      if (z.portalNorte && z.portalNorte[0] === x && z.portalNorte[1] === y) return "portal";
+      if (zId === "villa" && x === 10 && y >= 1 && y <= 10) return "path";
+      if (zId === "dunas" && x === 10 && y >= 10 && y <= 18) return "path";
       if (y === 10 && x >= 1 && x <= 18) return "path";
       if (zId === "bosque" && ((x * 5 + y * 3) % 8 === 0)) return "tree";
       if (zId === "dunas") return "sand";
@@ -1746,8 +1750,24 @@
       yo.x = tx;
       yo.y = ty;
       var z = ZONAS[yo.zona];
+      if (z.portalNorte && yo.x === z.portalNorte[0] && yo.y === z.portalNorte[1]) {
+        cambiarZona("dunas");
+        return;
+      }
       if (z.portal && yo.x === z.portal[0] && yo.y === z.portal[1]) {
-        cambiarZona(yo.zona === "villa" ? "bosque" : "villa");
+        if (yo.zona === "villa") {
+          cambiarZona("bosque");
+        } else if (yo.zona === "dunas") {
+          yo.zona = "villa";
+          yo.x = 10;
+          yo.y = 1;
+          mostrarNivel(2);
+          pintarTodo();
+          logMensaje("Viaje", "Regresas por la puerta Norte hacia Villa Robledal.");
+          guardarPartida();
+        } else {
+          cambiarZona("villa");
+        }
         return;
       }
       var tLlegada = tipoCasilla(yo.zona, yo.x, yo.y);
@@ -1788,18 +1808,32 @@
       ],
       dunas: [
         {
-          id: "escarabajo_brasa",
-          nombre: "Escarabajo de Brasa",
-          elemento: "fuego",
+          id: "escorpion_voltio",
+          nombre: "Escorpión de Voltio",
+          elemento: "electrico",
           rangoNivel: "Medio (Nv. 2+)",
+          hpBase: 36,
+          ataqueBase: 14,
+          xpBase: 42,
+          oroBase: 14,
+          probBase: 0.56,
+          dropGarantizadoOProb: "Aguijón de ámbar cargado",
+          dropsPosibles: ["Aguijón de ámbar cargado", "Daga mellada de guardia"],
+          svgArte: '<svg viewBox="0 0 48 48" width="40" height="40" xmlns="http://www.w3.org/2000/svg"><rect width="48" height="48" rx="6" fill="#172033"/><ellipse cx="24" cy="28" rx="11" ry="8" fill="#eab308" stroke="#38bdf8" stroke-width="2"/><path d="M24 20 C24 11, 34 11, 31 18" fill="none" stroke="#facc15" stroke-width="3" stroke-linecap="round"/><circle cx="31" cy="18" r="2.5" fill="#7dd3fc"/><path d="M14 25l-5-3M34 25l5-3M14 31l-5 3M34 31l5 3" stroke="#fde047" stroke-width="2" stroke-linecap="round"/></svg>'
+        },
+        {
+          id: "escarabajo_chispa",
+          nombre: "Escarabajo de Chispa",
+          elemento: "electrico",
+          rangoNivel: "Medio (Nv. 3+)",
           hpBase: 44,
-          ataqueBase: 18,
+          ataqueBase: 17,
           xpBase: 52,
           oroBase: 16,
           probBase: 0.58,
-          dropGarantizadoOProb: "Concha de escarabajo de fuego",
-          dropsPosibles: ["Concha de escarabajo de fuego", "Daga mellada de guardia", "Cinturón de cuero curtido"],
-          svgArte: '<svg viewBox="0 0 48 48" width="40" height="40" xmlns="http://www.w3.org/2000/svg"><rect width="48" height="48" rx="6" fill="#2c190c"/><ellipse cx="24" cy="27" rx="13" ry="10" fill="#ea580c" stroke="#fef08a" stroke-width="2"/><circle cx="24" cy="27" r="4" fill="#fde047"/><path d="M15 18l-4-5M33 18l4-5M12 28l-5 1M36 28l5 1" stroke="#fdba74" stroke-width="2" stroke-linecap="round"/></svg>'
+          dropGarantizadoOProb: "Aguijón de ámbar cargado",
+          dropsPosibles: ["Aguijón de ámbar cargado", "Cinturón de cuero curtido", "Brijula de espejo del desierto"],
+          svgArte: '<svg viewBox="0 0 48 48" width="40" height="40" xmlns="http://www.w3.org/2000/svg"><rect width="48" height="48" rx="6" fill="#131c2e"/><ellipse cx="24" cy="27" rx="13" ry="10" fill="#0284c7" stroke="#fde047" stroke-width="2"/><polygon points="25,18 20,27 25,27 22,35 30,25 25,25" fill="#fef08a"/><path d="M15 18l-4-5M33 18l4-5M12 28l-5 1M36 28l5 1" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round"/></svg>'
         }
       ]
     };
@@ -1810,6 +1844,12 @@
         resistenciaBonus: 2,
         accionTxt: "Comer / Infundir concha",
         desc: "Drop de Escarabajo de Fuego · Al absorber/comer/infundir: +2 Resistencia al Fuego"
+      },
+      "Aguijón de ámbar cargado": {
+        elemento: "electrico",
+        resistenciaBonus: 2,
+        accionTxt: "Absorber / Infundir aguijón",
+        desc: "Drop de Dunas del Espejismo · Al absorber/comer/infundir: +2 Resistencia Eléctrica"
       }
     };
 
@@ -2730,7 +2770,8 @@
       "Ticket de regateo ganador": { slot: "mano_izquierda", desc: "Cupón de mercadillo · +2 oro en comercio" },
       "Jarra de hidromiel de cantina": { slot: "mano_izquierda", desc: "Ración de taberna · +5 HP al descansar" },
       "Brijula de espejo del desierto": { slot: "pecho", desc: "Colgante de dunas · +2 oro al explorar" },
-      "Concha de escarabajo de fuego": { slot: "pecho", desc: "Drop ígneo · Absorber/comer da +2 Res. Fuego", resistencias: { fuego: 2 } }
+      "Concha de escarabajo de fuego": { slot: "pecho", desc: "Drop ígneo · Absorber/comer da +2 Res. Fuego", resistencias: { fuego: 2 } },
+      "Aguijón de ámbar cargado": { slot: "mano_izquierda", desc: "Drop eléctrico · Absorber/infundir da +2 Res. Eléctrica", resistencias: { electrico: 2 } }
     };
 
     function equipoPorDefecto() {
@@ -2862,7 +2903,9 @@
       "villa:10,10": { titulo: "Plaza del pueblo", src: "" },
       "villa:12,8":  { titulo: "Cantina del elfito (casa001)", src: "img/casa001.jpg" },
       "casa001":     { titulo: "Casa001 · Cantina con acera", src: "img/casa001.jpg" },
-      "villa:19,10": { titulo: "Portal hacia el Bosque", src: "" }
+      "villa:19,10": { titulo: "Puerta Este hacia el Bosque", src: "" },
+      "villa:10,0":  { titulo: "Puerta Norte hacia Dunas del Espejismo", src: "" },
+      "dunas:10,19": { titulo: "Puerta Sur hacia Villa Robledal", src: "" }
     };
 
     function bocetoSvgCasilla(tipoBase, clavePuntual) {
