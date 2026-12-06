@@ -801,7 +801,7 @@
           <div class="muted" style="margin-top:4px;">
             • En <strong>Villa Robledal</strong> la casilla <strong>[C]</strong> es la cantina: descansar cura y da buen rollo.<br/>
             • La casilla <strong>[P]</strong> cruza al <strong>Bosque Susurrante</strong>.<br/>
-            • En zonas hostiles arriesgas HP por oro y objetos, pero si caes... reapareces en la villa por el deseo a medias.
+            • En <strong>Villa Robledal</strong> estás protegido (sin encuentros aleatorios al moverte).<br/>• Al salir a zonas hostiles (<strong>Bosque</strong> o <strong>Dunas</strong>), cada casilla a la que entras tiene un <strong>% de encuentro</strong> con el enemigo de la zona.
           </div>
         </div>
       </div>
@@ -1311,7 +1311,11 @@
         cambiarZona(yo.zona === "villa" ? "bosque" : "villa");
         return;
       }
-      pintarTodo();
+      var tLlegada = tipoCasilla(yo.zona, yo.x, yo.y);
+      var huboCombate = comprobarEncuentroAlMoverse(yo.zona, yo.x, yo.y, tLlegada);
+      if (!huboCombate) {
+        pintarTodo();
+      }
       guardarPartida();
     }
 
@@ -1324,6 +1328,159 @@
       pintarTodo();
       logMensaje("Viaje", "Cruzas hacia " + ZONAS[zId].nombre + " (" + ZONAS[zId].continente + ").");
       guardarPartida();
+    }
+
+        var ENEMIGOS_POR_ZONA = {
+      bosque: {
+        id: "duende_ramas",
+        nombre: "Duende de las Ramas",
+        elemento: "viento",
+        hpBase: 36,
+        ataqueBase: 14,
+        xpBase: 34,
+        oroBase: 10,
+        probBase: 0.32
+      },
+      dunas: {
+        id: "escarabajo_brasa",
+        nombre: "Escarabajo de Brasa",
+        elemento: "fuego",
+        hpBase: 48,
+        ataqueBase: 20,
+        xpBase: 50,
+        oroBase: 15,
+        probBase: 0.36
+      }
+    };
+
+    function probabilidadEncuentroCasilla(zId, t) {
+      var z = ZONAS[zId];
+      if (!z || z.segura) return 0;
+      if (t === "portal" || t === "cantina") return 0.08;
+      var enemigo = ENEMIGOS_POR_ZONA[zId];
+      var base = enemigo ? enemigo.probBase : 0.30;
+      if (t === "tree" || t === "sand") base += 0.10;
+      else if (t === "path") base -= 0.08;
+      var conc = (yo.atributos && yo.atributos.concentracion) ? yo.atributos.concentracion : 1;
+      var modAlerta = Math.min(0.12, (conc - 1) * 0.002);
+      return Math.max(0.08, Math.min(0.75, base + modAlerta));
+    }
+
+    function calcularBonosEquipo() {
+      var res = {
+        extraOroTrato: 0,
+        extraOroExplora: 0,
+        extraHpDescanso: 0,
+        reduccionDano: 0,
+        resistencias: { fuego: 0, frio: 0, viento: 0, agua: 0, luz: 0, electrico: 0 }
+      };
+      if (!yo.equipo || typeof yo.equipo !== "object") return res;
+      Object.keys(yo.equipo).forEach(function(slotKey) {
+        var item = yo.equipo[slotKey];
+        if (!item) return;
+        var meta = CATALOGO_OBJETOS[item] || null;
+        if (meta && meta.desc) {
+          var d = meta.desc.toLowerCase();
+          if (d.indexOf("+1 oro en tratos") !== -1) res.extraOroTrato += 1;
+          if (d.indexOf("+2 oro en comercio") !== -1) res.extraOroTrato += 2;
+          if (d.indexOf("+1 oro al explorar") !== -1) res.extraOroExplora += 1;
+          if (d.indexOf("+2 oro al explorar") !== -1) res.extraOroExplora += 2;
+          if (d.indexOf("+2 hp en descanso") !== -1) res.extraHpDescanso += 2;
+          if (d.indexOf("+5 hp al descansar") !== -1) res.extraHpDescanso += 5;
+          if (d.indexOf("-2 daño en zonas hostiles") !== -1) res.reduccionDano += 2;
+        }
+        if (meta && meta.resistencias) {
+          CLAVES_RESISTENCIAS.forEach(function(rk) {
+            if (meta.resistencias[rk]) res.resistencias[rk] += meta.resistencias[rk];
+          });
+        }
+      });
+      return res;
+    }
+
+    function resolverEncuentroEnemigo(zId, t, origenEvento) {
+      normalizarFichaJugador();
+      var z = ZONAS[zId] || ZONAS.bosque;
+      if (z.segura) {
+        return false;
+      }
+      var enemigo = ENEMIGOS_POR_ZONA[zId] || {
+        nombre: "Acechador de " + z.nombre,
+        elemento: "viento",
+        ataqueBase: 15,
+        xpBase: 30,
+        oroBase: 9
+      };
+      var bonosEq = calcularBonosEquipo();
+      var elem = enemigo.elemento || (zId === "dunas" ? "fuego" : "viento");
+      var resTotal = ((yo.resistencias && yo.resistencias[elem]) ? yo.resistencias[elem] : 0) + (bonosEq.resistencias[elem] || 0);
+
+      var agil = (yo.atributos && yo.atributos.agilidad) ? yo.atributos.agilidad : 1;
+      var conc = (yo.atributos && yo.atributos.concentracion) ? yo.atributos.concentracion : 1;
+      var fue = (yo.atributos && yo.atributos.fuerza) ? yo.atributos.fuerza : 1;
+      var sab = (yo.atributos && yo.atributos.sabiduria) ? yo.atributos.sabiduria : 1;
+      var sue = (yo.atributos && yo.atributos.suerte) ? yo.atributos.suerte : 1;
+
+      // Esquiva suave por Agilidad + Concentración (tope 45%)
+      var probEsquiva = Math.min(0.45, ((agil - 1) * 0.004) + ((conc - 1) * 0.002));
+      var esquivado = Math.random() < probEsquiva;
+
+      var dano = 0;
+      if (!esquivado) {
+        var baseDano = yo.estilo === "Explorador" ? Math.max(6, enemigo.ataqueBase - 3) : enemigo.ataqueBase;
+        var reduccionAgil = Math.floor((agil - 1) * 0.25);
+        var reduccionRes = Math.min(Math.floor(baseDano * 0.65), Math.floor(resTotal * 0.12));
+        dano = Math.max(2, baseDano - reduccionAgil - reduccionRes - bonosEq.reduccionDano);
+        yo.hp = yo.hp - dano;
+      }
+
+      if (yo.hp <= 0) {
+        yo.hp = calcularVidaMaxima();
+        yo.zona = "villa";
+        yo.x = 10;
+        yo.y = 10;
+        pintarTodo();
+        logMensaje("Elfito", "«¡Te dije que no morías! " + enemigo.nombre + " te tumbó, así que aquí tienes otra vez Villa Robledal, " + yo.nombre + ".»");
+        return true;
+      }
+
+      // Victoria sobre el enemigo: oro, XP progresiva y posible reliquia
+      var critico = Math.random() < Math.min(0.5, ((sue - 1) * 0.003) + ((conc - 1) * 0.002));
+      var multBotin = critico ? 1.35 : 1;
+      var oroGanado = Math.max(1, Math.floor((enemigo.oroBase + ((sue - 1) * 0.45) + ((fue - 1) * 0.3) + bonosEq.extraOroExplora) * multBotin));
+      var xpGanada = calcularXpEnemigo(zId) + Math.floor((enemigo.xpBase - 30) * 0.5);
+      var resLvl = ganarXpYSubirNiveles(xpGanada);
+
+      yo.oro = (yo.oro || 0) + oroGanado;
+      var reliquiaTxt = "";
+      if (Math.random() < (0.32 + Math.min(0.25, (sue - 1) * 0.002))) {
+        var extra = RELIQUIAS[Math.floor(Math.random() * RELIQUIAS.length)];
+        if (yo.mochila.indexOf(extra) === -1) {
+          yo.mochila.push(extra);
+          reliquiaTxt = " · Botín: «" + extra + "»";
+        }
+      }
+
+      pintarTodo();
+      var lvlTxt = resLvl.subioNiveles > 0
+        ? (" · ¡Subiste a Nivel " + yo.nivel + " (+" + resLvl.puntosOtorgados + " pts de atributo)!")
+        : "";
+      var danoTxt = esquivado
+        ? ("Esquivas a " + enemigo.nombre + " (0 daño)")
+        : ("Chocas con " + enemigo.nombre + " (-" + dano + " HP, res. " + elem + ")");
+
+      logMensaje("Combate", "[" + origenEvento + "] " + danoTxt + " · Derrotado: +" + oroGanado + " oro, +" + xpGanada + " XP" + reliquiaTxt + lvlTxt);
+      return true;
+    }
+
+    function comprobarEncuentroAlMoverse(zId, x, y, t) {
+      var z = ZONAS[zId];
+      if (!z || z.segura) return false;
+      var prob = probabilidadEncuentroCasilla(zId, t);
+      if (Math.random() < prob) {
+        return resolverEncuentroEnemigo(zId, t, "Casilla " + t + " (" + x + "," + y + ") · " + Math.round(prob * 100) + "%");
+      }
+      return false;
     }
 
     var NIVEL_MAX = 100;
@@ -1378,45 +1535,14 @@
       var t = tipoCasilla(yo.zona, yo.x, yo.y);
       var maxHp = calcularVidaMaxima();
       if (t === "cantina" || z.segura) {
+        var bonosEq = calcularBonosEquipo();
         var bonusSab = Math.floor(((yo.atributos.sabiduria || 1) - 1) * 1.5);
-        var curacion = (yo.estilo === "Parroquiano" ? 100 : 85) + bonusSab;
+        var curacion = (yo.estilo === "Parroquiano" ? 100 : 85) + bonusSab + bonosEq.extraHpDescanso;
         yo.hp = Math.min(maxHp, yo.hp + curacion);
         pintarTodo();
         logMensaje("Cantina", yo.nombre + " descansa en " + z.nombre + " y recupera vida (" + yo.hp + "/" + maxHp + " HP).");
       } else {
-        var elemZona = yo.zona === "dunas" ? "fuego" : "viento";
-        var resElem = (yo.resistencias && yo.resistencias[elemZona]) ? yo.resistencias[elemZona] : 0;
-        var reduccionAgil = Math.floor(((yo.atributos.agilidad || 1) - 1) * 0.25);
-        var reduccionRes = Math.min(14, Math.floor(resElem * 0.1));
-        var baseDano = yo.estilo === "Explorador" ? 12 : 18;
-        var dano = Math.max(2, baseDano - reduccionAgil - reduccionRes);
-
-        var suerteBonus = Math.floor(((yo.atributos.suerte || 1) - 1) * 0.5);
-        var fuerzaBonus = Math.floor(((yo.atributos.fuerza || 1) - 1) * 0.4);
-        var botin = (yo.estilo === "Explorador" ? 12 : 8) + suerteBonus + fuerzaBonus;
-
-        yo.hp = yo.hp - dano;
-        if (yo.hp <= 0) {
-          yo.hp = calcularVidaMaxima();
-          yo.zona = "villa";
-          yo.x = 10;
-          yo.y = 10;
-          pintarTodo();
-          logMensaje("Elfito", "«¡Te dije que no morías! Aquí tienes otra vez Villa Robledal, " + yo.nombre + ".»");
-        } else {
-          yo.oro = yo.oro + botin;
-          var xpGanada = calcularXpEnemigo(yo.zona);
-          var resLvl = ganarXpYSubirNiveles(xpGanada);
-          if (Math.random() < 0.35) {
-            var extra = RELIQUIAS[Math.floor(Math.random() * RELIQUIAS.length)];
-            if (yo.mochila.indexOf(extra) === -1) yo.mochila.push(extra);
-          }
-          pintarTodo();
-          var msgExtra = resLvl.subioNiveles > 0
-            ? (" · ¡Subiste a Nivel " + yo.nivel + " (+" + resLvl.puntosOtorgados + " pts de atributo)!")
-            : "";
-          logMensaje("Combate", "Enemigo derrotado en " + z.nombre + ": -" + dano + " HP, +" + botin + " oro, +" + xpGanada + " XP" + msgExtra);
-        }
+        resolverEncuentroEnemigo(yo.zona, t, "Búsqueda en casilla (" + yo.x + "," + yo.y + ")");
       }
       guardarPartida();
     }
