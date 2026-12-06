@@ -154,17 +154,26 @@
     }
     .middle-hub-row {
       display: grid;
-      grid-template-columns: 1.35fr 1fr;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       gap: 14px;
       align-items: stretch;
+      width: 100%;
       margin-bottom: 14px;
     }
-    @media (max-width: 880px) {
+    @media (max-width: 820px) {
       .middle-hub-row { grid-template-columns: 1fr; }
     }
     .middle-hub-row > .ficha-panel,
     .middle-hub-row > .subbox {
       margin-top: 0;
+      width: 100%;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .middle-hub-row > .ficha-panel .ficha-grid {
+      flex: 1;
     }
     .level1-banner {
       background: linear-gradient(135deg, #1b283d 0%, #271e38 100%);
@@ -709,7 +718,7 @@
         <h1 class="accent">ElSaltoMMO</h1>
         <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
       </div>
-      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.35</span>
+      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.36</span>
     </div>
 
     <div class="row" style="margin:14px 0;">
@@ -997,8 +1006,7 @@
 
     <!-- FRANJA 2: Ficha de Personaje (Izquierda) y Pistas del Elfito (Derecha) -->
     <div class="middle-hub-row">
-      <div class="middle-hub-row">
-                <div id="panelFicha" class="ficha-panel">
+      <div id="panelFicha" class="ficha-panel">
           <div class="row" style="justify-content:space-between;">
             <div>
               <strong style="color:#fbbf24;">Ficha de Personaje · Nivel 1–100 · Stats (1 – 9999)</strong>
@@ -1078,7 +1086,7 @@
           <div id="msgFicha" class="muted" style="margin-top:6px; font-size:12px;"></div>
         </div>
 
-        <div class="subbox">
+      <div class="subbox">
           <strong>Pistas del Elfito</strong>
           <div class="muted" style="margin-top:4px;">
             • En <strong>Villa Robledal</strong> la casilla <strong>[C]</strong> es la cantina: descansar cura y da buen rollo.<br/>
@@ -1086,9 +1094,6 @@
             • En <strong>Villa Robledal</strong> estás protegido (sin encuentros aleatorios al moverte).<br/>• Al salir a zonas hostiles (<strong>Bosque</strong> o <strong>Dunas</strong>), cada casilla a la que entras tiene un <strong>% de encuentro</strong> con el enemigo de la zona.
           </div>
         </div>
-    </div>
-
-      
     </div>
 
     <!-- FRANJA 3: Bestiario (Izquierda) y Mochila y Equipo (Derecha) -->
