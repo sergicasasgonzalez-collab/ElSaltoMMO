@@ -351,6 +351,53 @@
     .cell.custom-edited {
       box-shadow: none;
     }
+      .ficha-panel {
+      background: #101724;
+      border: 1px solid #33486b;
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 12px;
+    }
+    .ficha-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 8px;
+    }
+    @media (max-width: 720px) {
+      .ficha-grid { grid-template-columns: 1fr; }
+    }
+    .stat-box {
+      background: #0b101a;
+      border: 1px solid #24334d;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 0;
+      border-bottom: 1px solid #162133;
+      font-size: 13px;
+    }
+    .stat-row:last-child { border-bottom: none; }
+    .stat-val {
+      font-family: "Courier New", monospace;
+      font-weight: 800;
+      color: #fbbf24;
+    }
+    .res-val {
+      font-family: "Courier New", monospace;
+      font-weight: 800;
+      color: #93c5fd;
+    }
+    .mini-btn {
+      padding: 3px 8px;
+      font-size: 11px;
+      border-radius: 6px;
+    }
   </style>
 </head>
 <body>
@@ -587,6 +634,86 @@
           </div>
         </div>
 
+                <div id="panelFicha" class="ficha-panel">
+          <div class="row" style="justify-content:space-between;">
+            <div>
+              <strong style="color:#fbbf24;">Ficha de Personaje · RPG & Farmeo (1 – 9999)</strong>
+              <div id="resumenFicha" class="muted" style="font-size:12px;">Puntos de entrenamiento disponibles: 0 · Escala de farmeo activa</div>
+            </div>
+            <button class="main mini-btn" type="button" onclick="entrenarEnCantina(1)">Entrenar +1 stat (15 oro)</button>
+          </div>
+
+          <div class="ficha-grid">
+            <div class="stat-box">
+              <div class="muted" style="font-size:11px; text-transform:uppercase; font-weight:700; margin-bottom:4px; color:#fde68a;">Atributos Principales (1 – 9999)</div>
+              <div class="stat-row">
+                <span><strong>Fuerza</strong> <span class="muted" style="font-size:11px;">(golpe/carga)</span></span>
+                <span class="row" style="gap:5px;">
+                  <span id="stat-fuerza" class="stat-val">1</span>
+                  <button class="mini-btn" type="button" onclick="gastarPuntoStat('fuerza', 1)" title="Subir Fuerza (+1)">+1</button>
+                </span>
+              </div>
+              <div class="stat-row">
+                <span><strong>Agilidad</strong> <span class="muted" style="font-size:11px;">(esquiva/ritmo)</span></span>
+                <span class="row" style="gap:5px;">
+                  <span id="stat-agilidad" class="stat-val">1</span>
+                  <button class="mini-btn" type="button" onclick="gastarPuntoStat('agilidad', 1)" title="Subir Agilidad (+1)">+1</button>
+                </span>
+              </div>
+              <div class="stat-row">
+                <span><strong>Sabiduría</strong> <span class="muted" style="font-size:11px;">(curación/XP farmeo)</span></span>
+                <span class="row" style="gap:5px;">
+                  <span id="stat-sabiduria" class="stat-val">1</span>
+                  <button class="mini-btn" type="button" onclick="gastarPuntoStat('sabiduria', 1)" title="Subir Sabiduría (+1)">+1</button>
+                </span>
+              </div>
+              <div class="stat-row">
+                <span><strong>Concentración</strong> <span class="muted" style="font-size:11px;">(precisión/control)</span></span>
+                <span class="row" style="gap:5px;">
+                  <span id="stat-concentracion" class="stat-val">1</span>
+                  <button class="mini-btn" type="button" onclick="gastarPuntoStat('concentracion', 1)" title="Subir Concentración (+1)">+1</button>
+                </span>
+              </div>
+              <div class="stat-row">
+                <span><strong>Suerte</strong> <span class="muted" style="font-size:11px;">(botín/oro/crítico)</span></span>
+                <span class="row" style="gap:5px;">
+                  <span id="stat-suerte" class="stat-val">1</span>
+                  <button class="mini-btn" type="button" onclick="gastarPuntoStat('suerte', 1)" title="Subir Suerte (+1)">+1</button>
+                </span>
+              </div>
+            </div>
+
+            <div class="stat-box">
+              <div class="muted" style="font-size:11px; text-transform:uppercase; font-weight:700; margin-bottom:4px; color:#93c5fd;">Resistencias Elementales</div>
+              <div class="stat-row">
+                <span>Fuego</span>
+                <span id="res-fuego" class="res-val">0</span>
+              </div>
+              <div class="stat-row">
+                <span>Frío</span>
+                <span id="res-frio" class="res-val">0</span>
+              </div>
+              <div class="stat-row">
+                <span>Viento</span>
+                <span id="res-viento" class="res-val">0</span>
+              </div>
+              <div class="stat-row">
+                <span>Agua</span>
+                <span id="res-agua" class="res-val">0</span>
+              </div>
+              <div class="stat-row">
+                <span>Luz</span>
+                <span id="res-luz" class="res-val">0</span>
+              </div>
+              <div class="stat-row">
+                <span>Eléctrico</span>
+                <span id="res-electrico" class="res-val">0</span>
+              </div>
+            </div>
+          </div>
+          <div id="msgFicha" class="muted" style="margin-top:6px; font-size:12px;"></div>
+        </div>
+
         <div class="subbox">
           <strong>Mochila, Equipo y Regateo / Comercio</strong>
           <div id="mochilaTxt" class="muted" style="margin:6px 0;"></div>
@@ -765,7 +892,23 @@
         botas: null,
         mano_derecha: null,
         mano_izquierda: null
-      }
+      },
+      atributos: {
+        fuerza: 1,
+        agilidad: 1,
+        sabiduria: 1,
+        concentracion: 1,
+        suerte: 1
+      },
+      resistencias: {
+        fuego: 0,
+        frio: 0,
+        viento: 0,
+        agua: 0,
+        luz: 0,
+        electrico: 0
+      },
+      puntosStat: 0
     };
 
     function abrirIntro() {
@@ -883,6 +1026,9 @@
         oro: yo.oro,
         mochila: yo.mochila,
         equipo: yo.equipo || equipoPorDefecto(),
+        atributos: yo.atributos || atributosPorDefecto(),
+        resistencias: yo.resistencias || resistenciasPorDefecto(),
+        puntosStat: typeof yo.puntosStat === "number" ? yo.puntosStat : 0,
         historialLog: logEl ? logEl.innerHTML : "",
         actualizadoEn: new Date().toISOString()
       };
@@ -898,6 +1044,10 @@
       yo.oro = typeof guardada.oro === "number" ? guardada.oro : 25;
       yo.mochila = Array.isArray(guardada.mochila) ? guardada.mochila : ["Tetera de 3 EUR", "Alfombra de 3 EUR", "Pantuflas de hotel"];
       yo.equipo = Object.assign(equipoPorDefecto(), guardada.equipo && typeof guardada.equipo === "object" ? guardada.equipo : {});
+      yo.atributos = Object.assign(atributosPorDefecto(), guardada.atributos && typeof guardada.atributos === "object" ? guardada.atributos : {});
+      yo.resistencias = Object.assign(resistenciasPorDefecto(), guardada.resistencias && typeof guardada.resistencias === "object" ? guardada.resistencias : {});
+      yo.puntosStat = typeof guardada.puntosStat === "number" ? guardada.puntosStat : 0;
+      normalizarFichaJugador();
       if (typeof guardada.historialLog === "string") {
         document.getElementById("chatLog").innerHTML = guardada.historialLog;
       }
@@ -1168,19 +1318,31 @@
     }
 
     function accionCasilla() {
+      normalizarFichaJugador();
       var z = ZONAS[yo.zona];
       var t = tipoCasilla(yo.zona, yo.x, yo.y);
+      var maxHp = calcularVidaMaxima();
       if (t === "cantina" || z.segura) {
-        var curacion = yo.estilo === "Parroquiano" ? 100 : 85;
-        yo.hp = Math.min(100, yo.hp + curacion);
+        var bonusSab = Math.floor(((yo.atributos.sabiduria || 1) - 1) * 1.5);
+        var curacion = (yo.estilo === "Parroquiano" ? 100 : 85) + bonusSab;
+        yo.hp = Math.min(maxHp, yo.hp + curacion);
         pintarTodo();
-        logMensaje("Cantina", yo.nombre + " descansa en " + z.nombre + " y recupera vida (" + yo.hp + "/100 HP).");
+        logMensaje("Cantina", yo.nombre + " descansa en " + z.nombre + " y recupera vida (" + yo.hp + "/" + maxHp + " HP).");
       } else {
-        var dano = yo.estilo === "Explorador" ? 12 : 18;
-        var botin = yo.estilo === "Explorador" ? 12 : 8;
+        var elemZona = yo.zona === "dunas" ? "fuego" : "viento";
+        var resElem = (yo.resistencias && yo.resistencias[elemZona]) ? yo.resistencias[elemZona] : 0;
+        var reduccionAgil = Math.floor(((yo.atributos.agilidad || 1) - 1) * 0.25);
+        var reduccionRes = Math.min(14, Math.floor(resElem * 0.1));
+        var baseDano = yo.estilo === "Explorador" ? 12 : 18;
+        var dano = Math.max(2, baseDano - reduccionAgil - reduccionRes);
+
+        var suerteBonus = Math.floor(((yo.atributos.suerte || 1) - 1) * 0.5);
+        var fuerzaBonus = Math.floor(((yo.atributos.fuerza || 1) - 1) * 0.4);
+        var botin = (yo.estilo === "Explorador" ? 12 : 8) + suerteBonus + fuerzaBonus;
+
         yo.hp = yo.hp - dano;
         if (yo.hp <= 0) {
-          yo.hp = 100;
+          yo.hp = calcularVidaMaxima();
           yo.zona = "villa";
           yo.x = 10;
           yo.y = 10;
@@ -1188,12 +1350,18 @@
           logMensaje("Elfito", "«¡Te dije que no morías! Aquí tienes otra vez Villa Robledal, " + yo.nombre + ".»");
         } else {
           yo.oro = yo.oro + botin;
+          var probPt = Math.min(0.9, 0.45 + Math.min(0.35, ((yo.atributos.sabiduria || 1) - 1) * 0.01));
+          var ptsGanados = 0;
+          if (Math.random() < probPt) {
+            ptsGanados = 1;
+            yo.puntosStat += 1;
+          }
           if (Math.random() < 0.35) {
             var extra = RELIQUIAS[Math.floor(Math.random() * RELIQUIAS.length)];
             if (yo.mochila.indexOf(extra) === -1) yo.mochila.push(extra);
           }
           pintarTodo();
-          logMensaje("Aventura", "En " + z.nombre + " encajas -" + dano + " HP pero sacas +" + botin + " oro.");
+          logMensaje("Farmeo", "En " + z.nombre + " encajas -" + dano + " HP (res. " + elemZona + ") y ganas +" + botin + " oro" + (ptsGanados > 0 ? " y +1 pt de atributo" : "") + ".");
         }
       }
       guardarPartida();
@@ -1839,6 +2007,137 @@
 
     cargarEdicionesMapa();
 
+    var MIN_STAT = 1;
+    var MAX_STAT = 9999;
+    var CLAVES_ATRIBUTOS = ["fuerza", "agilidad", "sabiduria", "concentracion", "suerte"];
+    var CLAVES_RESISTENCIAS = ["fuego", "frio", "viento", "agua", "luz", "electrico"];
+
+    function clampearRangoStat(val) {
+      var n = parseInt(val, 10);
+      if (isNaN(n)) n = MIN_STAT;
+      return Math.max(MIN_STAT, Math.min(MAX_STAT, n));
+    }
+
+    function atributosPorDefecto() {
+      return {
+        fuerza: 1,
+        agilidad: 1,
+        sabiduria: 1,
+        concentracion: 1,
+        suerte: 1
+      };
+    }
+
+    function resistenciasPorDefecto() {
+      return {
+        fuego: 0,
+        frio: 0,
+        viento: 0,
+        agua: 0,
+        luz: 0,
+        electrico: 0
+      };
+    }
+
+    function normalizarFichaJugador() {
+      var baseAttr = atributosPorDefecto();
+      var srcAttr = (yo.atributos && typeof yo.atributos === "object") ? yo.atributos : {};
+      var normAttr = {};
+      for (var i = 0; i < CLAVES_ATRIBUTOS.length; i++) {
+        var k = CLAVES_ATRIBUTOS[i];
+        normAttr[k] = clampearRangoStat(srcAttr[k] !== undefined ? srcAttr[k] : baseAttr[k]);
+      }
+      yo.atributos = normAttr;
+
+      var baseRes = resistenciasPorDefecto();
+      var srcRes = (yo.resistencias && typeof yo.resistencias === "object") ? yo.resistencias : {};
+      var normRes = {};
+      for (var j = 0; j < CLAVES_RESISTENCIAS.length; j++) {
+        var rk = CLAVES_RESISTENCIAS[j];
+        var vRes = parseInt(srcRes[rk] !== undefined ? srcRes[rk] : baseRes[rk], 10);
+        if (isNaN(vRes)) vRes = 0;
+        normRes[rk] = Math.max(0, Math.min(MAX_STAT, vRes));
+      }
+      yo.resistencias = normRes;
+
+      var pts = parseInt(yo.puntosStat, 10);
+      yo.puntosStat = isNaN(pts) ? 0 : Math.max(0, pts);
+
+      var maxHp = calcularVidaMaxima();
+      if (typeof yo.hp !== "number" || isNaN(yo.hp)) yo.hp = maxHp;
+      if (yo.hp > maxHp) yo.hp = maxHp;
+    }
+
+    function calcularVidaMaxima() {
+      var a = (yo && yo.atributos) ? yo.atributos : atributosPorDefecto();
+      // Base 100 HP + bonificación suave por Fuerza y Sabiduría
+      var bonus = Math.floor(((a.fuerza || 1) - 1) * 2 + ((a.sabiduria || 1) - 1) * 1);
+      return 100 + bonus;
+    }
+
+    function gastarPuntoStat(claveAttr, cant) {
+      normalizarFichaJugador();
+      if (CLAVES_ATRIBUTOS.indexOf(claveAttr) === -1) return;
+      var paso = Math.max(1, parseInt(cant || 1, 10) || 1);
+      var msgEl = document.getElementById("msgFicha");
+      if (yo.puntosStat < paso) {
+        if (msgEl) msgEl.textContent = "No tienes puntos de atributo libres. Farmea en zonas hostiles o entrena con oro.";
+        return;
+      }
+      var actual = yo.atributos[claveAttr];
+      if (actual >= MAX_STAT) {
+        if (msgEl) msgEl.textContent = claveAttr.toUpperCase() + " ya está en el máximo (" + MAX_STAT + ").";
+        return;
+      }
+      var nuevo = Math.min(MAX_STAT, actual + paso);
+      var usado = nuevo - actual;
+      yo.atributos[claveAttr] = nuevo;
+      yo.puntosStat -= usado;
+      if (claveAttr === "fuerza" || claveAttr === "sabiduria") {
+        yo.hp = Math.min(calcularVidaMaxima(), yo.hp + usado * 2);
+      }
+      pintarTodo();
+      guardarPartida();
+      if (msgEl) msgEl.textContent = "Subiste " + claveAttr + " a " + nuevo + " (quedan " + yo.puntosStat + " pts libres).";
+      logMensaje("Ficha", yo.nombre + " sube " + claveAttr + " a " + nuevo + ".");
+    }
+
+    function entrenarEnCantina(cant) {
+      normalizarFichaJugador();
+      var paso = Math.max(1, parseInt(cant || 1, 10) || 1);
+      var costePorPunto = yo.estilo === "Regateador" ? 12 : 15;
+      var costeTotal = costePorPunto * paso;
+      var msgEl = document.getElementById("msgFicha");
+      if (yo.oro < costeTotal) {
+        if (msgEl) msgEl.textContent = "Necesitas " + costeTotal + " de oro para entrenar +" + paso + " punto(s) de atributo.";
+        return;
+      }
+      yo.oro -= costeTotal;
+      yo.puntosStat += paso;
+      pintarTodo();
+      guardarPartida();
+      if (msgEl) msgEl.textContent = "Entrenaste y ganaste +" + paso + " punto(s) libre(s) por " + costeTotal + " oro.";
+      logMensaje("Entreno", yo.nombre + " invierte " + costeTotal + " oro y obtiene +" + paso + " punto(s) de atributo.");
+    }
+
+    function pintarFichaRPG() {
+      normalizarFichaJugador();
+      for (var i = 0; i < CLAVES_ATRIBUTOS.length; i++) {
+        var k = CLAVES_ATRIBUTOS[i];
+        var el = document.getElementById("stat-" + k);
+        if (el) el.textContent = String(yo.atributos[k]);
+      }
+      for (var j = 0; j < CLAVES_RESISTENCIAS.length; j++) {
+        var rk = CLAVES_RESISTENCIAS[j];
+        var rel = document.getElementById("res-" + rk);
+        if (rel) rel.textContent = String(yo.resistencias[rk]);
+      }
+      var resFicha = document.getElementById("resumenFicha");
+      if (resFicha) {
+        resFicha.textContent = "Puntos libres: " + yo.puntosStat + " · Vida máx: " + calcularVidaMaxima() + " · Tope stats: " + MAX_STAT;
+      }
+    }
+
     function pintarTodo() {
       var z = ZONAS[yo.zona] || ZONAS.villa;
       var html = "";
@@ -1858,7 +2157,9 @@
       zonaPill.textContent = z.nombre + (z.segura ? " [Segura]" : " [Hostil]");
       zonaPill.className = "pill " + (z.segura ? "safe" : "hostile");
       document.getElementById("lblCoords").textContent = "Casilla (" + yo.x + ", " + yo.y + ")";
-      document.getElementById("lblHp").textContent = "HP " + yo.hp + "/100";
+      var maxHpAct = calcularVidaMaxima();
+      if (yo.hp > maxHpAct) yo.hp = maxHpAct;
+      document.getElementById("lblHp").textContent = "HP " + yo.hp + "/" + maxHpAct;
       document.getElementById("lblOro").textContent = "Oro " + yo.oro;
       document.getElementById("btnAccionPrincipal").textContent = z.accionTxt;
       var casillaActualTipo = tipoCasilla(yo.zona, yo.x, yo.y);
@@ -1871,6 +2172,7 @@
       if (n2Res) n2Res.textContent = z.nombre + " (" + yo.x + ", " + yo.y + ")";
       if (n2Det) n2Det.textContent = "Casilla actual: " + casillaActualTipo + " · Escena [" + codigoActual + "]";
       document.getElementById("lblCasillaInfo").textContent = "Escena [" + codigoActual + "] en " + z.nombre + " (" + yo.x + ", " + yo.y + "). Teclas W/A/S/D, Q/E, flechas o clic.";
+      pintarFichaRPG();
       pintarMochilaYCuerpo();
     }
 
