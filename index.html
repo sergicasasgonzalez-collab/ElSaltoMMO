@@ -475,6 +475,53 @@
       overflow-y: auto;
       font-size: 13px;
     }
+    .top-xp-bar-wrap {
+      background: #101826;
+      border: 1px solid #304568;
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-top: 10px;
+    }
+    .top-xp-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      margin-bottom: 5px;
+    }
+    .xp-track {
+      width: 100%;
+      height: 11px;
+      background: #090e17;
+      border: 1px solid #263754;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .xp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #eab308 0%, #38bdf8 100%);
+      transition: width 0.25s ease;
+    }
+    .event-banner {
+      background: #2b1d0c;
+      border: 1px solid #f59e0b;
+      color: #fde68a;
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-top: 8px;
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .event-banner.respawn {
+      background: #33131a;
+      border-color: #f87171;
+      color: #fecaca;
+    }
   </style>
 </head>
 <body>
@@ -543,6 +590,20 @@
         <button type="button" onclick="abrirIntro()">Intro</button>
         <button type="button" onclick="salirMundo()">Salir</button>
       </div>
+    </div>
+    <div id="topXpBarWrap" class="top-xp-bar-wrap">
+      <div class="top-xp-header">
+        <span><strong class="accent">Progreso de Nivel:</strong> <span id="topXpNivelTxt">Nivel 1 / 100</span></span>
+        <span id="topXpDetalleTxt" class="muted">XP: 0 / 100 (0%) · Pts libres: 0</span>
+      </div>
+      <div class="xp-track">
+        <div id="topXpFill" class="xp-fill" style="width:0%;"></div>
+      </div>
+    </div>
+
+    <div id="avisoSucesoBanner" class="event-banner hidden">
+      <span id="avisoSucesoTexto"></span>
+      <button class="mini-btn" type="button" onclick="ocultarAvisoSuceso()">OK</button>
     </div>
 
     <div class="n1-n2-row">
@@ -1696,9 +1757,13 @@
       }
 
       var lvlTxt = resLvl.subioNiveles > 0
-        ? (" · ¡Subiste a Nivel " + yo.nivel + " (+" + resLvl.puntosOtorgados + " pts de atributo)!")
+        ? (" · ¡Subiste " + resLvl.subioNiveles + " nivel(es) hasta Nivel " + yo.nivel + " (+" + resLvl.puntosOtorgados + " pts de atributo)!")
         : "";
+      escribirLogCombate("<strong>¡Victoria!</strong> Ganaste +" + oroGanado + " oro y +" + xpGanada + " XP" + reliquiaTxt + lvlTxt + ".");
       logMensaje("Victoria", "Derrotaste a <strong>" + en.nombre + "</strong>: +" + oroGanado + " oro, +" + xpGanada + " XP" + reliquiaTxt + lvlTxt);
+      if (resLvl.subioNiveles > 0) {
+        mostrarAvisoSuceso("¡Subida de nivel! Ahora eres <strong>Nivel " + yo.nivel + "</strong> y tienes <strong>" + yo.puntosStat + "</strong> puntos de atributo libres.", false);
+      }
       cerrarVentanaCombate();
     }
 
@@ -1728,11 +1793,15 @@
       }
 
       if (yo.hp <= 0) {
+        var enNombre = en.nombre;
+        escribirLogCombate("<strong>Has caído en combate</strong> frente a " + enNombre + ". El Elfito activa tu deseo a medias...");
         yo.hp = calcularVidaMaxima();
         yo.zona = "villa";
         yo.x = 10;
         yo.y = 10;
-        logMensaje("Elfito", "«¡Te dije que no morías! " + en.nombre + " te dejó sin fuerzas, así que vuelves a Villa Robledal, " + yo.nombre + ".»");
+        var avisoRespawn = "Caíste ante <strong>" + enNombre + "</strong>. El Elfito te devolvió a <strong>Villa Robledal (10, 10)</strong> con " + yo.hp + " HP (Nivel actual: " + yo.nivel + ").";
+        logMensaje("Elfito", "«¡Te dije que no morías! " + enNombre + " te dejó sin fuerzas, así que vuelves a Villa Robledal, " + yo.nombre + ".»");
+        mostrarAvisoSuceso(avisoRespawn, true);
         cerrarVentanaCombate();
         return;
       }
@@ -1858,6 +1927,42 @@
       var pct = Math.round(probabilidadEncuentroCasilla(zId, t) * 100);
       abrirVentanaCombate(zId, t, pct);
       return true;
+    }
+
+
+    function mostrarAvisoSuceso(texto, esRespawn) {
+      var banner = document.getElementById("avisoSucesoBanner");
+      var txtEl = document.getElementById("avisoSucesoTexto");
+      if (!banner || !txtEl) return;
+      txtEl.innerHTML = texto;
+      banner.className = esRespawn ? "event-banner respawn" : "event-banner";
+      banner.classList.remove("hidden");
+    }
+
+    function ocultarAvisoSuceso() {
+      var banner = document.getElementById("avisoSucesoBanner");
+      if (banner) banner.classList.add("hidden");
+    }
+
+    function pintarBarraNivelSuperior() {
+      normalizarFichaJugador();
+      var nivelTxt = document.getElementById("topXpNivelTxt");
+      var detTxt = document.getElementById("topXpDetalleTxt");
+      var fillEl = document.getElementById("topXpFill");
+      if (!nivelTxt || !detTxt || !fillEl) return;
+
+      if (yo.nivel >= NIVEL_MAX) {
+        nivelTxt.textContent = "Nivel " + NIVEL_MAX + " / " + NIVEL_MAX + " (MÁXIMO)";
+        detTxt.textContent = "XP máxima alcanzada · Pts libres: " + yo.puntosStat;
+        fillEl.style.width = "100%";
+        return;
+      }
+
+      var req = xpNecesariaParaNivel(yo.nivel);
+      var pct = Math.max(0, Math.min(100, Math.round((yo.xp / Math.max(1, req)) * 100)));
+      nivelTxt.textContent = "Nivel " + yo.nivel + " / " + NIVEL_MAX;
+      detTxt.textContent = "XP: " + yo.xp + " / " + req + " (" + pct + "%) · Pts libres: " + yo.puntosStat;
+      fillEl.style.width = pct + "%";
     }
 
     var NIVEL_MAX = 100;
@@ -2728,6 +2833,7 @@
       if (n2Res) n2Res.textContent = z.nombre + " (" + yo.x + ", " + yo.y + ")";
       if (n2Det) n2Det.textContent = "Casilla actual: " + casillaActualTipo + " · Escena [" + codigoActual + "]";
       document.getElementById("lblCasillaInfo").textContent = "Escena [" + codigoActual + "] en " + z.nombre + " (" + yo.x + ", " + yo.y + "). Teclas W/A/S/D, Q/E, flechas o clic.";
+      pintarBarraNivelSuperior();
       pintarFichaRPG();
       pintarMochilaYCuerpo();
     }
