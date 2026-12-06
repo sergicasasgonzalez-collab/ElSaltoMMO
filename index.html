@@ -3,187 +3,321 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ElSaltoMMO</title>
+  <title>ElSaltoMMO — El Deseo a Medias del Elfito</title>
   <style>
+    * { box-sizing: border-box; }
     body {
-      font-family: Arial, sans-serif;
-      background: #10141c;
-      color: #f3f6fb;
+      font-family: "Trebuchet MS", Arial, sans-serif;
+      background: #0d121a;
+      color: #f4f7fb;
       margin: 0;
-      padding: 20px;
+      padding: 18px;
+      line-height: 1.4;
     }
     .box {
-      max-width: 980px;
-      margin: 0 auto 16px auto;
-      background: #18202c;
-      border: 1px solid #33425c;
+      max-width: 1060px;
+      margin: 0 auto 14px auto;
+      background: #172030;
+      border: 1px solid #2e3f5c;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.35);
+    }
+    .subbox {
+      background: #111824;
+      border: 1px solid #26344d;
       border-radius: 10px;
-      padding: 18px;
+      padding: 12px;
+      margin-top: 12px;
     }
-    .hidden {
-      display: none !important;
-    }
+    .hidden { display: none !important; }
+    h1, h2, h3 { margin: 0 0 8px 0; }
+    .accent { color: #fbbf24; }
+    .muted { color: #9fb0c9; font-size: 13px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .split { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; }
+    @media (max-width: 880px) { .split { grid-template-columns: 1fr; } }
     button, input, select {
-      font-size: 15px;
+      font-family: inherit;
+      font-size: 14px;
       padding: 8px 12px;
-      border-radius: 6px;
-      border: 1px solid #4c5f80;
-      background: #243044;
+      border-radius: 8px;
+      border: 1px solid #455b80;
+      background: #233047;
       color: #ffffff;
       cursor: pointer;
     }
+    button:hover { background: #2e3f5c; }
     button.main {
       background: #f59e0b;
-      color: #111111;
-      font-weight: bold;
+      color: #111318;
+      font-weight: 700;
       border: none;
     }
+    button.main:hover { background: #fbbf24; }
+    .pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #223047;
+      border: 1px solid #394d70;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .pill.safe { background: #143322; border-color: #256b43; color: #86efac; }
+    .pill.hostile { background: #3b171d; border-color: #842836; color: #fca5a5; }
     .grid20 {
       display: grid;
-      grid-template-columns: repeat(20, 24px);
+      grid-template-columns: repeat(20, 25px);
       gap: 2px;
-      background: #0b0f16;
+      background: #090d14;
       padding: 8px;
-      border-radius: 8px;
+      border-radius: 10px;
       width: fit-content;
       max-width: 100%;
       overflow-x: auto;
     }
     .cell {
-      width: 24px;
-      height: 24px;
+      width: 25px;
+      height: 25px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 11px;
-      background: #1d2d24;
-      border-radius: 3px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 4px;
+      background: #1a2d22;
+      color: #86efac;
       user-select: none;
     }
-    .cell.path { background: #3d3220; }
-    .cell.cantina { background: #633911; }
-    .cell.portal { background: #372363; }
-    .cell.me { outline: 2px solid #ffffff; font-weight: bold; }
-    .row {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      align-items: center;
-    }
+    .cell.path { background: #3d311e; color: #fde68a; }
+    .cell.cantina { background: #69380c; color: #fde047; }
+    .cell.portal { background: #351f63; color: #ddd6fe; }
+    .cell.tree { background: #12261a; color: #4ade80; }
+    .cell.sand { background: #4a3b1d; color: #fcd34d; }
+    .cell.me { outline: 2px solid #ffffff; color: #ffffff; }
     .log {
-      height: 150px;
+      height: 175px;
       overflow-y: auto;
-      background: #0d121a;
-      border: 1px solid #2f3c52;
-      border-radius: 6px;
+      background: #0b0f17;
+      border: 1px solid #26344d;
+      border-radius: 8px;
       padding: 10px;
       margin-bottom: 10px;
-      font-size: 14px;
+      font-size: 13px;
+    }
+    .log-entry { margin-bottom: 6px; padding-bottom: 5px; border-bottom: 1px solid #182234; }
+    .quote {
+      border-left: 3px solid #f59e0b;
+      padding-left: 10px;
+      color: #fde68a;
+      font-style: italic;
+      margin: 8px 0;
     }
   </style>
 </head>
 <body>
+  <!-- LOGIN -->
   <div id="screenLogin" class="box">
-    <h1>ElSaltoMMO</h1>
-    <p id="connLabel">Estado: listo (modo local activo, sincronizacion en segundo plano)</p>
-    <div class="row" style="margin:12px 0;">
-      <input id="inpNombre" type="text" placeholder="Nombre del viajero" value="TuristaAladin" />
-      <select id="selEstilo">
-        <option value="Regateador">Regateador</option>
-        <option value="Explorador">Explorador</option>
-        <option value="Parroquiano">Parroquiano</option>
-      </select>
-      <button class="main" type="button" onclick="entrarMundo()">Entrar al Mundo</button>
-      <button type="button" onclick="abrirIntro()">Ver Intro</button>
+    <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+      <div>
+        <h1 class="accent">ElSaltoMMO</h1>
+        <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
+      </div>
+      <span class="pill">4 Niveles · Cantina · Bosque · Dunas</span>
     </div>
 
-    <div id="introBox" class="box hidden" style="background:#111722;">
-      <h3 id="introTitulo"></h3>
-      <p id="introTexto"></p>
-      <div class="row">
-        <button type="button" onclick="siguienteIntro()">Siguiente</button>
+    <div class="row" style="margin:14px 0;">
+      <div>
+        <div class="muted">Nombre del viajero</div>
+        <input id="inpNombre" type="text" value="TuristaAladin" maxlength="20" />
+      </div>
+      <div>
+        <div class="muted">Estilo inicial</div>
+        <select id="selEstilo">
+          <option value="Regateador">Regateador (+oro en tratos y botin)</option>
+          <option value="Explorador">Explorador (+botin en zonas hostiles)</option>
+          <option value="Parroquiano">Parroquiano (+curacion en cantina)</option>
+        </select>
+      </div>
+      <div style="align-self:flex-end;">
+        <button class="main" type="button" onclick="entrarMundo()">Entrar al Mundo</button>
+        <button type="button" onclick="abrirIntro()">Ver Intro (Zoco y Elfito)</button>
+      </div>
+    </div>
+
+    <div id="introBox" class="subbox hidden">
+      <div class="row" style="justify-content:space-between;">
+        <span id="introBadge" class="pill">Escena 1 / 5</span>
         <button type="button" onclick="cerrarIntro()">Cerrar</button>
+      </div>
+      <h3 id="introTitulo" class="accent" style="margin-top:8px;"></h3>
+      <p id="introTexto"></p>
+      <div id="introFrase" class="quote"></div>
+      <div class="row">
+        <button type="button" onclick="anteriorIntro()">Anterior</button>
+        <button class="main" type="button" onclick="siguienteIntro()">Siguiente</button>
       </div>
     </div>
   </div>
 
+  <!-- JUEGO -->
   <div id="screenJuego" class="box hidden">
-    <div class="row" style="justify-content:space-between; margin-bottom:12px;">
-      <div>
-        <strong id="lblJugador"></strong>
-        <span id="lblZona"></span>
-        <span id="lblCoords"></span>
-        <span id="lblStats"></span>
+    <div class="row" style="justify-content:space-between; padding-bottom:10px; border-bottom:1px solid #2a3a54;">
+      <div class="row">
+        <strong id="lblJugador" class="accent" style="font-size:16px;"></strong>
+        <span id="lblZona" class="pill safe"></span>
+        <span id="lblCoords" class="pill"></span>
+        <span id="lblHp" class="pill"></span>
+        <span id="lblOro" class="pill"></span>
       </div>
-      <div>
+      <div class="row">
         <button type="button" onclick="abrirIntro()">Intro</button>
         <button type="button" onclick="salirMundo()">Salir</button>
       </div>
     </div>
 
-    <div class="row" style="margin-bottom:10px;">
-      <button type="button" onclick="mostrarNivel(2)">Nivel 2: Mapa 20x20</button>
-      <button type="button" onclick="mostrarNivel(3)">Nivel 3: Zonas</button>
-      <button type="button" onclick="mostrarNivel(4)">Nivel 4: Continentes</button>
+    <div class="row" style="margin:12px 0;">
+      <button id="tab2" class="main" type="button" onclick="mostrarNivel(2)">Nivel 2: Mapa 20x20</button>
+      <button id="tab3" type="button" onclick="mostrarNivel(3)">Nivel 3: Zonas</button>
+      <button id="tab4" type="button" onclick="mostrarNivel(4)">Nivel 4: Continentes</button>
     </div>
 
-    <div id="panelN2">
-      <div id="grid20" class="grid20"></div>
-      <div class="row" style="margin-top:10px;">
-        <button type="button" onclick="moverA(yo.x, yo.y - 1)">Norte</button>
-        <button type="button" onclick="moverA(yo.x, yo.y + 1)">Sur</button>
-        <button type="button" onclick="moverA(yo.x - 1, yo.y)">Oeste</button>
-        <button type="button" onclick="moverA(yo.x + 1, yo.y)">Este</button>
-        <button class="main" type="button" onclick="accionCasilla()">Accion / Descansar / Explorar</button>
+    <div class="split">
+      <div>
+        <div id="panelN2">
+          <div id="grid20" class="grid20"></div>
+          <div class="subbox">
+            <div id="lblCasillaInfo" class="muted" style="margin-bottom:8px;"></div>
+            <div class="row">
+              <button type="button" onclick="moverA(yo.x, yo.y - 1)">Norte (W)</button>
+              <button type="button" onclick="moverA(yo.x, yo.y + 1)">Sur (S)</button>
+              <button type="button" onclick="moverA(yo.x - 1, yo.y)">Oeste (A)</button>
+              <button type="button" onclick="moverA(yo.x + 1, yo.y)">Este (D)</button>
+              <button id="btnAccionPrincipal" class="main" type="button" onclick="accionCasilla()">Accion</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="panelN3" class="subbox hidden">
+          <h3>Nivel 3 · Zonas del Mundo</h3>
+          <p class="muted">Elige a que zona saltar.</p>
+          <div class="row" style="margin-top:8px;">
+            <button type="button" onclick="cambiarZona('villa')">Villa Robledal (Segura · Cantina)</button>
+            <button type="button" onclick="cambiarZona('bosque')">Bosque Susurrante (Hostil)</button>
+            <button type="button" onclick="cambiarZona('dunas')">Dunas del Espejismo (Hostil)</button>
+          </div>
+        </div>
+
+        <div id="panelN4" class="subbox hidden">
+          <h3>Nivel 4 · Continentes</h3>
+          <p class="muted">Grandes regiones conectadas.</p>
+          <div class="row" style="margin-top:8px;">
+            <button type="button" onclick="cambiarZona('villa')">Continente de Solaria</button>
+            <button type="button" onclick="cambiarZona('dunas')">Tierras de Levante</button>
+          </div>
+        </div>
+
+        <div class="subbox">
+          <strong>Mochila y Regateo / Comercio</strong>
+          <div id="mochilaTxt" class="muted" style="margin:6px 0;"></div>
+          <div class="row">
+            <button type="button" onclick="regatearObjeto()">Regatear reliquia (10 oro)</button>
+            <input id="inpOroComercio" type="number" min="1" value="5" style="width:75px;" />
+            <button class="main" type="button" onclick="comerciarOro()">Comerciar / Apostar oro</button>
+          </div>
+          <div id="msgComercio" class="muted" style="margin-top:6px;"></div>
+        </div>
       </div>
-    </div>
 
-    <div id="panelN3" class="hidden" style="margin:10px 0;">
-      <button type="button" onclick="cambiarZona('villa')">Villa Robledal (Segura)</button>
-      <button type="button" onclick="cambiarZona('bosque')">Bosque Susurrante (Hostil)</button>
-      <button type="button" onclick="cambiarZona('dunas')">Dunas del Espejismo (Hostil)</button>
-    </div>
+      <div>
+        <div class="subbox" style="margin-top:0;">
+          <strong>Cronica, Elfito y Chat de Zona</strong>
+          <div id="chatLog" class="log" style="margin-top:8px;"></div>
+          <div class="row">
+            <input id="chatInp" type="text" placeholder="Di algo en la zona o cantina..." style="flex:1;" onkeydown="if(event.key==='Enter') enviarChat();" />
+            <button class="main" type="button" onclick="enviarChat()">Enviar</button>
+          </div>
+        </div>
 
-    <div id="panelN4" class="hidden" style="margin:10px 0;">
-      <button type="button" onclick="cambiarZona('villa')">Continente de Solaria</button>
-      <button type="button" onclick="cambiarZona('dunas')">Tierras de Levante</button>
-    </div>
-
-    <div class="box" style="margin-top:14px; background:#121824;">
-      <strong>Mochila y comercio local</strong>
-      <div id="mochilaTxt" style="margin:6px 0;">Objetos: Tetera de 3€, Alfombra de 3€, Pantuflas de hotel</div>
-      <div class="row">
-        <span>Comerciar / Regalar oro:</span>
-        <input id="inpOroComercio" type="number" min="1" value="5" style="width:80px;" />
-        <button class="main" type="button" onclick="comerciarOro()">Intercambiar oro</button>
-        <span id="msgComercio"></span>
-      </div>
-    </div>
-
-    <div class="box" style="background:#121824;">
-      <strong>Bitacora y chat de zona</strong>
-      <div id="chatLog" class="log"></div>
-      <div class="row">
-        <input id="chatInp" type="text" placeholder="Escribe aqui..." style="flex:1;" />
-        <button class="main" type="button" onclick="enviarChat()">Enviar</button>
+        <div class="subbox">
+          <strong>Pistas del Elfito</strong>
+          <div class="muted" style="margin-top:4px;">
+            • En <strong>Villa Robledal</strong> la casilla <strong>[C]</strong> es la cantina: descansar cura y da buen rollo.<br/>
+            • La casilla <strong>[P]</strong> cruza al <strong>Bosque Susurrante</strong>.<br/>
+            • En zonas hostiles arriesgas HP por oro y objetos, pero si caes... reapareces en la villa por el deseo a medias.
+          </div>
+        </div>
       </div>
     </div>
   </div>
 
   <script>
     var HISTORIA = [
-      { t: "1. Regateo en el zoco", d: "Regateas en un mercado oriental por una tetera de laton." },
-      { t: "2. Lote de 3 euros", d: "Te llevas tetera, alfombra y pantuflas de hotel por tres euros." },
-      { t: "3. Selfie con la tetera", d: "Frotas la tetera grabandote un selfie de broma en el hotel." },
-      { t: "4. El elfito", d: "Aparece un elfito que aclara que no es genio, pero cumple lo que puede." },
-      { t: "5. El salto", d: "Pides no morir nunca y caes en ElSaltoMMO reapareciendo siempre en la villa." }
+      {
+        t: "1. Regateo en el zoco del Lejano Oriente",
+        d: "Estás en un mercado con aire de cuento de Aladín regateando con un tendero que jura que cada pieza es un tesoro único.",
+        f: "«¡Por menos de cien monedas me arruinas, viajero! ...Bueno, va, baja un poco.»"
+      },
+      {
+        t: "2. El lote de tres euros para el hotel",
+        d: "Después de tanto regateo, te llevas una tetera de latón, una alfombra enrollada y unas pantuflas de hotel por tres euros.",
+        f: "«Tres euros por tetera, alfombra y pantuflas. En el hotel esto parece un bazar.»"
+      },
+      {
+        t: "3. El selfie de broma frotando la tetera",
+        d: "Ya en el hotel, con las pantuflas puestas, te grabas un selfie haciendo el tonto y frotando la tetera para mandárselo a tus colegas.",
+        f: "«A ver si sale un genio y me hace millonario... ¡PUM!»"
+      },
+      {
+        t: "4. Un elfito que no es genio",
+        d: "Aparece un elfito diminuto que te corta el rollo al instante: de genio nada, pero si el deseo no es muy complejo, cumple lo que puede.",
+        f: "«A ver, que yo no soy genio. Pide algo sencillo o te arreglo lo que dé de sí.»"
+      },
+      {
+        t: "5. El deseo a medias y el salto",
+        d: "Sueltas «Quiero no morir nunca». El elfito sonríe: «Deseo a medias: no morirás nunca porque siempre reaparecerás en...» —y caes en ElSaltoMMO.",
+        f: "«¡Bienvenido a ElSaltoMMO! Si caes en el bosque, ya sabes dónde vuelves.»"
+      }
     ];
 
     var ZONAS = {
-      villa: { nombre: "Villa Robledal", segura: true, spawn: [10, 10], cantina: [12, 8], portal: [19, 10] },
-      bosque: { nombre: "Bosque Susurrante", segura: false, spawn: [1, 10], portal: [0, 10] },
-      dunas: { nombre: "Dunas del Espejismo", segura: false, spawn: [2, 10], portal: [0, 10] }
+      villa: {
+        nombre: "Villa Robledal",
+        continente: "Solaria",
+        segura: true,
+        spawn: [10, 10],
+        cantina: [12, 8],
+        portal: [19, 10],
+        accionTxt: "Beber y descansar en la Villa"
+      },
+      bosque: {
+        nombre: "Bosque Susurrante",
+        continente: "Solaria",
+        segura: false,
+        spawn: [1, 10],
+        portal: [0, 10],
+        accionTxt: "Explorar el Bosque (-HP / +Oro)"
+      },
+      dunas: {
+        nombre: "Dunas del Espejismo",
+        continente: "Levante",
+        segura: false,
+        spawn: [2, 10],
+        portal: [0, 10],
+        accionTxt: "Buscar ruinas en las Dunas (-HP / +Oro)"
+      }
     };
+
+    var RELIQUIAS = [
+      "Tetera de 3 EUR",
+      "Alfombra de 3 EUR",
+      "Pantuflas de hotel",
+      "Selfie borroso con el elfito",
+      "Ticket de regateo ganador",
+      "Jarra de hidromiel de cantina",
+      "Brijula de espejo del desierto"
+    ];
 
     var introIdx = 0;
     var yo = {
@@ -194,7 +328,7 @@
       y: 10,
       hp: 100,
       oro: 25,
-      mochila: ["Tetera de 3€", "Alfombra de 3€", "Pantuflas de hotel"]
+      mochila: ["Tetera de 3 EUR", "Alfombra de 3 EUR", "Pantuflas de hotel"]
     };
 
     function abrirIntro() {
@@ -208,14 +342,21 @@
       pintarIntro();
     }
 
+    function anteriorIntro() {
+      introIdx = (introIdx - 1 + HISTORIA.length) % HISTORIA.length;
+      pintarIntro();
+    }
+
     function cerrarIntro() {
       document.getElementById("introBox").classList.add("hidden");
     }
 
     function pintarIntro() {
       var item = HISTORIA[introIdx] || HISTORIA[0];
+      document.getElementById("introBadge").textContent = "Escena " + (introIdx + 1) + " / " + HISTORIA.length;
       document.getElementById("introTitulo").textContent = item.t;
       document.getElementById("introTexto").textContent = item.d;
+      document.getElementById("introFrase").textContent = item.f;
     }
 
     function entrarMundo() {
@@ -223,10 +364,16 @@
       var sel = document.getElementById("selEstilo");
       yo.nombre = (inp && inp.value ? inp.value.trim() : "") || "TuristaAladin";
       yo.estilo = sel && sel.value ? sel.value : "Regateador";
+      yo.zona = "villa";
+      yo.x = 10;
+      yo.y = 10;
+      yo.hp = 100;
+      yo.oro = yo.estilo === "Regateador" ? 35 : 25;
       document.getElementById("screenLogin").classList.add("hidden");
       document.getElementById("screenJuego").classList.remove("hidden");
+      document.getElementById("chatLog").innerHTML = "";
       pintarTodo();
-      logMensaje("Sistema", "Bienvenido a ElSaltoMMO, " + yo.nombre + " (" + yo.estilo + ").");
+      logMensaje("Elfito", "«Vale, " + yo.nombre + " (" + yo.estilo + "), ya estás dentro. Recuerda: no mueres nunca, solo vuelves a Villa Robledal.»");
     }
 
     function salirMundo() {
@@ -238,6 +385,9 @@
       document.getElementById("panelN2").classList.toggle("hidden", n !== 2);
       document.getElementById("panelN3").classList.toggle("hidden", n !== 3);
       document.getElementById("panelN4").classList.toggle("hidden", n !== 4);
+      document.getElementById("tab2").className = n === 2 ? "main" : "";
+      document.getElementById("tab3").className = n === 3 ? "main" : "";
+      document.getElementById("tab4").className = n === 4 ? "main" : "";
     }
 
     function tipoCasilla(zId, x, y) {
@@ -246,6 +396,8 @@
       if (z.cantina && z.cantina[0] === x && z.cantina[1] === y) return "cantina";
       if (z.portal && z.portal[0] === x && z.portal[1] === y) return "portal";
       if (y === 10 && x >= 1 && x <= 18) return "path";
+      if (zId === "bosque" && ((x * 5 + y * 3) % 8 === 0)) return "tree";
+      if (zId === "dunas") return "sand";
       return "grass";
     }
 
@@ -277,27 +429,52 @@
       yo.y = ZONAS[zId].spawn[1];
       mostrarNivel(2);
       pintarTodo();
-      logMensaje("Sistema", "Viajas a " + ZONAS[zId].nombre + ".");
+      logMensaje("Viaje", "Cruzas hacia " + ZONAS[zId].nombre + " (" + ZONAS[zId].continente + ").");
     }
 
     function accionCasilla() {
       var z = ZONAS[yo.zona];
-      if (z.segura) {
-        yo.hp = 100;
+      var t = tipoCasilla(yo.zona, yo.x, yo.y);
+      if (t === "cantina" || z.segura) {
+        var curacion = yo.estilo === "Parroquiano" ? 100 : 85;
+        yo.hp = Math.min(100, yo.hp + curacion);
         pintarTodo();
-        logMensaje("Cantina", yo.nombre + " descansa en zona segura y recupera 100 HP.");
+        logMensaje("Cantina", yo.nombre + " descansa en " + z.nombre + " y recupera vida (" + yo.hp + "/100 HP).");
       } else {
-        yo.hp = yo.hp - 15;
+        var dano = yo.estilo === "Explorador" ? 12 : 18;
+        var botin = yo.estilo === "Explorador" ? 12 : 8;
+        yo.hp = yo.hp - dano;
         if (yo.hp <= 0) {
           yo.hp = 100;
-          cambiarZona("villa");
-          logMensaje("Elfito", "No mueres nunca: reapareces en Villa Robledal.");
-        } else {
-          yo.oro = yo.oro + 5;
+          yo.zona = "villa";
+          yo.x = 10;
+          yo.y = 10;
           pintarTodo();
-          logMensaje("Explorar", "Avanzas en " + z.nombre + " (-15 HP, +5 Oro).");
+          logMensaje("Elfito", "«¡Te dije que no morías! Aquí tienes otra vez Villa Robledal, " + yo.nombre + ".»");
+        } else {
+          yo.oro = yo.oro + botin;
+          if (Math.random() < 0.35) {
+            var extra = RELIQUIAS[Math.floor(Math.random() * RELIQUIAS.length)];
+            if (yo.mochila.indexOf(extra) === -1) yo.mochila.push(extra);
+          }
+          pintarTodo();
+          logMensaje("Aventura", "En " + z.nombre + " encajas -" + dano + " HP pero sacas +" + botin + " oro.");
         }
       }
+    }
+
+    function regatearObjeto() {
+      var coste = yo.estilo === "Regateador" ? 6 : 10;
+      if (yo.oro < coste) {
+        document.getElementById("msgComercio").textContent = "Necesitas al menos " + coste + " de oro para regatear.";
+        return;
+      }
+      yo.oro = yo.oro - coste;
+      var pieza = RELIQUIAS[Math.floor(Math.random() * RELIQUIAS.length)];
+      yo.mochila.push(pieza);
+      pintarTodo();
+      document.getElementById("msgComercio").textContent = "Regateaste por " + coste + " oro y te llevaste: " + pieza + ".";
+      logMensaje("Zoco", yo.nombre + " regatea y suma «" + pieza + "» a su mochila.");
     }
 
     function comerciarOro() {
@@ -306,10 +483,19 @@
         document.getElementById("msgComercio").textContent = "Cantidad no valida.";
         return;
       }
-      yo.oro = yo.oro - cant;
-      pintarTodo();
-      document.getElementById("msgComercio").textContent = "Intercambiadas " + cant + " monedas de oro.";
-      logMensaje("Comercio", yo.nombre + " intercambia " + cant + " de oro.");
+      var gana = Math.random() < (yo.estilo === "Regateador" ? 0.65 : 0.5);
+      if (gana) {
+        var extra = Math.max(2, Math.floor(cant * 0.5));
+        yo.oro = yo.oro + extra;
+        pintarTodo();
+        document.getElementById("msgComercio").textContent = "Buen trato: ganas +" + extra + " de oro extra.";
+        logMensaje("Comercio", yo.nombre + " cierra un trato redondo y gana +" + extra + " de oro.");
+      } else {
+        yo.oro = yo.oro - cant;
+        pintarTodo();
+        document.getElementById("msgComercio").textContent = "Mal trato: pierdes " + cant + " de oro.";
+        logMensaje("Comercio", yo.nombre + " paga " + cant + " de oro en un trato arriesgado.");
+      }
     }
 
     function enviarChat() {
@@ -322,7 +508,8 @@
 
     function logMensaje(quien, texto) {
       var div = document.createElement("div");
-      div.textContent = quien + ": " + texto;
+      div.className = "log-entry";
+      div.innerHTML = "<strong class='accent'>" + quien + ":</strong> " + texto;
       var log = document.getElementById("chatLog");
       log.appendChild(div);
       log.scrollTop = log.scrollHeight;
@@ -335,16 +522,21 @@
         for (var x = 0; x < 20; x++) {
           var t = tipoCasilla(yo.zona, x, y);
           var esYo = (yo.x === x && yo.y === y);
-          var marca = esYo ? "Y" : (t === "cantina" ? "C" : (t === "portal" ? "P" : (t === "path" ? "." : "")));
+          var marca = esYo ? "@" : (t === "cantina" ? "C" : (t === "portal" ? "P" : (t === "tree" ? "T" : (t === "path" ? "." : ""))));
           html += '<div class="cell ' + t + (esYo ? ' me' : '') + '" onclick="irCasilla(' + x + ',' + y + ')">' + marca + '</div>';
         }
       }
       document.getElementById("grid20").innerHTML = html;
-      document.getElementById("lblJugador").textContent = yo.nombre + " (" + yo.estilo + ")";
-      document.getElementById("lblZona").textContent = " | " + z.nombre + (z.segura ? " [Segura]" : " [Hostil]");
-      document.getElementById("lblCoords").textContent = " | (" + yo.x + ", " + yo.y + ")";
-      document.getElementById("lblStats").textContent = " | HP " + yo.hp + " | Oro " + yo.oro;
-      document.getElementById("mochilaTxt").textContent = "Objetos: " + yo.mochila.join(", ");
+      document.getElementById("lblJugador").textContent = yo.nombre + " · " + yo.estilo;
+      var zonaPill = document.getElementById("lblZona");
+      zonaPill.textContent = z.nombre + (z.segura ? " [Segura]" : " [Hostil]");
+      zonaPill.className = "pill " + (z.segura ? "safe" : "hostile");
+      document.getElementById("lblCoords").textContent = "Casilla (" + yo.x + ", " + yo.y + ")";
+      document.getElementById("lblHp").textContent = "HP " + yo.hp + "/100";
+      document.getElementById("lblOro").textContent = "Oro " + yo.oro;
+      document.getElementById("btnAccionPrincipal").textContent = z.accionTxt;
+      document.getElementById("lblCasillaInfo").textContent = "Estas en " + z.nombre + " (" + yo.x + ", " + yo.y + "). Haz clic en el mapa o usa los botones.";
+      document.getElementById("mochilaTxt").textContent = "Mochila: " + yo.mochila.join(" · ");
     }
   </script>
 </body>
