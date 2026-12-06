@@ -637,10 +637,10 @@
                 <div id="panelFicha" class="ficha-panel">
           <div class="row" style="justify-content:space-between;">
             <div>
-              <strong style="color:#fbbf24;">Ficha de Personaje · RPG & Farmeo (1 – 9999)</strong>
-              <div id="resumenFicha" class="muted" style="font-size:12px;">Puntos de entrenamiento disponibles: 0 · Escala de farmeo activa</div>
+              <strong style="color:#fbbf24;">Ficha de Personaje · Nivel 1–100 · Stats (1 – 9999)</strong>
+              <div id="resumenFicha" class="muted" style="font-size:12px;">Nivel 1/100 · XP 0/100 · Puntos de atributo libres: 0</div>
             </div>
-            <button class="main mini-btn" type="button" onclick="entrenarEnCantina(1)">Entrenar +1 stat (15 oro)</button>
+            <span id="badgeNivelXp" class="pill">Nv. 1 · 0 / 100 XP</span>
           </div>
 
           <div class="ficha-grid">
@@ -908,6 +908,8 @@
         luz: 0,
         electrico: 0
       },
+      nivel: 1,
+      xp: 0,
       puntosStat: 0
     };
 
@@ -1028,6 +1030,8 @@
         equipo: yo.equipo || equipoPorDefecto(),
         atributos: yo.atributos || atributosPorDefecto(),
         resistencias: yo.resistencias || resistenciasPorDefecto(),
+        nivel: typeof yo.nivel === "number" ? yo.nivel : 1,
+        xp: typeof yo.xp === "number" ? yo.xp : 0,
         puntosStat: typeof yo.puntosStat === "number" ? yo.puntosStat : 0,
         historialLog: logEl ? logEl.innerHTML : "",
         actualizadoEn: new Date().toISOString()
@@ -1046,6 +1050,8 @@
       yo.equipo = Object.assign(equipoPorDefecto(), guardada.equipo && typeof guardada.equipo === "object" ? guardada.equipo : {});
       yo.atributos = Object.assign(atributosPorDefecto(), guardada.atributos && typeof guardada.atributos === "object" ? guardada.atributos : {});
       yo.resistencias = Object.assign(resistenciasPorDefecto(), guardada.resistencias && typeof guardada.resistencias === "object" ? guardada.resistencias : {});
+      yo.nivel = typeof guardada.nivel === "number" ? guardada.nivel : 1;
+      yo.xp = typeof guardada.xp === "number" ? guardada.xp : 0;
       yo.puntosStat = typeof guardada.puntosStat === "number" ? guardada.puntosStat : 0;
       normalizarFichaJugador();
       if (typeof guardada.historialLog === "string") {
@@ -1151,6 +1157,9 @@
         yo.y = 10;
         yo.hp = 100;
         yo.oro = yo.estilo === "Regateador" ? 35 : 25;
+        yo.nivel = 1;
+        yo.xp = 0;
+        yo.puntosStat = 0;
         yo.mochila = ["Tetera de 3 EUR", "Alfombra de 3 EUR", "Pantuflas de hotel"];
         yo.equipo = equipoPorDefecto();
         document.getElementById("chatLog").innerHTML = "";
@@ -1317,6 +1326,52 @@
       guardarPartida();
     }
 
+    var NIVEL_MAX = 100;
+    var PUNTOS_POR_NIVEL = 10;
+
+    function xpNecesariaParaNivel(nivelActual) {
+      var nv = Math.max(1, Math.min(NIVEL_MAX, parseInt(nivelActual || 1, 10) || 1));
+      // Progresión gradual: empieza en 100 XP y escala suavemente por nivel
+      return Math.floor(100 * Math.pow(1.08, nv - 1));
+    }
+
+    function calcularXpEnemigo(zId) {
+      var nv = Math.max(1, Math.min(NIVEL_MAX, yo.nivel || 1));
+      var baseZona = zId === "dunas" ? 45 : 30;
+      var escalaNivel = Math.floor(nv * 8);
+      var bonusSab = Math.floor(((yo.atributos && yo.atributos.sabiduria) || 1) * 0.25);
+      return baseZona + escalaNivel + bonusSab;
+    }
+
+    function ganarXpYSubirNiveles(xpGanada) {
+      normalizarFichaJugador();
+      if (yo.nivel >= NIVEL_MAX) {
+        yo.nivel = NIVEL_MAX;
+        yo.xp = 0;
+        return { subioNiveles: 0, puntosOtorgados: 0 };
+      }
+      yo.xp += Math.max(0, parseInt(xpGanada || 0, 10) || 0);
+      var subioNiveles = 0;
+      var puntosOtorgados = 0;
+      while (yo.nivel < NIVEL_MAX) {
+        var req = xpNecesariaParaNivel(yo.nivel);
+        if (yo.xp >= req) {
+          yo.xp -= req;
+          yo.nivel += 1;
+          subioNiveles += 1;
+          yo.puntosStat += PUNTOS_POR_NIVEL;
+          puntosOtorgados += PUNTOS_POR_NIVEL;
+        } else {
+          break;
+        }
+      }
+      if (yo.nivel >= NIVEL_MAX) {
+        yo.nivel = NIVEL_MAX;
+        yo.xp = 0;
+      }
+      return { subioNiveles: subioNiveles, puntosOtorgados: puntosOtorgados };
+    }
+
     function accionCasilla() {
       normalizarFichaJugador();
       var z = ZONAS[yo.zona];
@@ -1350,18 +1405,17 @@
           logMensaje("Elfito", "«¡Te dije que no morías! Aquí tienes otra vez Villa Robledal, " + yo.nombre + ".»");
         } else {
           yo.oro = yo.oro + botin;
-          var probPt = Math.min(0.9, 0.45 + Math.min(0.35, ((yo.atributos.sabiduria || 1) - 1) * 0.01));
-          var ptsGanados = 0;
-          if (Math.random() < probPt) {
-            ptsGanados = 1;
-            yo.puntosStat += 1;
-          }
+          var xpGanada = calcularXpEnemigo(yo.zona);
+          var resLvl = ganarXpYSubirNiveles(xpGanada);
           if (Math.random() < 0.35) {
             var extra = RELIQUIAS[Math.floor(Math.random() * RELIQUIAS.length)];
             if (yo.mochila.indexOf(extra) === -1) yo.mochila.push(extra);
           }
           pintarTodo();
-          logMensaje("Farmeo", "En " + z.nombre + " encajas -" + dano + " HP (res. " + elemZona + ") y ganas +" + botin + " oro" + (ptsGanados > 0 ? " y +1 pt de atributo" : "") + ".");
+          var msgExtra = resLvl.subioNiveles > 0
+            ? (" · ¡Subiste a Nivel " + yo.nivel + " (+" + resLvl.puntosOtorgados + " pts de atributo)!")
+            : "";
+          logMensaje("Combate", "Enemigo derrotado en " + z.nombre + ": -" + dano + " HP, +" + botin + " oro, +" + xpGanada + " XP" + msgExtra);
         }
       }
       guardarPartida();
@@ -2060,6 +2114,16 @@
       }
       yo.resistencias = normRes;
 
+      var nv = parseInt(yo.nivel, 10);
+      yo.nivel = isNaN(nv) ? 1 : Math.max(1, Math.min(NIVEL_MAX, nv));
+
+      var xpVal = parseInt(yo.xp, 10);
+      yo.xp = isNaN(xpVal) ? 0 : Math.max(0, xpVal);
+      if (yo.nivel >= NIVEL_MAX) {
+        yo.nivel = NIVEL_MAX;
+        yo.xp = 0;
+      }
+
       var pts = parseInt(yo.puntosStat, 10);
       yo.puntosStat = isNaN(pts) ? 0 : Math.max(0, pts);
 
@@ -2081,7 +2145,7 @@
       var paso = Math.max(1, parseInt(cant || 1, 10) || 1);
       var msgEl = document.getElementById("msgFicha");
       if (yo.puntosStat < paso) {
-        if (msgEl) msgEl.textContent = "No tienes puntos de atributo libres. Farmea en zonas hostiles o entrena con oro.";
+        if (msgEl) msgEl.textContent = "No tienes puntos de atributo libres. Derrota enemigos para ganar XP y subir de nivel (+10 pts/nivel).";
         return;
       }
       var actual = yo.atributos[claveAttr];
@@ -2102,24 +2166,6 @@
       logMensaje("Ficha", yo.nombre + " sube " + claveAttr + " a " + nuevo + ".");
     }
 
-    function entrenarEnCantina(cant) {
-      normalizarFichaJugador();
-      var paso = Math.max(1, parseInt(cant || 1, 10) || 1);
-      var costePorPunto = yo.estilo === "Regateador" ? 12 : 15;
-      var costeTotal = costePorPunto * paso;
-      var msgEl = document.getElementById("msgFicha");
-      if (yo.oro < costeTotal) {
-        if (msgEl) msgEl.textContent = "Necesitas " + costeTotal + " de oro para entrenar +" + paso + " punto(s) de atributo.";
-        return;
-      }
-      yo.oro -= costeTotal;
-      yo.puntosStat += paso;
-      pintarTodo();
-      guardarPartida();
-      if (msgEl) msgEl.textContent = "Entrenaste y ganaste +" + paso + " punto(s) libre(s) por " + costeTotal + " oro.";
-      logMensaje("Entreno", yo.nombre + " invierte " + costeTotal + " oro y obtiene +" + paso + " punto(s) de atributo.");
-    }
-
     function pintarFichaRPG() {
       normalizarFichaJugador();
       for (var i = 0; i < CLAVES_ATRIBUTOS.length; i++) {
@@ -2132,9 +2178,16 @@
         var rel = document.getElementById("res-" + rk);
         if (rel) rel.textContent = String(yo.resistencias[rk]);
       }
+      var reqXp = xpNecesariaParaNivel(yo.nivel);
+      var badgeEl = document.getElementById("badgeNivelXp");
+      if (badgeEl) {
+        badgeEl.textContent = yo.nivel >= NIVEL_MAX
+          ? ("Nv. " + NIVEL_MAX + " (MAX)")
+          : ("Nv. " + yo.nivel + " · " + yo.xp + " / " + reqXp + " XP");
+      }
       var resFicha = document.getElementById("resumenFicha");
       if (resFicha) {
-        resFicha.textContent = "Puntos libres: " + yo.puntosStat + " · Vida máx: " + calcularVidaMaxima() + " · Tope stats: " + MAX_STAT;
+        resFicha.textContent = "Nivel " + yo.nivel + "/" + NIVEL_MAX + " · XP " + yo.xp + "/" + reqXp + " · Puntos libres: " + yo.puntosStat + " · +10 pts/nivel (hasta 1000)";
       }
     }
 
