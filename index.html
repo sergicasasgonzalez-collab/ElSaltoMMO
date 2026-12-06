@@ -384,7 +384,11 @@
       background: #334155;
       color: #e2e8f0;
     }
-    .cell.grass {
+        .cell.stone {
+      background: #475569;
+      color: #f1f5f9;
+    }
+.cell.grass {
       background: #1a2d22;
       color: #86efac;
     }
@@ -718,7 +722,7 @@
         <h1 class="accent">ElSaltoMMO</h1>
         <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
       </div>
-      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.36</span>
+      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.37</span>
     </div>
 
     <div class="row" style="margin:14px 0;">
@@ -898,7 +902,8 @@
                 <option value="casa">Casa / Cantina (solo puerta)</option>
                 <option value="muro">Muro (infranqueable)</option>
                 <option value="portal">Portal (transitable)</option>
-                <option value="bosque">Bosque (transitable)</option>
+                <option value="bosque">Arboleda (transitable · T)</option>
+                <option value="piedra">Piedra (transitable · R)</option>
                 <option value="duna">Duna (transitable)</option>
                 <option value="hierba">Hierba (transitable)</option>
                 <option value="auto">Borrar edición (auto)</option>
@@ -1690,6 +1695,7 @@
         if (ed.tipo === "muro") return "wall";
         if (ed.tipo === "portal") return "portal";
         if (ed.tipo === "bosque") return "tree";
+        if (ed.tipo === "piedra") return "stone";
         if (ed.tipo === "duna") return "sand";
         if (ed.tipo === "hierba") return "grass";
       }
@@ -2157,7 +2163,7 @@
       if (!z || z.segura) return 0;
       var pool = obtenerEnemigosZona(zId);
       var base = (pool[0] && typeof pool[0].probBase === "number") ? pool[0].probBase : 0.55;
-      if (t === "tree" || t === "sand") base += 0.15;
+      if (t === "tree" || t === "sand" || t === "stone") base += 0.15;
       else if (t === "path") base -= 0.05;
       else if (t === "portal") base -= 0.10;
       var conc = (yo.atributos && yo.atributos.concentracion) ? yo.atributos.concentracion : 1;
@@ -2812,7 +2818,9 @@
       if (t === "cantina") return "Casa";
       if (t === "portal") return "Portal";
       if (t === "wall") return "Muro";
-      if (t === "tree" || zId === "bosque") return "Bosque";
+      if (t === "tree") return "Arboleda";
+      if (t === "stone") return "Piedra";
+      if (zId === "bosque") return "Bosque";
       if (t === "sand" || zId === "dunas") return "Duna";
       if (t === "path") return "Camino";
       if (zId === "villa") return "Camino";
@@ -2996,6 +3004,7 @@
       muro: "",
       portal: "",
       bosque: "",
+      piedra: "",
       duna: "",
       hierba: ""
     };
@@ -3050,6 +3059,13 @@
           '<rect x="29" y="46" width="6" height="10" fill="#78350f"/>' +
           '</svg>';
       }
+      if (tipoBase === "piedra") {
+        return '<svg viewBox="0 0 64 64" width="104" height="104" xmlns="http://www.w3.org/2000/svg">' +
+          '<rect width="104" height="104" fill="#1b222c"/>' +
+          '<polygon points="14,46 22,22 40,18 52,36 46,50 18,50" fill="#64748b" stroke="#cbd5e1" stroke-width="2"/>' +
+          '<path d="M24 26l8 8M38 22l4 12" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>' +
+          '</svg>';
+      }
       if (tipoBase === "duna") {
         return '<svg viewBox="0 0 64 64" width="104" height="104" xmlns="http://www.w3.org/2000/svg">' +
           '<rect width="104" height="104" fill="#2d2210"/>' +
@@ -3073,7 +3089,9 @@
       var tipoBase = "hierba";
       if (t === "cantina") tipoBase = "casa";
       else if (t === "portal") tipoBase = "portal";
-      else if (t === "tree" || zId === "bosque") tipoBase = "bosque";
+      else if (t === "tree") tipoBase = "bosque";
+      else if (t === "stone") tipoBase = "piedra";
+      else if (zId === "bosque") tipoBase = "bosque";
       else if (t === "sand" || zId === "dunas") tipoBase = "duna";
       else if (t === "path") tipoBase = "camino";
       else if (zId === "villa") tipoBase = "camino";
@@ -3235,7 +3253,7 @@
         if (imgI) imgI.value = ed.src || "";
       } else {
         var tAct = tipoCasilla(yo.zona, tx, ty);
-        var mapaTipo = { path: "camino", cantina: "casa", wall: "muro", portal: "portal", tree: "bosque", sand: "duna", grass: "hierba" };
+        var mapaTipo = { path: "camino", cantina: "casa", wall: "muro", portal: "portal", tree: "bosque", stone: "piedra", sand: "duna", grass: "hierba" };
         if (selB && mapaTipo[tAct]) selB.value = mapaTipo[tAct];
         if (selP) selP.value = puertaDeCasa(yo.zona, tx, ty);
         if (titI) titI.value = "";
@@ -3524,7 +3542,7 @@
           var t = tipoCasilla(yo.zona, x, y);
           var esYo = (yo.x === x && yo.y === y);
           var esEditada = Boolean(EDICIONES_MAPA[(yo.zona || "villa") + ":" + x + "," + y]);
-          var marca = esYo ? "@" : (t === "cantina" ? "C" : (t === "portal" ? "P" : (t === "wall" ? "#" : (t === "tree" ? "T" : (t === "path" ? "." : "")))));
+          var marca = esYo ? "@" : (t === "cantina" ? "C" : (t === "portal" ? "P" : (t === "wall" ? "#" : (t === "tree" ? "T" : (t === "stone" ? "R" : (t === "path" ? "." : ""))))));
           var tipCasilla = "(" + x + "," + y + ") · " + t + (t === "cantina" ? (" · puerta " + puertaDeCasa(yo.zona, x, y)) : (t === "wall" ? " · infranqueable" : ""));
           html += '<div class="cell ' + t + (esYo ? ' me' : '') + (esEditada ? ' custom-edited' : '') + '" title="' + tipCasilla + '" onclick="irCasilla(' + x + ',' + y + ')">' + marca + '</div>';
         }
