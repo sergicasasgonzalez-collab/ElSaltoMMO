@@ -199,6 +199,92 @@
       color: #fde68a;
       border-color: #855e19;
     }
+    .inv-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 12px;
+      margin-top: 10px;
+      align-items: start;
+    }
+    @media (max-width: 720px) {
+      .inv-grid { grid-template-columns: 1fr; }
+    }
+    .inv-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+    .inv-item {
+      background: #0d1420;
+      border: 1px solid #263652;
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .inv-item-meta {
+      color: #9fb0c9;
+      font-size: 11px;
+    }
+    .body-panel {
+      background: #0d1420;
+      border: 1px solid #263652;
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .body-stage {
+      position: relative;
+      width: 100%;
+      max-width: 290px;
+      margin: 0 auto;
+    }
+    .body-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .equip-slot {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      background: #172338;
+      border: 1px solid #49638f;
+      border-radius: 7px;
+      padding: 3px 6px;
+      font-size: 10px;
+      line-height: 1.2;
+      text-align: center;
+      min-width: 72px;
+      max-width: 96px;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+    }
+    .equip-slot.filled {
+      background: #23331b;
+      border-color: #eab308;
+      color: #fef08a;
+    }
+    .equip-slot-label {
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 9px;
+      color: #93c5fd;
+      display: block;
+    }
+    .equip-slot.filled .equip-slot-label {
+      color: #fbbf24;
+    }
+    .equip-slot-item {
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #e2e8f0;
+    }
   </style>
 </head>
 <body>
@@ -355,9 +441,69 @@
         </div>
 
         <div class="subbox">
-          <strong>Mochila y Regateo / Comercio</strong>
+          <strong>Mochila, Equipo y Regateo / Comercio</strong>
           <div id="mochilaTxt" class="muted" style="margin:6px 0;"></div>
-          <div class="row">
+          <div class="inv-grid">
+            <div>
+              <div class="muted" style="margin-bottom:6px;">Objetos en la mochila (haz clic en Equipar)</div>
+              <div id="listaMochilaDetallada" class="inv-list"></div>
+            </div>
+            <div class="body-panel">
+              <div class="muted" style="margin-bottom:6px; text-align:center;">Cuerpo y espacios de equipo</div>
+              <div class="body-stage">
+                <svg class="body-svg" viewBox="0 0 220 340" xmlns="http://www.w3.org/2000/svg" aria-label="Silueta de cuerpo para equipar objetos">
+                  <!-- Cabeza / Casco -->
+                  <circle cx="110" cy="42" r="22" fill="#1b2940" stroke="#5b78a8" stroke-width="2" />
+                  <!-- Torso / Pecho -->
+                  <path d="M78 72 L142 72 L150 155 L70 155 Z" fill="#1b2940" stroke="#5b78a8" stroke-width="2" />
+                  <!-- Brazo derecho (izquierda visual del espectador) -->
+                  <path d="M76 76 L44 126 L56 172" fill="none" stroke="#5b78a8" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+                  <!-- Brazo izquierdo (derecha visual del espectador) -->
+                  <path d="M144 76 L176 126 L164 172" fill="none" stroke="#5b78a8" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+                  <!-- Pantalones / Piernas -->
+                  <path d="M78 158 L142 158 L136 255 L114 255 L110 198 L106 255 L84 255 Z" fill="#1b2940" stroke="#5b78a8" stroke-width="2" />
+                  <!-- Botas -->
+                  <rect x="78" y="258" width="26" height="44" rx="5" fill="#182336" stroke="#5b78a8" stroke-width="2" />
+                  <rect x="116" y="258" width="26" height="44" rx="5" fill="#182336" stroke="#5b78a8" stroke-width="2" />
+                </svg>
+
+                <div id="slot-casco" class="equip-slot" style="top:12%; left:50%;" onclick="desequiparSlot('casco')" title="Clic para desequipar casco">
+                  <span class="equip-slot-label">Casco</span>
+                  <span id="slotTxt-casco" class="equip-slot-item">Vacío</span>
+                </div>
+
+                <div id="slot-mano_derecha" class="equip-slot" style="top:44%; left:22%;" onclick="desequiparSlot('mano_derecha')" title="Clic para desequipar mano derecha">
+                  <span class="equip-slot-label">Mano derecha</span>
+                  <span id="slotTxt-mano_derecha" class="equip-slot-item">Vacío</span>
+                </div>
+
+                <div id="slot-pecho" class="equip-slot" style="top:34%; left:50%;" onclick="desequiparSlot('pecho')" title="Clic para desequipar pecho">
+                  <span class="equip-slot-label">Pecho</span>
+                  <span id="slotTxt-pecho" class="equip-slot-item">Vacío</span>
+                </div>
+
+                <div id="slot-mano_izquierda" class="equip-slot" style="top:44%; left:78%;" onclick="desequiparSlot('mano_izquierda')" title="Clic para desequipar mano izquierda">
+                  <span class="equip-slot-label">Mano izquierda</span>
+                  <span id="slotTxt-mano_izquierda" class="equip-slot-item">Vacío</span>
+                </div>
+
+                <div id="slot-pantalones" class="equip-slot" style="top:63%; left:50%;" onclick="desequiparSlot('pantalones')" title="Clic para desequipar pantalones">
+                  <span class="equip-slot-label">Pantalones</span>
+                  <span id="slotTxt-pantalones" class="equip-slot-item">Vacío</span>
+                </div>
+
+                <div id="slot-botas" class="equip-slot" style="top:85%; left:50%;" onclick="desequiparSlot('botas')" title="Clic para desequipar botas">
+                  <span class="equip-slot-label">Botas</span>
+                  <span id="slotTxt-botas" class="equip-slot-item">Vacío</span>
+                </div>
+              </div>
+              <div class="muted" style="margin-top:6px; font-size:11px; text-align:center;">
+                Pulsa en un espacio equipado del cuerpo para devolverlo a la mochila.
+              </div>
+            </div>
+          </div>
+
+          <div class="row" style="margin-top:10px;">
             <button type="button" onclick="regatearObjeto()">Regatear reliquia (10 oro)</button>
             <input id="inpOroComercio" type="number" min="1" value="5" style="width:75px;" />
             <button class="main" type="button" onclick="comerciarOro()">Comerciar / Apostar oro</button>
@@ -464,7 +610,15 @@
       y: 10,
       hp: 100,
       oro: 25,
-      mochila: ["Tetera de 3 EUR", "Alfombra de 3 EUR", "Pantuflas de hotel"]
+      mochila: ["Tetera de 3 EUR", "Alfombra de 3 EUR", "Pantuflas de hotel"],
+      equipo: {
+        casco: null,
+        pecho: null,
+        pantalones: null,
+        botas: null,
+        mano_derecha: null,
+        mano_izquierda: null
+      }
     };
 
     function abrirIntro() {
@@ -581,6 +735,7 @@
         hp: yo.hp,
         oro: yo.oro,
         mochila: yo.mochila,
+        equipo: yo.equipo || equipoPorDefecto(),
         historialLog: logEl ? logEl.innerHTML : "",
         actualizadoEn: new Date().toISOString()
       };
@@ -594,7 +749,8 @@
       yo.y = typeof guardada.y === "number" ? guardada.y : 10;
       yo.hp = typeof guardada.hp === "number" ? guardada.hp : 100;
       yo.oro = typeof guardada.oro === "number" ? guardada.oro : 25;
-      yo.mochila = Array.isArray(guardada.mochila) && guardada.mochila.length ? guardada.mochila : ["Tetera de 3 EUR", "Alfombra de 3 EUR", "Pantuflas de hotel"];
+      yo.mochila = Array.isArray(guardada.mochila) ? guardada.mochila : ["Tetera de 3 EUR", "Alfombra de 3 EUR", "Pantuflas de hotel"];
+      yo.equipo = Object.assign(equipoPorDefecto(), guardada.equipo && typeof guardada.equipo === "object" ? guardada.equipo : {});
       if (typeof guardada.historialLog === "string") {
         document.getElementById("chatLog").innerHTML = guardada.historialLog;
       }
@@ -699,6 +855,7 @@
         yo.hp = 100;
         yo.oro = yo.estilo === "Regateador" ? 35 : 25;
         yo.mochila = ["Tetera de 3 EUR", "Alfombra de 3 EUR", "Pantuflas de hotel"];
+        yo.equipo = equipoPorDefecto();
         document.getElementById("chatLog").innerHTML = "";
         pintarTodo();
         logMensaje("Elfito", "«Vale, " + yo.nombre + " (" + yo.estilo + "), ya estás dentro. Recuerda: no mueres nunca, solo vuelves a Villa Robledal.»");
@@ -896,6 +1053,132 @@
       descEl.textContent = "Estas en el punto concreto [" + codigo + "] (" + puntoNombre + ") en la casilla (" + yo.x + ", " + yo.y + ") de " + z.nombre + (z.segura ? " (zona segura)." : " (zona hostil: el deseo a medias del elfito te devuelve a la villa si caes).");
     }
 
+    var SLOTS_EQUIPO = [
+      { id: "casco", nombre: "Casco" },
+      { id: "pecho", nombre: "Pecho" },
+      { id: "pantalones", nombre: "Pantalones" },
+      { id: "botas", nombre: "Botas" },
+      { id: "mano_derecha", nombre: "Mano derecha" },
+      { id: "mano_izquierda", nombre: "Mano izquierda" }
+    ];
+
+    var CATALOGO_OBJETOS = {
+      "Tetera de 3 EUR": { slot: "mano_derecha", desc: "Latón del zoco · +1 oro en tratos" },
+      "Alfombra de 3 EUR": { slot: "pantalones", desc: "Enrollada y mullida · +2 HP en descanso" },
+      "Pantuflas de hotel": { slot: "botas", desc: "Suaves de hotel · -2 daño en zonas hostiles" },
+      "Selfie borroso con el elfito": { slot: "casco", desc: "Visera de recuerdo · +1 oro al explorar" },
+      "Ticket de regateo ganador": { slot: "mano_izquierda", desc: "Cupón de mercadillo · +2 oro en comercio" },
+      "Jarra de hidromiel de cantina": { slot: "mano_izquierda", desc: "Ración de taberna · +5 HP al descansar" },
+      "Brijula de espejo del desierto": { slot: "pecho", desc: "Colgante de dunas · +2 oro al explorar" }
+    };
+
+    function equipoPorDefecto() {
+      return {
+        casco: null,
+        pecho: null,
+        pantalones: null,
+        botas: null,
+        mano_derecha: null,
+        mano_izquierda: null
+      };
+    }
+
+    function infoObjeto(nombreObj) {
+      if (CATALOGO_OBJETOS[nombreObj]) {
+        return CATALOGO_OBJETOS[nombreObj];
+      }
+      var lower = String(nombreObj || "").toLowerCase();
+      if (lower.indexOf("casco") !== -1 || lower.indexOf("gorro") !== -1) return { slot: "casco", desc: "Objeto de cabeza" };
+      if (lower.indexOf("pecho") !== -1 || lower.indexOf("chaleco") !== -1 || lower.indexOf("armadura") !== -1) return { slot: "pecho", desc: "Objeto de torso" };
+      if (lower.indexOf("pantalon") !== -1 || lower.indexOf("calzas") !== -1) return { slot: "pantalones", desc: "Objeto de piernas" };
+      if (lower.indexOf("bota") !== -1 || lower.indexOf("pantufla") !== -1 || lower.indexOf("zapato") !== -1) return { slot: "botas", desc: "Objeto de pies" };
+      if (lower.indexOf("espada") !== -1 || lower.indexOf("tetera") !== -1) return { slot: "mano_derecha", desc: "Objeto para mano derecha" };
+      return { slot: "mano_izquierda", desc: "Objeto de mano" };
+    }
+
+    function nombreSlotLegible(slotId) {
+      for (var i = 0; i < SLOTS_EQUIPO.length; i++) {
+        if (SLOTS_EQUIPO[i].id === slotId) return SLOTS_EQUIPO[i].nombre;
+      }
+      return slotId;
+    }
+
+    function equiparObjetoDesdeMochila(idx, slotElegido) {
+      if (!Array.isArray(yo.mochila) || idx < 0 || idx >= yo.mochila.length) return;
+      if (!yo.equipo) yo.equipo = equipoPorDefecto();
+      var obj = yo.mochila[idx];
+      var meta = infoObjeto(obj);
+      var slotId = slotElegido || meta.slot || "mano_derecha";
+
+      // Sacar el objeto elegido de la mochila
+      yo.mochila.splice(idx, 1);
+
+      // Si ya había algo en ese slot, devolverlo a la mochila
+      if (yo.equipo[slotId]) {
+        yo.mochila.push(yo.equipo[slotId]);
+      }
+
+      yo.equipo[slotId] = obj;
+      pintarTodo();
+      logMensaje("Equipo", yo.nombre + " equipa «" + obj + "» en " + nombreSlotLegible(slotId) + ".");
+      guardarPartida();
+    }
+
+    function desequiparSlot(slotId) {
+      if (!yo.equipo || !yo.equipo[slotId]) return;
+      var obj = yo.equipo[slotId];
+      yo.equipo[slotId] = null;
+      if (!Array.isArray(yo.mochila)) yo.mochila = [];
+      yo.mochila.push(obj);
+      pintarTodo();
+      logMensaje("Equipo", yo.nombre + " guarda «" + obj + "» de nuevo en la mochila.");
+      guardarPartida();
+    }
+
+    function pintarMochilaYCuerpo() {
+      if (!yo.equipo) yo.equipo = equipoPorDefecto();
+      if (!Array.isArray(yo.mochila)) yo.mochila = [];
+
+      var equipadosCount = 0;
+      for (var i = 0; i < SLOTS_EQUIPO.length; i++) {
+        var s = SLOTS_EQUIPO[i];
+        var val = yo.equipo[s.id];
+        var boxEl = document.getElementById("slot-" + s.id);
+        var txtEl = document.getElementById("slotTxt-" + s.id);
+        if (val) equipadosCount++;
+        if (txtEl) txtEl.textContent = val || "Vacío";
+        if (boxEl) {
+          boxEl.className = "equip-slot" + (val ? " filled" : "");
+        }
+      }
+
+      document.getElementById("mochilaTxt").textContent =
+        "En mochila: " + yo.mochila.length + " objeto(s) · Equipados: " + equipadosCount + "/6";
+
+      var listEl = document.getElementById("listaMochilaDetallada");
+      if (!listEl) return;
+
+      if (yo.mochila.length === 0) {
+        listEl.innerHTML = '<div class="muted">La mochila está vacía ahora mismo.</div>';
+        return;
+      }
+
+      var html = "";
+      for (var j = 0; j < yo.mochila.length; j++) {
+        var item = yo.mochila[j];
+        var info = infoObjeto(item);
+        html +=
+          '<div class="inv-item">' +
+            '<div>' +
+              '<div><strong>' + item + '</strong></div>' +
+              '<div class="inv-item-meta">' + info.desc + ' · Hueco: ' + nombreSlotLegible(info.slot) + '</div>' +
+            '</div>' +
+            '<button type="button" onclick="equiparObjetoDesdeMochila(' + j + ', '' + info.slot + '')">Equipar</button>' +
+          '</div>';
+      }
+      listEl.innerHTML = html;
+    }
+
     function pintarTodo() {
       var z = ZONAS[yo.zona] || ZONAS.villa;
       var html = "";
@@ -924,7 +1207,7 @@
       if (n2Res) n2Res.textContent = z.nombre + " (" + yo.x + ", " + yo.y + ")";
       if (n2Det) n2Det.textContent = "Casilla actual: " + casillaActualTipo + " · Escena [" + codigoActual + "]";
       document.getElementById("lblCasillaInfo").textContent = "Escena [" + codigoActual + "] en " + z.nombre + " (" + yo.x + ", " + yo.y + "). Haz clic en el mapa o usa los botones.";
-      document.getElementById("mochilaTxt").textContent = "Mochila: " + yo.mochila.join(" · ");
+      pintarMochilaYCuerpo();
     }
   </script>
 </body>
