@@ -398,6 +398,83 @@
       font-size: 11px;
       border-radius: 6px;
     }
+    .combat-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 14, 0.84);
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .combat-window {
+      width: 100%;
+      max-width: 720px;
+      background: #141d2c;
+      border: 2px solid #f59e0b;
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.75);
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+    .combat-arena {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 12px 0;
+    }
+    @media (max-width: 640px) {
+      .combat-arena { grid-template-columns: 1fr; }
+    }
+    .combatant-card {
+      background: #0c121d;
+      border: 1px solid #2c3e5e;
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .combatant-card.enemy {
+      border-color: #991b1b;
+    }
+    .hp-bar-bg {
+      width: 100%;
+      height: 10px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .hp-bar-fill {
+      height: 100%;
+      background: #22c55e;
+      transition: width 0.2s ease;
+    }
+    .hp-bar-fill.enemy-hp {
+      background: #ef4444;
+    }
+    .combat-actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      margin: 12px 0;
+    }
+    .combat-subpanel {
+      background: #0b1019;
+      border: 1px solid #2b3e5e;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .combat-log {
+      background: #090d14;
+      border: 1px solid #24334d;
+      border-radius: 8px;
+      padding: 10px;
+      max-height: 145px;
+      overflow-y: auto;
+      font-size: 13px;
+    }
   </style>
 </head>
 <body>
@@ -805,6 +882,61 @@
           </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- VENTANA NUEVA DE COMBATE -->
+  <div id="combatModal" class="combat-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="combatTitulo">
+    <div class="combat-window">
+      <div class="row" style="justify-content:space-between; border-bottom:1px solid #2a3a54; padding-bottom:8px;">
+        <div>
+          <span class="pill hostile">Combate en curso</span>
+          <h2 id="combatTitulo" class="accent" style="margin-top:6px;">Encuentro hostil</h2>
+        </div>
+        <div id="combatProbInfo" class="pill">Prob. casilla: --%</div>
+      </div>
+
+      <div class="combat-arena">
+        <div class="combatant-card enemy">
+          <div class="row" style="justify-content:space-between;">
+            <strong id="enemyNombre" style="color:#fca5a5; font-size:16px;">Enemigo</strong>
+            <span id="enemyElemBadge" class="pill hostile">Elemento</span>
+          </div>
+          <div id="enemyStatsTxt" class="muted" style="margin-top:4px;">PV: --/-- · Ataque: --</div>
+          <div class="hp-bar-bg">
+            <div id="enemyHpBar" class="hp-bar-fill enemy-hp" style="width:100%;"></div>
+          </div>
+        </div>
+
+        <div class="combatant-card">
+          <div class="row" style="justify-content:space-between;">
+            <strong id="playerCombatNombre" class="accent" style="font-size:16px;">Jugador</strong>
+            <span id="playerCombatNv" class="pill">Nv. 1</span>
+          </div>
+          <div id="playerCombatStatsTxt" class="muted" style="margin-top:4px;">HP: --/-- · PM: --/--</div>
+          <div class="hp-bar-bg">
+            <div id="playerHpBar" class="hp-bar-fill" style="width:100%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="combat-actions">
+        <button class="main" type="button" onclick="combateAtacarNormal()">Atacar (golpe rápido)</button>
+        <button type="button" onclick="combateGolpePesado()">Ataque pesado (alto daño)</button>
+        <button type="button" onclick="combateUsarMagia()">Usar magia (coste 6 PM)</button>
+        <button type="button" onclick="toggleSubpanelCombate('items')">Lanzar / Usar ítem</button>
+        <button type="button" onclick="combateIntentarHuir()">Huir del combate</button>
+      </div>
+
+      <div id="combatSubpanelItems" class="combat-subpanel hidden">
+        <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+          <strong style="color:#fde68a;">Mochila en combate (lanzar o usar)</strong>
+          <button class="mini-btn" type="button" onclick="toggleSubpanelCombate(null)">Cerrar</button>
+        </div>
+        <div id="combatItemsList" class="inv-list" style="max-height:150px;"></div>
+      </div>
+
+      <div id="combatLog" class="combat-log"></div>
     </div>
   </div>
 
@@ -1331,39 +1463,80 @@
     }
 
         var ENEMIGOS_POR_ZONA = {
-      bosque: {
-        id: "duende_ramas",
-        nombre: "Duende de las Ramas",
-        elemento: "viento",
+      bosque: [
+        {
+          id: "duende_ramas",
+          nombre: "Duende de las Ramas",
+          elemento: "viento",
+          hpBase: 34,
+          ataqueBase: 13,
+          xpBase: 36,
+          oroBase: 11,
+          probBase: 0.55
+        }
+      ],
+      dunas: [
+        {
+          id: "escarabajo_brasa",
+          nombre: "Escarabajo de Brasa",
+          elemento: "fuego",
+          hpBase: 44,
+          ataqueBase: 18,
+          xpBase: 52,
+          oroBase: 16,
+          probBase: 0.58
+        }
+      ]
+    };
+
+    var ESTADO_COMBATE = null;
+
+    function obtenerEnemigosZona(zId) {
+      var lista = ENEMIGOS_POR_ZONA[zId];
+      if (Array.isArray(lista) && lista.length > 0) return lista;
+      if (lista && typeof lista === "object") return [lista];
+      return [{
+        id: "acechador_generico",
+        nombre: "Acechador de la Zona",
+        elemento: zId === "dunas" ? "fuego" : "viento",
         hpBase: 36,
         ataqueBase: 14,
-        xpBase: 34,
+        xpBase: 32,
         oroBase: 10,
-        probBase: 0.32
-      },
-      dunas: {
-        id: "escarabajo_brasa",
-        nombre: "Escarabajo de Brasa",
-        elemento: "fuego",
-        hpBase: 48,
-        ataqueBase: 20,
-        xpBase: 50,
-        oroBase: 15,
-        probBase: 0.36
-      }
-    };
+        probBase: 0.55
+      }];
+    }
+
+    function elegirEnemigoParaZona(zId) {
+      var pool = obtenerEnemigosZona(zId);
+      var plantilla = pool[Math.floor(Math.random() * pool.length)];
+      var nv = Math.max(1, yo.nivel || 1);
+      var escala = 1 + ((nv - 1) * 0.08);
+      var maxHp = Math.max(15, Math.round(plantilla.hpBase * escala));
+      return {
+        id: plantilla.id,
+        nombre: plantilla.nombre,
+        elemento: plantilla.elemento || (zId === "dunas" ? "fuego" : "viento"),
+        hp: maxHp,
+        maxHp: maxHp,
+        ataque: Math.max(5, Math.round(plantilla.ataqueBase * (1 + ((nv - 1) * 0.06)))),
+        xpBase: plantilla.xpBase,
+        oroBase: plantilla.oroBase,
+        probBase: plantilla.probBase || 0.55
+      };
+    }
 
     function probabilidadEncuentroCasilla(zId, t) {
       var z = ZONAS[zId];
       if (!z || z.segura) return 0;
-      if (t === "portal" || t === "cantina") return 0.08;
-      var enemigo = ENEMIGOS_POR_ZONA[zId];
-      var base = enemigo ? enemigo.probBase : 0.30;
-      if (t === "tree" || t === "sand") base += 0.10;
-      else if (t === "path") base -= 0.08;
+      var pool = obtenerEnemigosZona(zId);
+      var base = (pool[0] && typeof pool[0].probBase === "number") ? pool[0].probBase : 0.55;
+      if (t === "tree" || t === "sand") base += 0.15;
+      else if (t === "path") base -= 0.05;
+      else if (t === "portal") base -= 0.10;
       var conc = (yo.atributos && yo.atributos.concentracion) ? yo.atributos.concentracion : 1;
-      var modAlerta = Math.min(0.12, (conc - 1) * 0.002);
-      return Math.max(0.08, Math.min(0.75, base + modAlerta));
+      var modAlerta = Math.min(0.10, (conc - 1) * 0.0015);
+      return Math.max(0.35, Math.min(0.88, base + modAlerta));
     }
 
     function calcularBonosEquipo() {
@@ -1398,62 +1571,123 @@
       return res;
     }
 
-    function resolverEncuentroEnemigo(zId, t, origenEvento) {
-      normalizarFichaJugador();
-      var z = ZONAS[zId] || ZONAS.bosque;
-      if (z.segura) {
-        return false;
-      }
-      var enemigo = ENEMIGOS_POR_ZONA[zId] || {
-        nombre: "Acechador de " + z.nombre,
-        elemento: "viento",
-        ataqueBase: 15,
-        xpBase: 30,
-        oroBase: 9
-      };
-      var bonosEq = calcularBonosEquipo();
-      var elem = enemigo.elemento || (zId === "dunas" ? "fuego" : "viento");
-      var resTotal = ((yo.resistencias && yo.resistencias[elem]) ? yo.resistencias[elem] : 0) + (bonosEq.resistencias[elem] || 0);
-
-      var agil = (yo.atributos && yo.atributos.agilidad) ? yo.atributos.agilidad : 1;
-      var conc = (yo.atributos && yo.atributos.concentracion) ? yo.atributos.concentracion : 1;
-      var fue = (yo.atributos && yo.atributos.fuerza) ? yo.atributos.fuerza : 1;
+    function calcularPmMaximos() {
       var sab = (yo.atributos && yo.atributos.sabiduria) ? yo.atributos.sabiduria : 1;
+      var conc = (yo.atributos && yo.atributos.concentracion) ? yo.atributos.concentracion : 1;
+      return 20 + Math.floor((sab - 1) * 1.5) + Math.floor((conc - 1) * 0.8);
+    }
+
+    function escribirLogCombate(texto) {
+      if (!ESTADO_COMBATE) return;
+      ESTADO_COMBATE.log.unshift(texto);
+      var logEl = document.getElementById("combatLog");
+      if (logEl) {
+        logEl.innerHTML = ESTADO_COMBATE.log.map(function(l) {
+          return "<div class='log-entry'>" + l + "</div>";
+        }).join("");
+      }
+    }
+
+    function toggleSubpanelCombate(nombrePanel) {
+      var el = document.getElementById("combatSubpanelItems");
+      if (!el) return;
+      if (nombrePanel === "items") {
+        el.classList.toggle("hidden");
+        pintarItemsCombate();
+      } else {
+        el.classList.add("hidden");
+      }
+    }
+
+    function pintarItemsCombate() {
+      var listEl = document.getElementById("combatItemsList");
+      if (!listEl) return;
+      if (!Array.isArray(yo.mochila) || yo.mochila.length === 0) {
+        listEl.innerHTML = '<div class="muted">No tienes objetos en la mochila para lanzar o usar.</div>';
+        return;
+      }
+      var html = "";
+      for (var i = 0; i < yo.mochila.length; i++) {
+        var obj = yo.mochila[i];
+        var esCurativo = /jarra|hidromiel|alfombra|pantufla|pocion|venda/i.test(obj);
+        var etiqueta = esCurativo ? "Usar ítem" : "Lanzar objeto";
+        html +=
+          '<div class="inv-item">' +
+            '<div><strong>' + obj + '</strong><div class="inv-item-meta">' + (esCurativo ? 'Restaura HP/PM' : 'Arroja al enemigo con Fuerza/Suerte') + '</div></div>' +
+            '<button class="mini-btn main" type="button" onclick="combateEjecutarItem(' + i + ')">' + etiqueta + '</button>' +
+          '</div>';
+      }
+      listEl.innerHTML = html;
+    }
+
+    function abrirVentanaCombate(zId, t, probPct) {
+      normalizarFichaJugador();
+      var enemigo = elegirEnemigoParaZona(zId);
+      var pmMax = calcularPmMaximos();
+      ESTADO_COMBATE = {
+        zId: zId,
+        casillaTipo: t,
+        probPct: probPct,
+        enemigo: enemigo,
+        pm: pmMax,
+        maxPm: pmMax,
+        turno: 1,
+        log: []
+      };
+      var modal = document.getElementById("combatModal");
+      if (modal) modal.classList.remove("hidden");
+      var sub = document.getElementById("combatSubpanelItems");
+      if (sub) sub.classList.add("hidden");
+      escribirLogCombate("<strong>¡Apareció un " + enemigo.nombre + "!</strong> (Elemento: " + enemigo.elemento + ", PV: " + enemigo.maxHp + "). Elige cómo actuar.");
+      logMensaje("Alerta", "¡Un <strong>" + enemigo.nombre + "</strong> surge en " + (ZONAS[zId] ? ZONAS[zId].nombre : zId) + " (" + probPct + "% prob.)!");
+      pintarVentanaCombate();
+    }
+
+    function cerrarVentanaCombate() {
+      ESTADO_COMBATE = null;
+      var modal = document.getElementById("combatModal");
+      if (modal) modal.classList.add("hidden");
+      pintarTodo();
+      guardarPartida();
+    }
+
+    function pintarVentanaCombate() {
+      if (!ESTADO_COMBATE) return;
+      var en = ESTADO_COMBATE.enemigo;
+      var maxHp = calcularVidaMaxima();
+      document.getElementById("combatTitulo").textContent = "Combate · " + en.nombre;
+      document.getElementById("combatProbInfo").textContent = "Prob. casilla: " + ESTADO_COMBATE.probPct + "% · Turno " + ESTADO_COMBATE.turno;
+      document.getElementById("enemyNombre").textContent = en.nombre;
+      document.getElementById("enemyElemBadge").textContent = "Elem: " + en.elemento;
+      document.getElementById("enemyStatsTxt").textContent = "PV: " + Math.max(0, en.hp) + "/" + en.maxHp + " · Ataque aprox: " + en.ataque;
+      var pctEn = Math.max(0, Math.min(100, Math.round((en.hp / en.maxHp) * 100)));
+      document.getElementById("enemyHpBar").style.width = pctEn + "%";
+
+      document.getElementById("playerCombatNombre").textContent = yo.nombre;
+      document.getElementById("playerCombatNv").textContent = "Nv. " + yo.nivel;
+      document.getElementById("playerCombatStatsTxt").textContent = "HP: " + Math.max(0, yo.hp) + "/" + maxHp + " · PM: " + ESTADO_COMBATE.pm + "/" + ESTADO_COMBATE.maxPm;
+      var pctYo = Math.max(0, Math.min(100, Math.round((yo.hp / maxHp) * 100)));
+      document.getElementById("playerHpBar").style.width = pctYo + "%";
+      pintarItemsCombate();
+    }
+
+    function finalizarVictoriaCombate() {
+      if (!ESTADO_COMBATE) return;
+      var en = ESTADO_COMBATE.enemigo;
+      var zId = ESTADO_COMBATE.zId;
+      var bonosEq = calcularBonosEquipo();
       var sue = (yo.atributos && yo.atributos.suerte) ? yo.atributos.suerte : 1;
+      var fue = (yo.atributos && yo.atributos.fuerza) ? yo.atributos.fuerza : 1;
 
-      // Esquiva suave por Agilidad + Concentración (tope 45%)
-      var probEsquiva = Math.min(0.45, ((agil - 1) * 0.004) + ((conc - 1) * 0.002));
-      var esquivado = Math.random() < probEsquiva;
-
-      var dano = 0;
-      if (!esquivado) {
-        var baseDano = yo.estilo === "Explorador" ? Math.max(6, enemigo.ataqueBase - 3) : enemigo.ataqueBase;
-        var reduccionAgil = Math.floor((agil - 1) * 0.25);
-        var reduccionRes = Math.min(Math.floor(baseDano * 0.65), Math.floor(resTotal * 0.12));
-        dano = Math.max(2, baseDano - reduccionAgil - reduccionRes - bonosEq.reduccionDano);
-        yo.hp = yo.hp - dano;
-      }
-
-      if (yo.hp <= 0) {
-        yo.hp = calcularVidaMaxima();
-        yo.zona = "villa";
-        yo.x = 10;
-        yo.y = 10;
-        pintarTodo();
-        logMensaje("Elfito", "«¡Te dije que no morías! " + enemigo.nombre + " te tumbó, así que aquí tienes otra vez Villa Robledal, " + yo.nombre + ".»");
-        return true;
-      }
-
-      // Victoria sobre el enemigo: oro, XP progresiva y posible reliquia
-      var critico = Math.random() < Math.min(0.5, ((sue - 1) * 0.003) + ((conc - 1) * 0.002));
-      var multBotin = critico ? 1.35 : 1;
-      var oroGanado = Math.max(1, Math.floor((enemigo.oroBase + ((sue - 1) * 0.45) + ((fue - 1) * 0.3) + bonosEq.extraOroExplora) * multBotin));
-      var xpGanada = calcularXpEnemigo(zId) + Math.floor((enemigo.xpBase - 30) * 0.5);
+      var critico = Math.random() < Math.min(0.5, ((sue - 1) * 0.003));
+      var mult = critico ? 1.35 : 1;
+      var oroGanado = Math.max(1, Math.floor((en.oroBase + ((sue - 1) * 0.45) + ((fue - 1) * 0.3) + bonosEq.extraOroExplora) * mult));
+      var xpGanada = calcularXpEnemigo(zId) + Math.floor((en.xpBase - 30) * 0.5);
       var resLvl = ganarXpYSubirNiveles(xpGanada);
-
       yo.oro = (yo.oro || 0) + oroGanado;
+
       var reliquiaTxt = "";
-      if (Math.random() < (0.32 + Math.min(0.25, (sue - 1) * 0.002))) {
+      if (Math.random() < (0.35 + Math.min(0.25, (sue - 1) * 0.002))) {
         var extra = RELIQUIAS[Math.floor(Math.random() * RELIQUIAS.length)];
         if (yo.mochila.indexOf(extra) === -1) {
           yo.mochila.push(extra);
@@ -1461,26 +1695,169 @@
         }
       }
 
-      pintarTodo();
       var lvlTxt = resLvl.subioNiveles > 0
         ? (" · ¡Subiste a Nivel " + yo.nivel + " (+" + resLvl.puntosOtorgados + " pts de atributo)!")
         : "";
-      var danoTxt = esquivado
-        ? ("Esquivas a " + enemigo.nombre + " (0 daño)")
-        : ("Chocas con " + enemigo.nombre + " (-" + dano + " HP, res. " + elem + ")");
+      logMensaje("Victoria", "Derrotaste a <strong>" + en.nombre + "</strong>: +" + oroGanado + " oro, +" + xpGanada + " XP" + reliquiaTxt + lvlTxt);
+      cerrarVentanaCombate();
+    }
 
-      logMensaje("Combate", "[" + origenEvento + "] " + danoTxt + " · Derrotado: +" + oroGanado + " oro, +" + xpGanada + " XP" + reliquiaTxt + lvlTxt);
-      return true;
+    function turnoEnemigoCombate() {
+      if (!ESTADO_COMBATE) return;
+      var en = ESTADO_COMBATE.enemigo;
+      if (en.hp <= 0) {
+        finalizarVictoriaCombate();
+        return;
+      }
+      var bonosEq = calcularBonosEquipo();
+      var elem = en.elemento || "viento";
+      var resTotal = ((yo.resistencias && yo.resistencias[elem]) ? yo.resistencias[elem] : 0) + (bonosEq.resistencias[elem] || 0);
+      var agil = (yo.atributos && yo.atributos.agilidad) ? yo.atributos.agilidad : 1;
+      var conc = (yo.atributos && yo.atributos.concentracion) ? yo.atributos.concentracion : 1;
+
+      var probEsquiva = Math.min(0.45, ((agil - 1) * 0.004) + ((conc - 1) * 0.002));
+      if (Math.random() < probEsquiva) {
+        escribirLogCombate("¡Esquivaste el zarpazo de <strong>" + en.nombre + "</strong>!");
+      } else {
+        var baseDano = yo.estilo === "Explorador" ? Math.max(5, en.ataque - 2) : en.ataque;
+        var reduccionAgil = Math.floor((agil - 1) * 0.25);
+        var reduccionRes = Math.min(Math.floor(baseDano * 0.65), Math.floor(resTotal * 0.12));
+        var dano = Math.max(2, baseDano - reduccionAgil - reduccionRes - bonosEq.reduccionDano);
+        yo.hp = yo.hp - dano;
+        escribirLogCombate("<strong>" + en.nombre + "</strong> te golpea con " + elem + " por <strong>-" + dano + " HP</strong>.");
+      }
+
+      if (yo.hp <= 0) {
+        yo.hp = calcularVidaMaxima();
+        yo.zona = "villa";
+        yo.x = 10;
+        yo.y = 10;
+        logMensaje("Elfito", "«¡Te dije que no morías! " + en.nombre + " te dejó sin fuerzas, así que vuelves a Villa Robledal, " + yo.nombre + ".»");
+        cerrarVentanaCombate();
+        return;
+      }
+
+      ESTADO_COMBATE.turno += 1;
+      pintarVentanaCombate();
+    }
+
+    function combateAtacarNormal() {
+      if (!ESTADO_COMBATE) return;
+      var fue = (yo.atributos && yo.atributos.fuerza) ? yo.atributos.fuerza : 1;
+      var conc = (yo.atributos && yo.atributos.concentracion) ? yo.atributos.concentracion : 1;
+      var dano = Math.max(6, 10 + Math.floor((fue - 1) * 1.4) + Math.floor((conc - 1) * 0.5) + Math.floor(Math.random() * 5));
+      ESTADO_COMBATE.enemigo.hp -= dano;
+      escribirLogCombate("Atacas con rapidez a <strong>" + ESTADO_COMBATE.enemigo.nombre + "</strong> e infliges <strong>" + dano + "</strong> de daño.");
+      if (ESTADO_COMBATE.enemigo.hp <= 0) {
+        finalizarVictoriaCombate();
+      } else {
+        turnoEnemigoCombate();
+      }
+    }
+
+    function combateGolpePesado() {
+      if (!ESTADO_COMBATE) return;
+      var fue = (yo.atributos && yo.atributos.fuerza) ? yo.atributos.fuerza : 1;
+      var conc = (yo.atributos && yo.atributos.concentracion) ? yo.atributos.concentracion : 1;
+      var acierta = Math.random() < Math.min(0.95, 0.72 + ((conc - 1) * 0.002));
+      if (!acierta) {
+        escribirLogCombate("¡Fallaste el <strong>ataque pesado</strong> contra " + ESTADO_COMBATE.enemigo.nombre + "!");
+        turnoEnemigoCombate();
+        return;
+      }
+      var dano = Math.max(12, Math.round((18 + ((fue - 1) * 2.2)) * (1 + Math.random() * 0.25)));
+      ESTADO_COMBATE.enemigo.hp -= dano;
+      escribirLogCombate("¡Descargas un <strong>ataque pesado</strong> por <strong>" + dano + "</strong> de daño!");
+      if (ESTADO_COMBATE.enemigo.hp <= 0) {
+        finalizarVictoriaCombate();
+      } else {
+        turnoEnemigoCombate();
+      }
+    }
+
+    function combateUsarMagia() {
+      if (!ESTADO_COMBATE) return;
+      var costePm = 6;
+      if (ESTADO_COMBATE.pm < costePm) {
+        escribirLogCombate("No tienes suficientes PM (" + ESTADO_COMBATE.pm + "/" + costePm + "). Usa un ataque físico, ítem o huye.");
+        return;
+      }
+      ESTADO_COMBATE.pm -= costePm;
+      var sab = (yo.atributos && yo.atributos.sabiduria) ? yo.atributos.sabiduria : 1;
+      var conc = (yo.atributos && yo.atributos.concentracion) ? yo.atributos.concentracion : 1;
+      var danoMagico = Math.max(14, 16 + Math.floor((sab - 1) * 2.1) + Math.floor((conc - 1) * 0.7));
+      ESTADO_COMBATE.enemigo.hp -= danoMagico;
+      escribirLogCombate("Lanzas un <strong>hechizo arcano</strong> (-" + costePm + " PM) por <strong>" + danoMagico + "</strong> de daño mágico.");
+      if (ESTADO_COMBATE.enemigo.hp <= 0) {
+        finalizarVictoriaCombate();
+      } else {
+        turnoEnemigoCombate();
+      }
+    }
+
+    function combateEjecutarItem(idx) {
+      if (!ESTADO_COMBATE || !Array.isArray(yo.mochila) || idx < 0 || idx >= yo.mochila.length) return;
+      var obj = yo.mochila[idx];
+      yo.mochila.splice(idx, 1);
+      toggleSubpanelCombate(null);
+
+      var esCurativo = /jarra|hidromiel|alfombra|pantufla|pocion|venda/i.test(obj);
+      if (esCurativo) {
+        var maxHp = calcularVidaMaxima();
+        var sab = (yo.atributos && yo.atributos.sabiduria) ? yo.atributos.sabiduria : 1;
+        var cura = 24 + Math.floor((sab - 1) * 1.5);
+        yo.hp = Math.min(maxHp, yo.hp + cura);
+        ESTADO_COMBATE.pm = Math.min(ESTADO_COMBATE.maxPm, ESTADO_COMBATE.pm + 8);
+        escribirLogCombate("Usas <strong>«" + obj + "»</strong> y recuperas <strong>+" + cura + " HP</strong> y +8 PM.");
+        turnoEnemigoCombate();
+      } else {
+        var fue = (yo.atributos && yo.atributos.fuerza) ? yo.atributos.fuerza : 1;
+        var sue = (yo.atributos && yo.atributos.suerte) ? yo.atributos.suerte : 1;
+        var danoObj = Math.max(12, 15 + Math.floor((fue - 1) * 1.5) + Math.floor((sue - 1) * 1.2));
+        ESTADO_COMBATE.enemigo.hp -= danoObj;
+        escribirLogCombate("¡Lanzas <strong>«" + obj + "»</strong> a " + ESTADO_COMBATE.enemigo.nombre + " por <strong>" + danoObj + "</strong> de daño!");
+        if (ESTADO_COMBATE.enemigo.hp <= 0) {
+          finalizarVictoriaCombate();
+        } else {
+          turnoEnemigoCombate();
+        }
+      }
+    }
+
+    function combateIntentarHuir() {
+      if (!ESTADO_COMBATE) return;
+      var agil = (yo.atributos && yo.atributos.agilidad) ? yo.atributos.agilidad : 1;
+      var sue = (yo.atributos && yo.atributos.suerte) ? yo.atributos.suerte : 1;
+      var en = ESTADO_COMBATE.enemigo;
+      var factorFuerzaEnemigo = Math.max(0, (en.ataque - 12) * 0.015);
+      var probHuir = Math.max(0.20, Math.min(0.88, 0.58 + ((agil - 1) * 0.005) + ((sue - 1) * 0.002) - factorFuerzaEnemigo));
+      if (Math.random() < probHuir) {
+        logMensaje("Huida", "Escapaste de <strong>" + en.nombre + "</strong> (" + Math.round(probHuir * 100) + "% prob.).");
+        cerrarVentanaCombate();
+      } else {
+        escribirLogCombate("¡No lograste huir de <strong>" + en.nombre + "</strong> (" + Math.round(probHuir * 100) + "% prob.)!");
+        turnoEnemigoCombate();
+      }
     }
 
     function comprobarEncuentroAlMoverse(zId, x, y, t) {
       var z = ZONAS[zId];
       if (!z || z.segura) return false;
       var prob = probabilidadEncuentroCasilla(zId, t);
+      var pct = Math.round(prob * 100);
       if (Math.random() < prob) {
-        return resolverEncuentroEnemigo(zId, t, "Casilla " + t + " (" + x + "," + y + ") · " + Math.round(prob * 100) + "%");
+        abrirVentanaCombate(zId, t, pct);
+        return true;
       }
       return false;
+    }
+
+    function resolverEncuentroEnemigo(zId, t, origenEvento) {
+      var z = ZONAS[zId];
+      if (!z || z.segura) return false;
+      var pct = Math.round(probabilidadEncuentroCasilla(zId, t) * 100);
+      abrirVentanaCombate(zId, t, pct);
+      return true;
     }
 
     var NIVEL_MAX = 100;
