@@ -565,6 +565,7 @@
 
           <div class="row" style="margin-bottom:10px;">
             <button class="main" type="button" onclick="aplicarBrochaCasilla(yo.x, yo.y)">Aplicar en casilla actual</button>
+            <button type="button" onclick="usarRutaCasa001EnCasillaActual()">Poner img/casa001.jpg aquí</button>
             <button type="button" onclick="exportarEdicionesMapa()">Ver JSON del mapa</button>
             <button type="button" onclick="limpiarEdicionesZonaActual()">Limpiar zona actual</button>
           </div>
@@ -1437,10 +1438,12 @@
       hierba: ""
     };
 
-    // Dibujos específicos para casillas concretas ("zona:x,y") o códigos ("camino211")
+    // Dibujos específicos para casillas concretas ("zona:x,y") o códigos ("casa001")
+    // Guarda el archivo descargado en una carpeta "img/" junto a este HTML (ej. img/casa001.jpg)
     var IMAGENES_PUNTUALES = {
       "villa:10,10": { titulo: "Plaza del pueblo", src: "" },
-      "villa:12,8":  { titulo: "Cantina del elfito", src: "" },
+      "villa:12,8":  { titulo: "Cantina del elfito (casa001)", src: "img/casa001.jpg" },
+      "casa001":     { titulo: "Casa001 · Cantina con acera", src: "img/casa001.jpg" },
       "villa:19,10": { titulo: "Portal hacia el Bosque", src: "" }
     };
 
@@ -1745,6 +1748,15 @@
       guardarEdicionesMapa();
       pintarTodo();
       if (msg) msg.textContent = "Guardado (" + tx + ", " + ty + ") como «" + brocha + "»" + (tituloVal ? " (" + tituloVal + ")" : "") + ".";
+    }
+
+    function usarRutaCasa001EnCasillaActual() {
+      if (!esMasterActivo || !esPerfilAdminAutorizado()) return;
+      var selB = document.getElementById("selBrocha");
+      var imgInp = document.getElementById("inpImgCasilla");
+      if (selB) selB.value = "casa";
+      if (imgInp) imgInp.value = "img/casa001.jpg";
+      aplicarBrochaCasilla(yo.x, yo.y);
     }
 
     function limpiarEdicionesZonaActual() {
