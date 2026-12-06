@@ -1343,7 +1343,7 @@
 
       if (arte.urlImagen) {
         var safeUrl = String(arte.urlImagen).replace(/"/g, "&quot;");
-        prevEl.innerHTML = '<img src="' + safeUrl + '" alt="' + arte.titulo.replace(/"/g, "&quot;") + '" onerror="this.parentNode.innerHTML = decodeURIComponent('' + encodeURIComponent(arte.svgFallback) + '');" />';
+        prevEl.innerHTML = '<img src="' + safeUrl + '" alt="' + arte.titulo.replace(/"/g, "&quot;") + '" onerror="this.parentNode.innerHTML = decodeURIComponent(\'' + encodeURIComponent(arte.svgFallback) + '\');" />';
       } else {
         prevEl.innerHTML = arte.svgFallback;
       }
