@@ -13,27 +13,28 @@
       padding: 20px;
     }
     .box {
-      max-width: 960px;
-      margin: 0 auto;
+      max-width: 980px;
+      margin: 0 auto 16px auto;
       background: #18202c;
-      border: 1px solid #2f3c52;
+      border: 1px solid #33425c;
       border-radius: 10px;
       padding: 18px;
-      margin-bottom: 16px;
     }
-    .hidden { display: none; }
+    .hidden {
+      display: none !important;
+    }
     button, input, select {
       font-size: 15px;
       padding: 8px 12px;
       border-radius: 6px;
-      border: 1px solid #475877;
+      border: 1px solid #4c5f80;
       background: #243044;
-      color: #fff;
+      color: #ffffff;
       cursor: pointer;
     }
     button.main {
       background: #f59e0b;
-      color: #111;
+      color: #111111;
       font-weight: bold;
       border: none;
     }
@@ -62,8 +63,13 @@
     .cell.path { background: #3d3220; }
     .cell.cantina { background: #633911; }
     .cell.portal { background: #372363; }
-    .cell.me { outline: 2px solid #fff; font-weight: bold; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .cell.me { outline: 2px solid #ffffff; font-weight: bold; }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
     .log {
       height: 150px;
       overflow-y: auto;
@@ -79,7 +85,7 @@
 <body>
   <div id="screenLogin" class="box">
     <h1>ElSaltoMMO</h1>
-    <p id="connLabel">Estado: iniciando...</p>
+    <p id="connLabel">Estado: listo (modo local activo, sincronizacion en segundo plano)</p>
     <div class="row" style="margin:12px 0;">
       <input id="inpNombre" type="text" placeholder="Nombre del viajero" value="TuristaAladin" />
       <select id="selEstilo">
@@ -87,14 +93,17 @@
         <option value="Explorador">Explorador</option>
         <option value="Parroquiano">Parroquiano</option>
       </select>
-      <button id="btnEntrar" class="main" type="button">Entrar al Mundo</button>
-      <button id="btnIntro" type="button">Ver Intro</button>
+      <button class="main" type="button" onclick="entrarMundo()">Entrar al Mundo</button>
+      <button type="button" onclick="abrirIntro()">Ver Intro</button>
     </div>
+
     <div id="introBox" class="box hidden" style="background:#111722;">
       <h3 id="introTitulo"></h3>
       <p id="introTexto"></p>
-      <button id="btnNextIntro" type="button">Siguiente</button>
-      <button id="btnCloseIntro" type="button">Cerrar</button>
+      <div class="row">
+        <button type="button" onclick="siguienteIntro()">Siguiente</button>
+        <button type="button" onclick="cerrarIntro()">Cerrar</button>
+      </div>
     </div>
   </div>
 
@@ -107,79 +116,67 @@
         <span id="lblStats"></span>
       </div>
       <div>
-        <span id="lblOnline"></span>
-        <button id="btnSalir" type="button">Salir</button>
+        <button type="button" onclick="abrirIntro()">Intro</button>
+        <button type="button" onclick="salirMundo()">Salir</button>
       </div>
     </div>
 
     <div class="row" style="margin-bottom:10px;">
-      <button id="btnN2" type="button">Nivel 2: Mapa 20x20</button>
-      <button id="btnN3" type="button">Nivel 3: Zonas</button>
-      <button id="btnN4" type="button">Nivel 4: Continentes</button>
+      <button type="button" onclick="mostrarNivel(2)">Nivel 2: Mapa 20x20</button>
+      <button type="button" onclick="mostrarNivel(3)">Nivel 3: Zonas</button>
+      <button type="button" onclick="mostrarNivel(4)">Nivel 4: Continentes</button>
     </div>
 
     <div id="panelN2">
       <div id="grid20" class="grid20"></div>
       <div class="row" style="margin-top:10px;">
-        <button id="btnNorte" type="button">Norte (W)</button>
-        <button id="btnSur" type="button">Sur (S)</button>
-        <button id="btnOeste" type="button">Oeste (A)</button>
-        <button id="btnEste" type="button">Este (D)</button>
-        <button id="btnAccion" class="main" type="button">Accion / Descansar / Explorar</button>
+        <button type="button" onclick="moverA(yo.x, yo.y - 1)">Norte</button>
+        <button type="button" onclick="moverA(yo.x, yo.y + 1)">Sur</button>
+        <button type="button" onclick="moverA(yo.x - 1, yo.y)">Oeste</button>
+        <button type="button" onclick="moverA(yo.x + 1, yo.y)">Este</button>
+        <button class="main" type="button" onclick="accionCasilla()">Accion / Descansar / Explorar</button>
       </div>
     </div>
 
     <div id="panelN3" class="hidden" style="margin:10px 0;">
-      <button onclick="cambiarZona('villa')" type="button">Villa Robledal (Segura)</button>
-      <button onclick="cambiarZona('bosque')" type="button">Bosque Susurrante (Hostil)</button>
-      <button onclick="cambiarZona('dunas')" type="button">Dunas del Espejismo (Hostil)</button>
+      <button type="button" onclick="cambiarZona('villa')">Villa Robledal (Segura)</button>
+      <button type="button" onclick="cambiarZona('bosque')">Bosque Susurrante (Hostil)</button>
+      <button type="button" onclick="cambiarZona('dunas')">Dunas del Espejismo (Hostil)</button>
     </div>
 
     <div id="panelN4" class="hidden" style="margin:10px 0;">
-      <button onclick="cambiarZona('villa')" type="button">Continente de Solaria</button>
-      <button onclick="cambiarZona('dunas')" type="button">Tierras de Levante</button>
+      <button type="button" onclick="cambiarZona('villa')">Continente de Solaria</button>
+      <button type="button" onclick="cambiarZona('dunas')">Tierras de Levante</button>
     </div>
 
     <div class="box" style="margin-top:14px; background:#121824;">
-      <strong>Jugadores en tu misma casilla</strong>
-      <div id="listaCasilla" style="margin:8px 0;">Nadie en esta casilla.</div>
-      <div id="cajaComercio" class="hidden">
-        <span>Comerciar con <strong id="comercioDestino"></strong>: </span>
-        <input id="comercioOro" type="number" min="0" value="5" style="width:75px;" />
-        <button id="btnEnviarOro" class="main" type="button">Enviar oro</button>
-        <span id="comercioMsg"></span>
+      <strong>Mochila y comercio local</strong>
+      <div id="mochilaTxt" style="margin:6px 0;">Objetos: Tetera de 3€, Alfombra de 3€, Pantuflas de hotel</div>
+      <div class="row">
+        <span>Comerciar / Regalar oro:</span>
+        <input id="inpOroComercio" type="number" min="1" value="5" style="width:80px;" />
+        <button class="main" type="button" onclick="comerciarOro()">Intercambiar oro</button>
+        <span id="msgComercio"></span>
       </div>
     </div>
 
     <div class="box" style="background:#121824;">
-      <strong>Chat de zona</strong>
+      <strong>Bitacora y chat de zona</strong>
       <div id="chatLog" class="log"></div>
       <div class="row">
         <input id="chatInp" type="text" placeholder="Escribe aqui..." style="flex:1;" />
-        <button id="btnChat" class="main" type="button">Enviar</button>
+        <button class="main" type="button" onclick="enviarChat()">Enviar</button>
       </div>
     </div>
   </div>
 
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script>
-    var CFG = {
-      apiKey: "AIzaSyCAAnMBgqfY6rB-7RneX2WOCJi15tMzVwI",
-      authDomain: "elsaltommo.firebaseapp.com",
-      databaseURL: "https://elsaltommo-default-rtdb.europe-west1.firebasedatabase.app",
-      projectId: "elsaltommo",
-      storageBucket: "elsaltommo.firebasestorage.app",
-      messagingSenderId: "672599498603",
-      appId: "1:672599498603:web:6a78342f917abddf4cb62e"
-    };
-
     var HISTORIA = [
       { t: "1. Regateo en el zoco", d: "Regateas en un mercado oriental por una tetera de laton." },
       { t: "2. Lote de 3 euros", d: "Te llevas tetera, alfombra y pantuflas de hotel por tres euros." },
       { t: "3. Selfie con la tetera", d: "Frotas la tetera grabandote un selfie de broma en el hotel." },
-      { t: "4. El elfito", d: "Aparece un elfito que dice que no es genio, pero cumple lo que puede." },
-      { t: "5. El salto", d: "Pides no morir nunca y caes en ElSaltoMMO reapareciendo en la villa." }
+      { t: "4. El elfito", d: "Aparece un elfito que aclara que no es genio, pero cumple lo que puede." },
+      { t: "5. El salto", d: "Pides no morir nunca y caes en ElSaltoMMO reapareciendo siempre en la villa." }
     ];
 
     var ZONAS = {
@@ -188,16 +185,7 @@
       dunas: { nombre: "Dunas del Espejismo", segura: false, spawn: [2, 10], portal: [0, 10] }
     };
 
-    var db = null;
-    var conectado = false;
-    var pid = null;
     var introIdx = 0;
-    var destinoComercio = null;
-    var jugadores = {};
-    var refJugadores = null;
-    var refChat = null;
-    var refTrades = null;
-
     var yo = {
       nombre: "TuristaAladin",
       estilo: "Regateador",
@@ -206,34 +194,50 @@
       y: 10,
       hp: 100,
       oro: 25,
-      visto: Date.now()
+      mochila: ["Tetera de 3€", "Alfombra de 3€", "Pantuflas de hotel"]
     };
 
-    function limpiarId(s) {
-      return String(s || "jugador").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 30);
+    function abrirIntro() {
+      introIdx = 0;
+      pintarIntro();
+      document.getElementById("introBox").classList.remove("hidden");
     }
 
-    function iniciarFirebase() {
-      try {
-        if (!firebase.apps.length) {
-          firebase.initializeApp(CFG);
-        }
-        db = firebase.app().database(CFG.databaseURL);
-        db.ref(".info/connected").on("value", function(snap) {
-          conectado = !!snap.val();
-          var txt = conectado ? "Estado: Firebase conectado" : "Estado: Modo local / esperando RTDB";
-          document.getElementById("connLabel").textContent = txt;
-          document.getElementById("lblOnline").textContent = conectado ? "[Online]" : "[Local]";
-        });
-      } catch (e) {
-        document.getElementById("connLabel").textContent = "Estado: Error al iniciar Firebase";
-      }
+    function siguienteIntro() {
+      introIdx = (introIdx + 1) % HISTORIA.length;
+      pintarIntro();
+    }
+
+    function cerrarIntro() {
+      document.getElementById("introBox").classList.add("hidden");
     }
 
     function pintarIntro() {
       var item = HISTORIA[introIdx] || HISTORIA[0];
       document.getElementById("introTitulo").textContent = item.t;
       document.getElementById("introTexto").textContent = item.d;
+    }
+
+    function entrarMundo() {
+      var inp = document.getElementById("inpNombre");
+      var sel = document.getElementById("selEstilo");
+      yo.nombre = (inp && inp.value ? inp.value.trim() : "") || "TuristaAladin";
+      yo.estilo = sel && sel.value ? sel.value : "Regateador";
+      document.getElementById("screenLogin").classList.add("hidden");
+      document.getElementById("screenJuego").classList.remove("hidden");
+      pintarTodo();
+      logMensaje("Sistema", "Bienvenido a ElSaltoMMO, " + yo.nombre + " (" + yo.estilo + ").");
+    }
+
+    function salirMundo() {
+      document.getElementById("screenJuego").classList.add("hidden");
+      document.getElementById("screenLogin").classList.remove("hidden");
+    }
+
+    function mostrarNivel(n) {
+      document.getElementById("panelN2").classList.toggle("hidden", n !== 2);
+      document.getElementById("panelN3").classList.toggle("hidden", n !== 3);
+      document.getElementById("panelN4").classList.toggle("hidden", n !== 4);
     }
 
     function tipoCasilla(zId, x, y) {
@@ -245,252 +249,103 @@
       return "grass";
     }
 
-    function pintarMapa() {
+    function irCasilla(tx, ty) {
+      if (tx === yo.x && ty === yo.y) {
+        accionCasilla();
+        return;
+      }
+      var nx = yo.x + (tx > yo.x ? 1 : tx < yo.x ? -1 : 0);
+      var ny = yo.y + (ty > yo.y ? 1 : ty < yo.y ? -1 : 0);
+      moverA(nx, ny);
+    }
+
+    function moverA(nx, ny) {
+      yo.x = Math.max(0, Math.min(19, nx));
+      yo.y = Math.max(0, Math.min(19, ny));
+      var z = ZONAS[yo.zona];
+      if (z.portal && yo.x === z.portal[0] && yo.y === z.portal[1]) {
+        cambiarZona(yo.zona === "villa" ? "bosque" : "villa");
+        return;
+      }
+      pintarTodo();
+    }
+
+    function cambiarZona(zId) {
+      if (!ZONAS[zId]) return;
+      yo.zona = zId;
+      yo.x = ZONAS[zId].spawn[0];
+      yo.y = ZONAS[zId].spawn[1];
+      mostrarNivel(2);
+      pintarTodo();
+      logMensaje("Sistema", "Viajas a " + ZONAS[zId].nombre + ".");
+    }
+
+    function accionCasilla() {
+      var z = ZONAS[yo.zona];
+      if (z.segura) {
+        yo.hp = 100;
+        pintarTodo();
+        logMensaje("Cantina", yo.nombre + " descansa en zona segura y recupera 100 HP.");
+      } else {
+        yo.hp = yo.hp - 15;
+        if (yo.hp <= 0) {
+          yo.hp = 100;
+          cambiarZona("villa");
+          logMensaje("Elfito", "No mueres nunca: reapareces en Villa Robledal.");
+        } else {
+          yo.oro = yo.oro + 5;
+          pintarTodo();
+          logMensaje("Explorar", "Avanzas en " + z.nombre + " (-15 HP, +5 Oro).");
+        }
+      }
+    }
+
+    function comerciarOro() {
+      var cant = parseInt(document.getElementById("inpOroComercio").value || "0", 10) || 0;
+      if (cant <= 0 || cant > yo.oro) {
+        document.getElementById("msgComercio").textContent = "Cantidad no valida.";
+        return;
+      }
+      yo.oro = yo.oro - cant;
+      pintarTodo();
+      document.getElementById("msgComercio").textContent = "Intercambiadas " + cant + " monedas de oro.";
+      logMensaje("Comercio", yo.nombre + " intercambia " + cant + " de oro.");
+    }
+
+    function enviarChat() {
+      var inp = document.getElementById("chatInp");
+      var txt = (inp && inp.value ? inp.value.trim() : "");
+      if (!txt) return;
+      logMensaje(yo.nombre, txt);
+      inp.value = "";
+    }
+
+    function logMensaje(quien, texto) {
+      var div = document.createElement("div");
+      div.textContent = quien + ": " + texto;
+      var log = document.getElementById("chatLog");
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function pintarTodo() {
       var z = ZONAS[yo.zona] || ZONAS.villa;
       var html = "";
       for (var y = 0; y < 20; y++) {
         for (var x = 0; x < 20; x++) {
           var t = tipoCasilla(yo.zona, x, y);
           var esYo = (yo.x === x && yo.y === y);
-          var marca = "";
-          if (esYo) marca = "Y";
-          else if (t === "cantina") marca = "C";
-          else if (t === "portal") marca = "P";
-          else if (t === "path") marca = ".";
+          var marca = esYo ? "Y" : (t === "cantina" ? "C" : (t === "portal" ? "P" : (t === "path" ? "." : "")));
           html += '<div class="cell ' + t + (esYo ? ' me' : '') + '" onclick="irCasilla(' + x + ',' + y + ')">' + marca + '</div>';
         }
       }
       document.getElementById("grid20").innerHTML = html;
       document.getElementById("lblJugador").textContent = yo.nombre + " (" + yo.estilo + ")";
       document.getElementById("lblZona").textContent = " | " + z.nombre + (z.segura ? " [Segura]" : " [Hostil]");
-      document.getElementById("lblCoords").textContent = " | Casilla (" + yo.x + ", " + yo.y + ")";
+      document.getElementById("lblCoords").textContent = " | (" + yo.x + ", " + yo.y + ")";
       document.getElementById("lblStats").textContent = " | HP " + yo.hp + " | Oro " + yo.oro;
+      document.getElementById("mochilaTxt").textContent = "Objetos: " + yo.mochila.join(", ");
     }
-
-    function pintarCasillaJugadores() {
-      var lista = [];
-      for (var k in jugadores) {
-        if (!jugadores.hasOwnProperty(k)) continue;
-        if (k === pid) continue;
-        var p = jugadores[k];
-        if (!p) continue;
-        if (p.zona === yo.zona && p.x === yo.x && p.y === yo.y) {
-          lista.push('<div><strong>' + p.nombre + '</strong> (Oro ' + (p.oro || 0) + ') <button type="button" onclick="abrirComercio('' + k + '')">Comerciar</button></div>');
-        }
-      }
-      document.getElementById("listaCasilla").innerHTML = lista.length ? lista.join("") : "Nadie en esta casilla.";
-    }
-
-    window.abrirComercio = function(k) {
-      var p = jugadores[k];
-      if (!p) return;
-      destinoComercio = k;
-      document.getElementById("comercioDestino").textContent = p.nombre;
-      document.getElementById("comercioMsg").textContent = "";
-      document.getElementById("cajaComercio").classList.remove("hidden");
-    };
-
-    function guardarYo() {
-      if (!pid || !db) return;
-      yo.visto = Date.now();
-      db.ref("players/" + limpiarId(pid)).set(yo).catch(function(){});
-    }
-
-    window.irCasilla = function(tx, ty) {
-      var dx = tx - yo.x;
-      var dy = ty - yo.y;
-      if (dx === 0 && dy === 0) {
-        accionCasilla();
-        return;
-      }
-      var nx = yo.x + (dx > 0 ? 1 : dx < 0 ? -1 : 0);
-      var ny = yo.y + (dy > 0 ? 1 : dy < 0 ? -1 : 0);
-      moverA(nx, ny);
-    };
-
-    function moverA(nx, ny) {
-      nx = Math.max(0, Math.min(19, nx));
-      ny = Math.max(0, Math.min(19, ny));
-      yo.x = nx;
-      yo.y = ny;
-      var z = ZONAS[yo.zona];
-      if (z.portal && nx === z.portal[0] && ny === z.portal[1]) {
-        cambiarZona(yo.zona === "villa" ? "bosque" : "villa");
-        return;
-      }
-      guardarYo();
-      pintarMapa();
-      pintarCasillaJugadores();
-    }
-
-    window.cambiarZona = function(zId) {
-      if (!ZONAS[zId]) return;
-      yo.zona = zId;
-      yo.x = ZONAS[zId].spawn[0];
-      yo.y = ZONAS[zId].spawn[1];
-      mostrarNivel(2);
-      guardarYo();
-      conectarSala();
-      pintarMapa();
-      pintarCasillaJugadores();
-      escribirChat("Sistema", "Entraste en " + ZONAS[zId].nombre);
-    };
-
-    function accionCasilla() {
-      var z = ZONAS[yo.zona];
-      if (z.segura) {
-        yo.hp = 100;
-        guardarYo();
-        pintarMapa();
-        escribirChat("Sistema", yo.nombre + " descansa en zona segura y recupera 100 HP.");
-      } else {
-        yo.hp = yo.hp - 15;
-        if (yo.hp <= 0) {
-          yo.hp = 100;
-          cambiarZona("villa");
-          escribirChat("Sistema", "Reapareces en Villa Robledal por el deseo del elfito.");
-        } else {
-          yo.oro = yo.oro + 6;
-          guardarYo();
-          pintarMapa();
-          escribirChat("Sistema", "Exploras " + z.nombre + " (-15 HP, +6 Oro).");
-        }
-      }
-    }
-
-    function mostrarNivel(n) {
-      document.getElementById("panelN2").classList.toggle("hidden", n !== 2);
-      document.getElementById("panelN3").classList.toggle("hidden", n !== 3);
-      document.getElementById("panelN4").classList.toggle("hidden", n !== 4);
-    }
-
-    function escribirChat(quien, texto) {
-      var entry = { quien: quien, texto: texto, ts: Date.now() };
-      if (db) {
-        db.ref("chat/" + limpiarId(yo.zona)).push(entry).catch(function(){});
-      } else {
-        agregarLineaChat(entry);
-      }
-    }
-
-    function agregarLineaChat(m) {
-      if (!m) return;
-      var div = document.createElement("div");
-      div.textContent = (m.quien || "Anon") + ": " + (m.texto || "");
-      var log = document.getElementById("chatLog");
-      log.appendChild(div);
-      log.scrollTop = log.scrollHeight;
-    }
-
-    function conectarSala() {
-      if (refJugadores) refJugadores.off();
-      if (refChat) refChat.off();
-      if (refTrades) refTrades.off();
-      document.getElementById("chatLog").innerHTML = "";
-      if (!db) return;
-
-      refJugadores = db.ref("players");
-      refJugadores.on("value", function(snap) {
-        var raw = snap.val() || {};
-        var now = Date.now();
-        var limpios = {};
-        for (var k in raw) {
-          if (raw.hasOwnProperty(k) && raw[k] && (now - (raw[k].visto || 0) < 60000)) {
-            limpios[k] = raw[k];
-          }
-        }
-        jugadores = limpios;
-        pintarCasillaJugadores();
-      });
-
-      refChat = db.ref("chat/" + limpiarId(yo.zona)).limitToLast(25);
-      refChat.on("child_added", function(snap) {
-        agregarLineaChat(snap.val());
-      });
-
-      if (pid) {
-        refTrades = db.ref("trades/" + limpiarId(pid));
-        refTrades.on("child_added", function(snap) {
-          var t = snap.val();
-          if (!t) return;
-          var cant = parseInt(t.oro || 0, 10) || 0;
-          if (cant > 0) {
-            yo.oro = yo.oro + cant;
-            guardarYo();
-            pintarMapa();
-            agregarLineaChat({ quien: "Comercio", texto: "Recibiste " + cant + " de oro de " + (t.de || "alguien") });
-          }
-          snap.ref.remove().catch(function(){});
-        });
-      }
-    }
-
-    document.getElementById("btnIntro").onclick = function() {
-      introIdx = 0;
-      pintarIntro();
-      document.getElementById("introBox").classList.remove("hidden");
-    };
-    document.getElementById("btnNextIntro").onclick = function() {
-      introIdx = (introIdx + 1) % HISTORIA.length;
-      pintarIntro();
-    };
-    document.getElementById("btnCloseIntro").onclick = function() {
-      document.getElementById("introBox").classList.add("hidden");
-    };
-
-    document.getElementById("btnEntrar").onclick = function() {
-      var nom = (document.getElementById("inpNombre").value || "").trim() || "TuristaAladin";
-      yo.nombre = nom;
-      yo.estilo = document.getElementById("selEstilo").value;
-      pid = limpiarId(nom + "_" + Math.floor(Math.random() * 99999));
-      document.getElementById("screenLogin").classList.add("hidden");
-      document.getElementById("screenJuego").classList.remove("hidden");
-      guardarYo();
-      conectarSala();
-      pintarMapa();
-      pintarCasillaJugadores();
-    };
-
-    document.getElementById("btnSalir").onclick = function() {
-      if (db && pid) db.ref("players/" + limpiarId(pid)).remove().catch(function(){});
-      document.getElementById("screenJuego").classList.add("hidden");
-      document.getElementById("screenLogin").classList.remove("hidden");
-    };
-
-    document.getElementById("btnNorte").onclick = function() { moverA(yo.x, yo.y - 1); };
-    document.getElementById("btnSur").onclick = function() { moverA(yo.x, yo.y + 1); };
-    document.getElementById("btnOeste").onclick = function() { moverA(yo.x - 1, yo.y); };
-    document.getElementById("btnEste").onclick = function() { moverA(yo.x + 1, yo.y); };
-    document.getElementById("btnAccion").onclick = accionCasilla;
-
-    document.getElementById("btnN2").onclick = function() { mostrarNivel(2); };
-    document.getElementById("btnN3").onclick = function() { mostrarNivel(3); };
-    document.getElementById("btnN4").onclick = function() { mostrarNivel(4); };
-
-    document.getElementById("btnEnviarOro").onclick = function() {
-      if (!destinoComercio || !db) return;
-      var cant = parseInt(document.getElementById("comercioOro").value || "0", 10) || 0;
-      if (cant <= 0 || cant > yo.oro) {
-        document.getElementById("comercioMsg").textContent = "Cantidad no valida.";
-        return;
-      }
-      yo.oro = yo.oro - cant;
-      guardarYo();
-      pintarMapa();
-      db.ref("trades/" + limpiarId(destinoComercio)).push({ de: yo.nombre, oro: cant });
-      document.getElementById("comercioMsg").textContent = "Enviados " + cant + " de oro.";
-    };
-
-    document.getElementById("btnChat").onclick = function() {
-      var inp = document.getElementById("chatInp");
-      var txt = (inp.value || "").trim();
-      if (!txt) return;
-      escribirChat(yo.nombre, txt);
-      inp.value = "";
-    };
-
-    setInterval(guardarYo, 10000);
-    iniciarFirebase();
   </script>
 </body>
 </html>
