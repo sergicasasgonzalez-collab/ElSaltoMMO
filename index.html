@@ -349,7 +349,7 @@
       color: #86efac;
     }
     .cell.custom-edited {
-      box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.55);
+      box-shadow: none;
     }
   </style>
 </head>
@@ -1182,16 +1182,21 @@
       var descEl = document.getElementById("n1Descripcion");
       var pDescEl = document.getElementById("n1PuntoDesc");
       if (!codeEl || !detEl || !descEl) return;
+      var coordKey = yo.zona + ":" + yo.x + "," + yo.y;
+      var edActual = EDICIONES_MAPA[coordKey] || null;
       var codigo = obtenerCodigoEscena(yo.zona, yo.x, yo.y, t);
-      var puntoNombre = t === "cantina"
+      var basePuntoNombre = t === "cantina"
         ? "Casa / Cantina de " + z.nombre
         : (t === "portal"
           ? "Portal de paso en " + z.nombre
-          : (t === "tree" || yo.zona === "bosque"
-            ? "Bosque en " + z.nombre
-            : (t === "sand" || yo.zona === "dunas"
-              ? "Duna en " + z.nombre
-              : "Camino en " + z.nombre)));
+          : (t === "wall"
+            ? "Muro en " + z.nombre
+            : (t === "tree" || yo.zona === "bosque"
+              ? "Bosque en " + z.nombre
+              : (t === "sand" || yo.zona === "dunas"
+                ? "Duna en " + z.nombre
+                : "Camino en " + z.nombre))));
+      var puntoNombre = (edActual && edActual.titulo) ? (edActual.titulo + " · " + basePuntoNombre) : basePuntoNombre;
       codeEl.textContent = codigo;
       detEl.textContent = puntoNombre + " · Casilla (" + yo.x + ", " + yo.y + ") · " + yo.nombre + " (" + yo.estilo + ")";
       if (pDescEl) {
@@ -1416,14 +1421,19 @@
       else if (zId === "villa") tipoBase = "camino";
 
       var coordKey = zId + ":" + x + "," + y;
+      var ed = EDICIONES_MAPA[coordKey] || null;
       var puntual = IMAGENES_PUNTUALES[coordKey] || IMAGENES_PUNTUALES[codigoEscena] || null;
-      var urlImagen = (puntual && puntual.src) ? puntual.src : (IMAGENES_GENERICAS[tipoBase] || "");
-      var titulo = (puntual && puntual.titulo)
-        ? puntual.titulo
+      var tituloPuntual = (puntual && puntual.titulo) ? puntual.titulo : ((ed && ed.titulo) ? ed.titulo : "");
+      var srcPuntual = (puntual && puntual.src) ? puntual.src : ((ed && ed.src) ? ed.src : "");
+      var urlImagen = srcPuntual ? srcPuntual : (IMAGENES_GENERICAS[tipoBase] || "");
+      var titulo = tituloPuntual
+        ? tituloPuntual
         : ("Dibujo genérico: " + tipoBase.charAt(0).toUpperCase() + tipoBase.slice(1));
-      var origenTexto = (puntual && puntual.src)
-        ? ("Puntual (" + coordKey + ") · Sin gastar BD")
-        : ("Genérica (" + tipoBase + ") · Sin gastar BD");
+      var origenTexto = srcPuntual
+        ? ("Puntual con imagen (" + coordKey + ") · Sin gastar BD")
+        : (tituloPuntual
+          ? ("Puntual (" + coordKey + ") · Sin gastar BD")
+          : ("Genérica (" + tipoBase + ") · Sin gastar BD"));
 
       return {
         tipoBase: tipoBase,
@@ -1460,6 +1470,21 @@
     // Estructura: { "villa:10,10": { tipo: "camino", titulo: "Plaza del pueblo", src: "" } }
     var EDICIONES_MAPA = {};
 
+    function sincronizarArteDesdeEdiciones() {
+      if (!EDICIONES_MAPA || typeof EDICIONES_MAPA !== "object") return;
+      Object.keys(EDICIONES_MAPA).forEach(function(key) {
+        var ed = EDICIONES_MAPA[key];
+        if (!ed) return;
+        if (ed.titulo || ed.src) {
+          var prev = IMAGENES_PUNTUALES[key] || {};
+          IMAGENES_PUNTUALES[key] = {
+            titulo: ed.titulo || prev.titulo || ("Casilla " + key),
+            src: ed.src || prev.src || ""
+          };
+        }
+      });
+    }
+
     function cargarEdicionesMapa() {
       try {
         var raw = localStorage.getItem(EDICIONES_MAPA_KEY);
@@ -1468,6 +1493,7 @@
           if (parsed && typeof parsed === "object") EDICIONES_MAPA = parsed;
         }
       } catch (e) {}
+      sincronizarArteDesdeEdiciones();
     }
 
     function guardarEdicionesMapa() {
