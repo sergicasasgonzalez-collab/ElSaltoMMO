@@ -302,10 +302,10 @@
       margin-top: 8px;
     }
     .scene-art-thumb {
-      width: 68px;
-      height: 68px;
-      min-width: 68px;
-      border-radius: 8px;
+      width: 112px;
+      height: 112px;
+      min-width: 112px;
+      border-radius: 10px;
       border: 1px solid #4c6694;
       background: #131d2e;
       display: flex;
@@ -425,7 +425,7 @@
       <div id="nivel1Box" class="level1-banner">
         <div>
           <div class="muted" style="text-transform:uppercase; font-size:11px; letter-spacing:1px;">Nivel 1 · Punto Concreto (Camino / Casa / Bosque)</div>
-          <div id="n1Codigo" class="level1-code">camino211</div>
+          <div id="n1Codigo" class="level1-code">Camino</div>
           <div id="n1Detalle" class="level1-sub">Villa Robledal · Sendero principal del pueblo</div>
           <div class="scene-art-frame">
             <div id="n1ArtPreview" class="scene-art-thumb"></div>
@@ -1266,6 +1266,29 @@
       return prefijo + pad;
     }
 
+    function nombreTipoCasillaLimpio(zId, t) {
+      if (t === "cantina") return "Casa";
+      if (t === "portal") return "Portal";
+      if (t === "wall") return "Muro";
+      if (t === "tree" || zId === "bosque") return "Bosque";
+      if (t === "sand" || zId === "dunas") return "Duna";
+      if (t === "path") return "Camino";
+      if (zId === "villa") return "Camino";
+      return "Hierba";
+    }
+
+    function obtenerNombreEspecialCasilla(zId, x, y, codigoEscena) {
+      var coordKey = zId + ":" + x + "," + y;
+      var ed = EDICIONES_MAPA[coordKey] || null;
+      if (ed && ed.titulo && ed.titulo.trim()) return ed.titulo.trim();
+      var punt = IMAGENES_PUNTUALES[coordKey] || IMAGENES_PUNTUALES[codigoEscena] || null;
+      if (punt && punt.titulo && punt.titulo.trim()) {
+        // Limpia sufijos técnicos entre paréntesis si existieran
+        return punt.titulo.trim().replace(/\s*\([^)]*\)\s*$/, "").trim() || punt.titulo.trim();
+      }
+      return "";
+    }
+
     function actualizarNivel1(z, t) {
       var codeEl = document.getElementById("n1Codigo");
       var detEl = document.getElementById("n1Detalle");
@@ -1275,25 +1298,20 @@
       var coordKey = yo.zona + ":" + yo.x + "," + yo.y;
       var edActual = EDICIONES_MAPA[coordKey] || null;
       var codigo = obtenerCodigoEscena(yo.zona, yo.x, yo.y, t);
+      var nombreTipo = nombreTipoCasillaLimpio(yo.zona, t);
+      var nombreEspecial = obtenerNombreEspecialCasilla(yo.zona, yo.x, yo.y, codigo);
+      var tituloGrande = nombreEspecial || nombreTipo;
+
       var puertaInfo = t === "cantina" ? (" (Puerta: " + puertaDeCasa(yo.zona, yo.x, yo.y).toUpperCase() + ")") : "";
-      var basePuntoNombre = t === "cantina"
-        ? ("Casa / Cantina de " + z.nombre + puertaInfo)
-        : (t === "portal"
-          ? "Portal de paso en " + z.nombre
-          : (t === "wall"
-            ? "Muro en " + z.nombre
-            : (t === "tree" || yo.zona === "bosque"
-              ? "Bosque en " + z.nombre
-              : (t === "sand" || yo.zona === "dunas"
-                ? "Duna en " + z.nombre
-                : "Camino en " + z.nombre))));
-      var puntoNombre = (edActual && edActual.titulo) ? (edActual.titulo + " · " + basePuntoNombre) : basePuntoNombre;
-      codeEl.textContent = codigo;
+      var basePuntoNombre = nombreTipo + puertaInfo + " · " + z.nombre;
+      var puntoNombre = nombreEspecial ? (nombreEspecial + " · " + basePuntoNombre) : basePuntoNombre;
+
+      codeEl.textContent = tituloGrande;
       detEl.textContent = puntoNombre + " · Casilla (" + yo.x + ", " + yo.y + ") · " + yo.nombre + " (" + yo.estilo + ")";
       if (pDescEl) {
-        pDescEl.textContent = "Punto concreto [" + codigo + "] (" + puntoNombre + ") dentro del mapa 20x20 de " + z.nombre + ".";
+        pDescEl.textContent = "Casilla " + tituloGrande + " (" + codigo + ") en (" + yo.x + ", " + yo.y + ") dentro de " + z.nombre + ".";
       }
-      descEl.textContent = "Estas en el punto concreto [" + codigo + "] (" + puntoNombre + ") en la casilla (" + yo.x + ", " + yo.y + ") de " + z.nombre + (z.segura ? " (zona segura)." : " (zona hostil: el deseo a medias del elfito te devuelve a la villa si caes).");
+      descEl.textContent = "Estás en " + tituloGrande + " (" + puntoNombre + ") en la casilla (" + yo.x + ", " + yo.y + ") de " + z.nombre + (z.segura ? " (zona segura)." : " (zona hostil: el deseo a medias del elfito te devuelve a la villa si caes).");
     }
 
     var SLOTS_EQUIPO = [
@@ -1449,57 +1467,57 @@
 
     function bocetoSvgCasilla(tipoBase, clavePuntual) {
       if (clavePuntual === "villa:10,10") {
-        return '<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">' +
-          '<rect width="64" height="64" fill="#2b261d"/>' +
+        return '<svg viewBox="0 0 64 64" width="104" height="104" xmlns="http://www.w3.org/2000/svg">' +
+          '<rect width="104" height="104" fill="#2b261d"/>' +
           '<circle cx="32" cy="32" r="14" fill="none" stroke="#eab308" stroke-width="2" stroke-dasharray="4 2"/>' +
           '<circle cx="32" cy="32" r="5" fill="#fbbf24"/>' +
           '<path d="M10 14h8v8h-8zM46 14h8v8h-8zM10 42h8v8h-8zM46 42h8v8h-8z" fill="#78552b"/>' +
           '</svg>';
       }
       if (tipoBase === "casa") {
-        return '<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">' +
-          '<rect width="64" height="64" fill="#291b10"/>' +
+        return '<svg viewBox="0 0 64 64" width="104" height="104" xmlns="http://www.w3.org/2000/svg">' +
+          '<rect width="104" height="104" fill="#291b10"/>' +
           '<polygon points="32,10 10,28 54,28" fill="#d97706"/>' +
           '<rect x="16" y="28" width="32" height="24" fill="#78350f" stroke="#fbbf24" stroke-width="2"/>' +
           '<rect x="28" y="36" width="8" height="16" fill="#fde68a"/>' +
           '</svg>';
       }
       if (tipoBase === "portal") {
-        return '<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">' +
-          '<rect width="64" height="64" fill="#1d1236"/>' +
+        return '<svg viewBox="0 0 64 64" width="104" height="104" xmlns="http://www.w3.org/2000/svg">' +
+          '<rect width="104" height="104" fill="#1d1236"/>' +
           '<ellipse cx="32" cy="32" rx="14" ry="20" fill="none" stroke="#c084fc" stroke-width="3"/>' +
           '<ellipse cx="32" cy="32" rx="7" ry="12" fill="#7e22ce"/>' +
           '</svg>';
       }
       if (tipoBase === "muro") {
-        return '<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">' +
-          '<rect width="64" height="64" fill="#1e2430"/>' +
+        return '<svg viewBox="0 0 64 64" width="104" height="104" xmlns="http://www.w3.org/2000/svg">' +
+          '<rect width="104" height="104" fill="#1e2430"/>' +
           '<path d="M8 16h48M8 32h48M8 48h48M24 16v16M40 16v16M16 32v16M32 32v16M48 32v16" stroke="#94a3b8" stroke-width="2.5"/>' +
           '</svg>';
       }
       if (tipoBase === "bosque") {
-        return '<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">' +
-          '<rect width="64" height="64" fill="#112419"/>' +
+        return '<svg viewBox="0 0 64 64" width="104" height="104" xmlns="http://www.w3.org/2000/svg">' +
+          '<rect width="104" height="104" fill="#112419"/>' +
           '<polygon points="32,10 16,36 48,36" fill="#22c55e"/>' +
           '<polygon points="32,22 14,46 50,46" fill="#15803d"/>' +
           '<rect x="29" y="46" width="6" height="10" fill="#78350f"/>' +
           '</svg>';
       }
       if (tipoBase === "duna") {
-        return '<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">' +
-          '<rect width="64" height="64" fill="#2d2210"/>' +
+        return '<svg viewBox="0 0 64 64" width="104" height="104" xmlns="http://www.w3.org/2000/svg">' +
+          '<rect width="104" height="104" fill="#2d2210"/>' +
           '<circle cx="48" cy="16" r="7" fill="#fbbf24"/>' +
           '<path d="M4 44 Q22 26 40 42 T64 38 L64 64 L4 64 Z" fill="#ca8a04"/>' +
           '</svg>';
       }
       if (tipoBase === "camino") {
-        return '<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">' +
-          '<rect width="64" height="64" fill="#24291c"/>' +
+        return '<svg viewBox="0 0 64 64" width="104" height="104" xmlns="http://www.w3.org/2000/svg">' +
+          '<rect width="104" height="104" fill="#24291c"/>' +
           '<path d="M12 60 Q26 38 36 32 T54 4" fill="none" stroke="#eab308" stroke-width="8" stroke-linecap="round"/>' +
           '</svg>';
       }
-      return '<svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">' +
-        '<rect width="64" height="64" fill="#16261d"/>' +
+      return '<svg viewBox="0 0 64 64" width="104" height="104" xmlns="http://www.w3.org/2000/svg">' +
+        '<rect width="104" height="104" fill="#16261d"/>' +
         '<path d="M16 44l4-10M32 48l2-12M46 42l5-9" stroke="#4ade80" stroke-width="2.5" stroke-linecap="round"/>' +
         '</svg>';
     }
