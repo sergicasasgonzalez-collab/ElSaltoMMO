@@ -555,6 +555,14 @@
             </div>
           </div>
 
+          <div class="row" style="margin-bottom:8px; background:#0f1624; padding:8px; border-radius:8px; border:1px solid #2b3a55;">
+            <span class="muted" style="font-size:12px; font-weight:700; color:#c4b5fd;">Salto / Edición directa por coordenadas:</span>
+            <label class="muted" style="font-size:12px;">X <input id="inpAdminX" type="number" min="0" max="19" value="10" style="width:58px; padding:5px 8px;" /></label>
+            <label class="muted" style="font-size:12px;">Y <input id="inpAdminY" type="number" min="0" max="19" value="10" style="width:58px; padding:5px 8px;" /></label>
+            <button type="button" onclick="adminSaltarACoordenadas()">Saltar a (X, Y)</button>
+            <button type="button" onclick="adminEditarCoordenadasDirecto()">Editar (X, Y)</button>
+          </div>
+
           <div class="row" style="margin-bottom:10px;">
             <button class="main" type="button" onclick="aplicarBrochaCasilla(yo.x, yo.y)">Aplicar en casilla actual</button>
             <button type="button" onclick="exportarEdicionesMapa()">Ver JSON del mapa</button>
@@ -1639,8 +1647,65 @@
       }
     }
 
+    function sincronizarCamposAdminConCasilla(tx, ty) {
+      var inpX = document.getElementById("inpAdminX");
+      var inpY = document.getElementById("inpAdminY");
+      if (inpX) inpX.value = tx;
+      if (inpY) inpY.value = ty;
+
+      var key = yo.zona + ":" + tx + "," + ty;
+      var ed = EDICIONES_MAPA[key] || null;
+      var selB = document.getElementById("selBrocha");
+      var selP = document.getElementById("selPuertaCasa");
+      var titI = document.getElementById("inpTituloCasilla");
+      var imgI = document.getElementById("inpImgCasilla");
+
+      if (ed) {
+        if (selB && ed.tipo) selB.value = ed.tipo;
+        if (selP && ed.puerta) selP.value = ed.puerta;
+        if (titI) titI.value = ed.titulo || "";
+        if (imgI) imgI.value = ed.src || "";
+      } else {
+        var tAct = tipoCasilla(yo.zona, tx, ty);
+        var mapaTipo = { path: "camino", cantina: "casa", wall: "muro", portal: "portal", tree: "bosque", sand: "duna", grass: "hierba" };
+        if (selB && mapaTipo[tAct]) selB.value = mapaTipo[tAct];
+        if (selP) selP.value = puertaDeCasa(yo.zona, tx, ty);
+        if (titI) titI.value = "";
+        if (imgI) imgI.value = "";
+      }
+    }
+
+    function adminSaltarACoordenadas() {
+      if (!esMasterActivo || !esPerfilAdminAutorizado()) return;
+      var inpX = document.getElementById("inpAdminX");
+      var inpY = document.getElementById("inpAdminY");
+      var tx = Math.max(0, Math.min(19, parseInt(inpX && inpX.value ? inpX.value : "0", 10) || 0));
+      var ty = Math.max(0, Math.min(19, parseInt(inpY && inpY.value ? inpY.value : "0", 10) || 0));
+      yo.x = tx;
+      yo.y = ty;
+      sincronizarCamposAdminConCasilla(tx, ty);
+      pintarTodo();
+      guardarPartida();
+      var msg = document.getElementById("msgMaster");
+      if (msg) msg.textContent = "Salto directo a (" + tx + ", " + ty + ") en " + (ZONAS[yo.zona] ? ZONAS[yo.zona].nombre : yo.zona) + ". Campos cargados para editar.";
+      logMensaje("Admin", "Salto directo a casilla (" + tx + ", " + ty + ").");
+    }
+
+    function adminEditarCoordenadasDirecto() {
+      if (!esMasterActivo || !esPerfilAdminAutorizado()) return;
+      var inpX = document.getElementById("inpAdminX");
+      var inpY = document.getElementById("inpAdminY");
+      var tx = Math.max(0, Math.min(19, parseInt(inpX && inpX.value ? inpX.value : "0", 10) || 0));
+      var ty = Math.max(0, Math.min(19, parseInt(inpY && inpY.value ? inpY.value : "0", 10) || 0));
+      aplicarBrochaCasilla(tx, ty);
+    }
+
     function aplicarBrochaCasilla(tx, ty) {
       if (!esMasterActivo || !esPerfilAdminAutorizado()) return;
+      var inpX = document.getElementById("inpAdminX");
+      var inpY = document.getElementById("inpAdminY");
+      if (inpX) inpX.value = tx;
+      if (inpY) inpY.value = ty;
       var key = yo.zona + ":" + tx + "," + ty;
       var sel = document.getElementById("selBrocha");
       var brocha = sel ? sel.value : "camino";
