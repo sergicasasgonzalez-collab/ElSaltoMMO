@@ -592,6 +592,55 @@
       margin-bottom: 14px;
       font-size: 13px;
     }
+    .bestiary-panel {
+      background: #101724;
+      border: 1px solid #33486b;
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 12px;
+    }
+    .bestiary-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 12px;
+    }
+    .bestiary-table th, .bestiary-table td {
+      border: 1px solid #263652;
+      padding: 8px;
+      text-align: left;
+      vertical-align: middle;
+    }
+    .bestiary-table th {
+      background: #182336;
+      color: #fde68a;
+      font-weight: 700;
+    }
+    .bestiary-table tr:nth-child(even) td {
+      background: #0d1420;
+    }
+    .enemy-mini-svg {
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #181111;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .absorb-badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      background: #3b1912;
+      border: 1px solid #f97316;
+      color: #fed7aa;
+      margin-top: 2px;
+    }
   </style>
 </head>
 <body>
@@ -920,6 +969,31 @@
             </div>
           </div>
           <div id="msgFicha" class="muted" style="margin-top:6px; font-size:12px;"></div>
+        </div>
+        <div id="panelBestiario" class="bestiary-panel">
+          <div class="row" style="justify-content:space-between;">
+            <div>
+              <strong style="color:#fbbf24;">Bestiario, Tabla de XP, Drops e Infusión Elemental</strong>
+              <div class="muted" style="font-size:12px;">Al absorber/comer/infundir un drop elemental desde tu mochila, ganas resistencia permanente contra ese elemento.</div>
+            </div>
+            <span class="pill">Absorción activa</span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="bestiary-table" id="tablaEnemigosDrops">
+              <thead>
+                <tr>
+                  <th>Arte</th>
+                  <th>Enemigo</th>
+                  <th>Zona / Nivel</th>
+                  <th>XP base</th>
+                  <th>Drops y Equipo</th>
+                  <th>Al absorber / infundir</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyEnemigosDrops"></tbody>
+            </table>
+          </div>
+          <div id="msgAbsorcion" class="muted" style="margin-top:6px; font-size:12px;"></div>
         </div>
 
         <div class="subbox">
@@ -1632,14 +1706,18 @@
         var ENEMIGOS_POR_ZONA = {
       bosque: [
         {
-          id: "duende_ramas",
-          nombre: "Duende de las Ramas",
-          elemento: "viento",
-          hpBase: 34,
-          ataqueBase: 13,
-          xpBase: 36,
-          oroBase: 11,
-          probBase: 0.55
+          id: "escarabajo_fuego_bajo",
+          nombre: "Escarabajo de Fuego",
+          elemento: "fuego",
+          rangoNivel: "Nivel bajísimo (Nv. 1+)",
+          hpBase: 16,
+          ataqueBase: 6,
+          xpBase: 14,
+          oroBase: 5,
+          probBase: 0.55,
+          dropGarantizadoOProb: "Concha de escarabajo de fuego",
+          dropsPosibles: ["Concha de escarabajo de fuego", "Caperuza de lino"],
+          svgArte: '<svg viewBox="0 0 48 48" width="40" height="40" xmlns="http://www.w3.org/2000/svg"><rect width="48" height="48" rx="6" fill="#271410"/><ellipse cx="24" cy="27" rx="12" ry="9" fill="#dc2626" stroke="#fbbf24" stroke-width="2"/><line x1="24" y1="18" x2="24" y2="36" stroke="#7f1d1d" stroke-width="2"/><circle cx="19" cy="17" r="2.5" fill="#fde047"/><circle cx="29" cy="17" r="2.5" fill="#fde047"/><path d="M14 22l-5-4M34 22l5-4M13 29l-6 2M35 29l6 2" stroke="#fb923c" stroke-width="2" stroke-linecap="round"/></svg>'
         }
       ],
       dunas: [
@@ -1647,14 +1725,82 @@
           id: "escarabajo_brasa",
           nombre: "Escarabajo de Brasa",
           elemento: "fuego",
+          rangoNivel: "Medio (Nv. 2+)",
           hpBase: 44,
           ataqueBase: 18,
           xpBase: 52,
           oroBase: 16,
-          probBase: 0.58
+          probBase: 0.58,
+          dropGarantizadoOProb: "Concha de escarabajo de fuego",
+          dropsPosibles: ["Concha de escarabajo de fuego", "Daga mellada de guardia", "Cinturón de cuero curtido"],
+          svgArte: '<svg viewBox="0 0 48 48" width="40" height="40" xmlns="http://www.w3.org/2000/svg"><rect width="48" height="48" rx="6" fill="#2c190c"/><ellipse cx="24" cy="27" rx="13" ry="10" fill="#ea580c" stroke="#fef08a" stroke-width="2"/><circle cx="24" cy="27" r="4" fill="#fde047"/><path d="M15 18l-4-5M33 18l4-5M12 28l-5 1M36 28l5 1" stroke="#fdba74" stroke-width="2" stroke-linecap="round"/></svg>'
         }
       ]
     };
+
+    var DROPS_ABSORBIBLES = {
+      "Concha de escarabajo de fuego": {
+        elemento: "fuego",
+        resistenciaBonus: 2,
+        accionTxt: "Comer / Infundir concha",
+        desc: "Drop de Escarabajo de Fuego · Al absorber/comer/infundir: +2 Resistencia al Fuego"
+      }
+    };
+
+    function esObjetoAbsorbible(nombreObj) {
+      return Boolean(DROPS_ABSORBIBLES[nombreObj]);
+    }
+
+    function absorberObjetoMochila(idx) {
+      normalizarFichaJugador();
+      if (!Array.isArray(yo.mochila) || idx < 0 || idx >= yo.mochila.length) return;
+      var obj = yo.mochila[idx];
+      var cfg = DROPS_ABSORBIBLES[obj];
+      var msgEl = document.getElementById("msgAbsorcion");
+      if (!cfg) {
+        if (msgEl) msgEl.textContent = "«" + obj + "» no tiene propiedad de infusión elemental.";
+        return;
+      }
+      yo.mochila.splice(idx, 1);
+      var elem = cfg.elemento;
+      var inc = cfg.resistenciaBonus || 2;
+      yo.resistencias[elem] = Math.min(MAX_STAT, (yo.resistencias[elem] || 0) + inc);
+      pintarTodo();
+      guardarPartida();
+      var txt = "Infundiste «" + obj + "» y ganaste +" + inc + " de Resistencia a " + elem.toUpperCase() + " (Total: " + yo.resistencias[elem] + ").";
+      if (msgEl) msgEl.textContent = txt;
+      logMensaje("Infusión", yo.nombre + " absorbe «" + obj + "» → +" + inc + " resistencia a " + elem + ".");
+    }
+
+    function pintarTablaBestiario() {
+      var tbody = document.getElementById("tbodyEnemigosDrops");
+      if (!tbody) return;
+      var html = "";
+      var zonasOrden = ["bosque", "dunas"];
+      for (var zIdx = 0; zIdx < zonasOrden.length; zIdx++) {
+        var zKey = zonasOrden[zIdx];
+        var lista = obtenerEnemigosZona(zKey);
+        var zNombre = ZONAS[zKey] ? ZONAS[zKey].nombre : zKey;
+        for (var eIdx = 0; eIdx < lista.length; eIdx++) {
+          var en = lista[eIdx];
+          var dropsLista = Array.isArray(en.dropsPosibles) && en.dropsPosibles.length > 0
+            ? en.dropsPosibles.join(", ")
+            : (en.dropGarantizadoOProb || "Reliquia");
+          var elem = en.elemento || "fuego";
+          var infTxt = "+" + ((DROPS_ABSORBIBLES[en.dropGarantizadoOProb] && DROPS_ABSORBIBLES[en.dropGarantizadoOProb].resistenciaBonus) || 2) + " Res. " + elem.toUpperCase();
+          html +=
+            "<tr>" +
+              "<td><div class='enemy-mini-svg'>" + (en.svgArte || "") + "</div></td>" +
+              "<td><strong>" + en.nombre + "</strong><div class='muted'>PV " + en.hpBase + " · Atq " + en.ataqueBase + "</div></td>" +
+              "<td>" + zNombre + "<div class='muted'>" + (en.rangoNivel || "Base") + "</div></td>" +
+              "<td><strong>" + en.xpBase + " XP</strong><div class='muted'>~" + en.oroBase + " Oro</div></td>" +
+              "<td>" + dropsLista + "</td>" +
+              "<td><span class='absorb-badge'>" + infTxt + "</span><div class='muted'>Al absorber/comer</div></td>" +
+            "</tr>";
+        }
+      }
+      tbody.innerHTML = html;
+    }
 
     var ESTADO_COMBATE = null;
 
@@ -1854,7 +2000,11 @@
       yo.oro = (yo.oro || 0) + oroGanado;
 
       var dropsObjetos = [];
-      if (Math.random() < (0.40 + Math.min(0.25, (sue - 1) * 0.002))) {
+      var dropEnemigo = en.dropGarantizadoOProb || "Concha de escarabajo de fuego";
+      if (Math.random() < (0.65 + Math.min(0.25, (sue - 1) * 0.002))) {
+        yo.mochila.push(dropEnemigo);
+        dropsObjetos.push("«" + dropEnemigo + "»");
+      } else if (Math.random() < 0.35) {
         var extra = RELIQUIAS[Math.floor(Math.random() * RELIQUIAS.length)];
         yo.mochila.push(extra);
         dropsObjetos.push("«" + extra + "»");
@@ -2338,7 +2488,8 @@
       "Selfie borroso con el elfito": { slot: "casco", desc: "Visera de recuerdo · +1 oro al explorar" },
       "Ticket de regateo ganador": { slot: "mano_izquierda", desc: "Cupón de mercadillo · +2 oro en comercio" },
       "Jarra de hidromiel de cantina": { slot: "mano_izquierda", desc: "Ración de taberna · +5 HP al descansar" },
-      "Brijula de espejo del desierto": { slot: "pecho", desc: "Colgante de dunas · +2 oro al explorar" }
+      "Brijula de espejo del desierto": { slot: "pecho", desc: "Colgante de dunas · +2 oro al explorar" },
+      "Concha de escarabajo de fuego": { slot: "pecho", desc: "Drop ígneo · Absorber/comer da +2 Res. Fuego", resistencias: { fuego: 2 } }
     };
 
     function equipoPorDefecto() {
@@ -2442,7 +2593,7 @@
               '<div><strong>' + item + '</strong></div>' +
               '<div class="inv-item-meta">' + info.desc + ' · Hueco: ' + nombreSlotLegible(info.slot) + '</div>' +
             '</div>' +
-            '<button type="button" onclick="equiparObjetoDesdeMochila(' + j + ', \'' + info.slot + '\')">Equipar</button>' +
+            '<div class="row" style="gap:4px;">' + '<button type="button" onclick="equiparObjetoDesdeMochila(' + j + ', \'' + info.slot + '\')">Equipar</button>' + (esObjetoAbsorbible(item) ? ('<button class="main mini-btn" type="button" onclick="absorberObjetoMochila(' + j + ')">Absorber / Comer</button>') : '') + '</div>' +
           '</div>';
       }
       listEl.innerHTML = html;
@@ -3013,6 +3164,7 @@
       document.getElementById("lblCasillaInfo").textContent = "Escena [" + codigoActual + "] en " + z.nombre + " (" + yo.x + ", " + yo.y + "). Teclas W/A/S/D, Q/E, flechas o clic.";
       pintarBarraNivelSuperior();
       pintarFichaRPG();
+      pintarTablaBestiario();
       pintarMochilaYCuerpo();
     }
 
