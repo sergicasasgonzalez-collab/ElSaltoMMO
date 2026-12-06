@@ -522,6 +522,76 @@
       border-color: #f87171;
       color: #fecaca;
     }
+    .summary-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 14, 0.86);
+      z-index: 10000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .summary-window {
+      width: 100%;
+      max-width: 560px;
+      background: #141d2c;
+      border: 2px solid #38bdf8;
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.8);
+    }
+    .summary-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid #2a3a54;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .close-x-btn {
+      background: #233047;
+      border: 1px solid #4c648e;
+      color: #f8fafc;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      font-size: 20px;
+      line-height: 1;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .close-x-btn:hover {
+      background: #7f1d1d;
+      border-color: #f87171;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 540px) {
+      .summary-grid { grid-template-columns: 1fr; }
+    }
+    .summary-card {
+      background: #0c121d;
+      border: 1px solid #283a58;
+      border-radius: 9px;
+      padding: 10px 12px;
+    }
+    .summary-list {
+      background: #0b1019;
+      border: 1px solid #253652;
+      border-radius: 9px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
   </style>
 </head>
 <body>
@@ -1001,6 +1071,42 @@
     </div>
   </div>
 
+  <!-- VENTANA RESUMEN TRAS COMBATE -->
+  <div id="combatSummaryModal" class="summary-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="summaryTitulo">
+    <div class="summary-window">
+      <div class="summary-header">
+        <div>
+          <span class="pill safe">Encuentro resuelto</span>
+          <h2 id="summaryTitulo" class="accent" style="margin-top:6px;">¡Victoria en combate!</h2>
+        </div>
+        <button type="button" class="close-x-btn" onclick="cerrarResumenCombate()" aria-label="Cerrar ventana" title="Cerrar">&times;</button>
+      </div>
+
+      <div id="summarySubtitulo" class="muted" style="margin-bottom:10px;"></div>
+
+      <div class="summary-grid">
+        <div class="summary-card">
+          <div class="muted" style="font-size:11px; text-transform:uppercase;">Experiencia (XP)</div>
+          <div id="summaryXpTxt" style="font-size:16px; font-weight:800; color:#38bdf8; margin-top:3px;">+0 XP</div>
+          <div id="summaryNivelTxt" class="muted" style="font-size:12px; margin-top:2px;">Nivel 1</div>
+        </div>
+        <div class="summary-card">
+          <div class="muted" style="font-size:11px; text-transform:uppercase;">Oro obtenido</div>
+          <div id="summaryOroTxt" style="font-size:16px; font-weight:800; color:#fbbf24; margin-top:3px;">+0 Oro</div>
+          <div id="summaryOroTotalTxt" class="muted" style="font-size:12px; margin-top:2px;">Total en bolsa: 0</div>
+        </div>
+      </div>
+
+      <div class="summary-list">
+        <div style="font-weight:700; color:#fde68a; margin-bottom:6px;">Drops, objetos y equipo conseguido</div>
+        <div id="summaryDropsTxt">Sin drops en este encuentro.</div>
+      </div>
+
+      <div class="row" style="justify-content:flex-end;">
+        <button class="main" type="button" onclick="cerrarResumenCombate()">Aceptar y continuar</button>
+      </div>
+    </div>
+  </div>
   <script>
     var HISTORIA = [
       {
@@ -1747,24 +1853,50 @@
       var resLvl = ganarXpYSubirNiveles(xpGanada);
       yo.oro = (yo.oro || 0) + oroGanado;
 
-      var reliquiaTxt = "";
-      if (Math.random() < (0.35 + Math.min(0.25, (sue - 1) * 0.002))) {
+      var dropsObjetos = [];
+      if (Math.random() < (0.40 + Math.min(0.25, (sue - 1) * 0.002))) {
         var extra = RELIQUIAS[Math.floor(Math.random() * RELIQUIAS.length)];
-        if (yo.mochila.indexOf(extra) === -1) {
-          yo.mochila.push(extra);
-          reliquiaTxt = " · Botín: «" + extra + "»";
-        }
+        yo.mochila.push(extra);
+        dropsObjetos.push("«" + extra + "»");
       }
 
+      var equipoConseguido = [];
+      if (Math.random() < (0.20 + Math.min(0.20, (sue - 1) * 0.0015))) {
+        var piezaEq = EQUIPO_DROPS_POOL[Math.floor(Math.random() * EQUIPO_DROPS_POOL.length)];
+        if (!CATALOGO_OBJETOS[piezaEq.nombre]) {
+          CATALOGO_OBJETOS[piezaEq.nombre] = { slot: piezaEq.slot, desc: piezaEq.desc };
+        }
+        yo.mochila.push(piezaEq.nombre);
+        equipoConseguido.push(piezaEq.nombre + " [" + nombreSlotLegible(piezaEq.slot) + "]");
+      }
+
+      var reliquiaTxt = dropsObjetos.length > 0 ? (" · Drop: " + dropsObjetos.join(", ")) : "";
+      var eqTxt = equipoConseguido.length > 0 ? (" · Equipo: " + equipoConseguido.join(", ")) : "";
       var lvlTxt = resLvl.subioNiveles > 0
         ? (" · ¡Subiste " + resLvl.subioNiveles + " nivel(es) hasta Nivel " + yo.nivel + " (+" + resLvl.puntosOtorgados + " pts de atributo)!")
         : "";
-      escribirLogCombate("<strong>¡Victoria!</strong> Ganaste +" + oroGanado + " oro y +" + xpGanada + " XP" + reliquiaTxt + lvlTxt + ".");
-      logMensaje("Victoria", "Derrotaste a <strong>" + en.nombre + "</strong>: +" + oroGanado + " oro, +" + xpGanada + " XP" + reliquiaTxt + lvlTxt);
+
+      escribirLogCombate("<strong>¡Victoria!</strong> Ganaste +" + oroGanado + " oro y +" + xpGanada + " XP" + reliquiaTxt + eqTxt + lvlTxt + ".");
+      logMensaje("Victoria", "Derrotaste a <strong>" + en.nombre + "</strong>: +" + oroGanado + " oro, +" + xpGanada + " XP" + reliquiaTxt + eqTxt + lvlTxt);
       if (resLvl.subioNiveles > 0) {
         mostrarAvisoSuceso("¡Subida de nivel! Ahora eres <strong>Nivel " + yo.nivel + "</strong> y tienes <strong>" + yo.puntosStat + "</strong> puntos de atributo libres.", false);
       }
+
+      var datosResumen = {
+        enemigoNombre: en.nombre,
+        elemento: en.elemento,
+        zonaNombre: ZONAS[zId] ? ZONAS[zId].nombre : zId,
+        critico: critico,
+        xpGanada: xpGanada,
+        oroGanado: oroGanado,
+        subioNiveles: resLvl.subioNiveles,
+        puntosOtorgados: resLvl.puntosOtorgados,
+        dropsObjetos: dropsObjetos,
+        equipoConseguido: equipoConseguido
+      };
+
       cerrarVentanaCombate();
+      abrirResumenCombate(datosResumen);
     }
 
     function turnoEnemigoCombate() {
@@ -1963,6 +2095,52 @@
       nivelTxt.textContent = "Nivel " + yo.nivel + " / " + NIVEL_MAX;
       detTxt.textContent = "XP: " + yo.xp + " / " + req + " (" + pct + "%) · Pts libres: " + yo.puntosStat;
       fillEl.style.width = pct + "%";
+    }
+
+
+    var EQUIPO_DROPS_POOL = [
+      { nombre: "Cinturón de cuero curtido", slot: "pantalones", desc: "Equipo dropeado · +1 oro al explorar" },
+      { nombre: "Daga mellada de guardia", slot: "mano_derecha", desc: "Equipo dropeado · +1 oro en tratos" },
+      { nombre: "Caperuza de lino", slot: "casco", desc: "Equipo dropeado · +2 HP en descanso" }
+    ];
+
+    function abrirResumenCombate(datos) {
+      var modal = document.getElementById("combatSummaryModal");
+      if (!modal) return;
+      document.getElementById("summaryTitulo").textContent = "¡Victoria frente a " + datos.enemigoNombre + "!";
+      document.getElementById("summarySubtitulo").textContent =
+        "Zona: " + datos.zonaNombre + " · Elemento enemigo: " + datos.elemento + (datos.critico ? " · ¡Golpe crítico de suerte!" : "");
+      document.getElementById("summaryXpTxt").textContent = "+" + datos.xpGanada + " XP";
+      var req = xpNecesariaParaNivel(yo.nivel);
+      var nivelExtraTxt = datos.subioNiveles > 0
+        ? ("¡Subiste +" + datos.subioNiveles + " nivel(es) -> Nivel " + yo.nivel + " (+" + datos.puntosOtorgados + " pts libres)!")
+        : ("Nivel " + yo.nivel + " · Progreso: " + yo.xp + "/" + req + " XP");
+      document.getElementById("summaryNivelTxt").textContent = nivelExtraTxt;
+      document.getElementById("summaryOroTxt").textContent = "+" + datos.oroGanado + " Oro";
+      document.getElementById("summaryOroTotalTxt").textContent = "Oro total actual: " + yo.oro;
+
+      var lineas = [];
+      if (datos.dropsObjetos && datos.dropsObjetos.length > 0) {
+        lineas.push("<strong>Objetos dropeados:</strong> " + datos.dropsObjetos.join(", "));
+      } else {
+        lineas.push("<strong>Objetos dropeados:</strong> Ninguno en este encuentro (sistema listo para ampliar tablas de drop por enemigo).");
+      }
+
+      if (datos.equipoConseguido && datos.equipoConseguido.length > 0) {
+        lineas.push("<strong>Equipo conseguido:</strong> " + datos.equipoConseguido.join(", ") + " (añadido a tu mochila para equipar).");
+      } else {
+        lineas.push("<strong>Equipo conseguido:</strong> Ninguna pieza de equipo cayó esta vez.");
+      }
+
+      document.getElementById("summaryDropsTxt").innerHTML = lineas.join("<br/>");
+      modal.classList.remove("hidden");
+    }
+
+    function cerrarResumenCombate() {
+      var modal = document.getElementById("combatSummaryModal");
+      if (modal) modal.classList.add("hidden");
+      pintarTodo();
+      guardarPartida();
     }
 
     var NIVEL_MAX = 100;
