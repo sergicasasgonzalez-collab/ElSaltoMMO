@@ -129,24 +129,55 @@
       grid-template-columns: 1fr 1fr;
       gap: 14px;
       align-items: stretch;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
     @media (max-width: 820px) {
       .n1-n2-row { grid-template-columns: 1fr; }
+    }
+    .top-left-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+    .top-left-stack > .chat-top-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      margin-top: 0;
+    }
+    .top-left-stack > .chat-top-box .log {
+      flex: 1;
+      min-height: 120px;
+      max-height: 195px;
+    }
+    .middle-hub-row {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 14px;
+      align-items: stretch;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 880px) {
+      .middle-hub-row { grid-template-columns: 1fr; }
+    }
+    .middle-hub-row > .ficha-panel,
+    .middle-hub-row > .subbox {
+      margin-top: 0;
     }
     .level1-banner {
       background: linear-gradient(135deg, #1b283d 0%, #271e38 100%);
       border: 2px solid #f59e0b;
       border-radius: 12px;
-      padding: 18px;
-      min-height: 210px;
+      padding: 14px 16px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
     }
     .level1-code {
-      font-size: 30px;
+      font-size: 24px;
       font-weight: 800;
       letter-spacing: 0.5px;
       color: #fbbf24;
@@ -302,9 +333,9 @@
       margin-top: 8px;
     }
     .scene-art-thumb {
-      width: 112px;
-      height: 112px;
-      min-width: 112px;
+      width: 88px;
+      height: 88px;
+      min-width: 88px;
       border-radius: 10px;
       border: 1px solid #4c6694;
       background: #131d2e;
@@ -678,7 +709,7 @@
         <h1 class="accent">ElSaltoMMO</h1>
         <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
       </div>
-      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.32</span>
+      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.33</span>
     </div>
 
     <div class="row" style="margin:14px 0;">
@@ -753,6 +784,9 @@
     </div>
 
     <div class="n1-n2-row">
+    <!-- FRANJA 1: Nivel 1 + Crónica/Chat (Izquierda) y Mapa 20x20 (Derecha) -->
+    <div class="n1-n2-row">
+      <div class="top-left-stack">
       <div id="nivel1Box" class="level1-banner">
         <div>
           <div class="muted" style="text-transform:uppercase; font-size:11px; letter-spacing:1px;">Punto Concreto (Camino / Casa / Bosque)</div>
@@ -770,6 +804,16 @@
         <div class="row">
           <button id="tab1" type="button" onclick="mostrarNivel(1)">Detalle del punto</button>
           <button id="btnAccionN1" class="main" type="button" onclick="accionCasilla()">Actuar en este punto</button>
+        </div>
+      </div>
+
+        <div class="subbox chat-top-box">
+          <strong>Cronica, Elfito y Chat de Zona</strong>
+          <div id="chatLog" class="log" style="margin-top:8px;"></div>
+          <div class="row">
+            <input id="chatInp" type="text" placeholder="Di algo en la zona o cantina..." style="flex:1;" onkeydown="if(event.key==='Enter') enviarChat();" />
+            <button class="main" type="button" onclick="enviarChat()">Enviar</button>
+          </div>
         </div>
       </div>
 
@@ -792,7 +836,7 @@
       </div>
     </div>
 
-    <div id="panelN1" class="subbox hidden" style="margin-bottom:12px;">
+<div id="panelN1" class="subbox hidden" style="margin-bottom:12px;">
       <h3>Punto Concreto · Tu Personaje en la Escena</h3>
       <p id="n1Descripcion" class="muted"></p>
       <div class="row" style="margin-top:8px;">
@@ -809,10 +853,6 @@
       <button id="tab3" type="button" onclick="mostrarNivel(3)">Zonas</button>
       <button id="tab4" type="button" onclick="mostrarNivel(4)">Continentes</button>
     </div>
-
-    <div class="split">
-      <div>
-
 
         <div id="panelN3" class="subbox hidden">
           <h3>Nivel 3 · Zonas del Mundo</h3>
@@ -956,6 +996,8 @@
           </div>
         </div>
 
+    <!-- FRANJA 2: Ficha de Personaje (Izquierda) y Pistas del Elfito (Derecha) -->
+    <div class="middle-hub-row">
                 <div id="panelFicha" class="ficha-panel">
           <div class="row" style="justify-content:space-between;">
             <div>
@@ -1036,18 +1078,6 @@
           <div id="msgFicha" class="muted" style="margin-top:6px; font-size:12px;"></div>
         </div>
 
-      </div>
-
-      <div>
-        <div class="subbox" style="margin-top:0;">
-          <strong>Cronica, Elfito y Chat de Zona</strong>
-          <div id="chatLog" class="log" style="margin-top:8px;"></div>
-          <div class="row">
-            <input id="chatInp" type="text" placeholder="Di algo en la zona o cantina..." style="flex:1;" onkeydown="if(event.key==='Enter') enviarChat();" />
-            <button class="main" type="button" onclick="enviarChat()">Enviar</button>
-          </div>
-        </div>
-
         <div class="subbox">
           <strong>Pistas del Elfito</strong>
           <div class="muted" style="margin-top:4px;">
@@ -1056,9 +1086,9 @@
             • En <strong>Villa Robledal</strong> estás protegido (sin encuentros aleatorios al moverte).<br/>• Al salir a zonas hostiles (<strong>Bosque</strong> o <strong>Dunas</strong>), cada casilla a la que entras tiene un <strong>% de encuentro</strong> con el enemigo de la zona.
           </div>
         </div>
-      </div>
     </div>
 
+    <!-- FRANJA 3: Bestiario (Izquierda) y Mochila y Equipo (Derecha) -->
     <div class="bottom-hub-row">
         <div id="panelBestiario" class="bestiary-panel">
           <div class="row" style="justify-content:space-between;">
