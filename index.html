@@ -3,786 +3,168 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ElSaltoMMO — Mundo Único Persistente</title>
+  <title>ElSaltoMMO</title>
   <style>
-    :root {
-      --bg: #0c0f14;
-      --panel: #141923;
-      --panel-2: #1b2230;
-      --border: #2b3548;
-      --text: #eef2f7;
-      --muted: #9aa7bd;
-      --accent: #f59e0b;
-      --accent-2: #38bdf8;
-      --ok: #22c55e;
-      --warn: #eab308;
-      --danger: #ef4444;
-      --safe: #16a34a;
-      --hostile: #dc2626;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
     body {
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, sans-serif;
-      background: radial-gradient(circle at top, #151c29 0%, var(--bg) 60%);
-      color: var(--text);
-      min-height: 100vh;
-      line-height: 1.45;
-    }
-
-    button, input, select {
-      font-family: inherit;
-      color: var(--text);
-    }
-
-    button {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 12px;
-      cursor: pointer;
-      transition: background 0.15s ease, transform 0.08s ease, border-color 0.15s ease;
-    }
-
-    button:hover:not(:disabled) {
-      background: #242e40;
-      border-color: #42526e;
-    }
-
-    button:active:not(:disabled) {
-      transform: scale(0.98);
-    }
-
-    button:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
-    button.primary {
-      background: linear-gradient(135deg, #d97706, #f59e0b);
-      color: #0b0e14;
-      font-weight: 700;
-      border: none;
-    }
-
-    button.primary:hover:not(:disabled) {
-      filter: brightness(1.06);
-    }
-
-    button.ghost {
-      background: transparent;
-      border-color: var(--border);
-      color: var(--muted);
-    }
-
-    button.small {
-      padding: 5px 9px;
-      font-size: 0.82rem;
-    }
-
-    input, select {
-      background: #0e131b;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
-      outline: none;
-    }
-
-    input:focus, select:focus {
-      border-color: var(--accent-2);
-    }
-
-    .screen {
-      max-width: 1280px;
-      margin: 0 auto;
+      font-family: Arial, sans-serif;
+      background: #10141c;
+      color: #f3f6fb;
+      margin: 0;
       padding: 20px;
     }
-
-    .hidden {
-      display: none !important;
-    }
-
-    /* INTRO MODAL / OVERLAY */
-    .intro-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(7, 10, 15, 0.92);
-      backdrop-filter: blur(6px);
-      z-index: 50;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 18px;
-    }
-
-    .intro-card {
-      width: 100%;
-      max-width: 680px;
-      background: linear-gradient(180deg, #192130 0%, #121722 100%);
-      border: 1px solid #394761;
-      border-radius: 16px;
-      padding: 24px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-    }
-
-    .intro-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-
-    .intro-badge {
-      background: rgba(245, 158, 11, 0.15);
-      border: 1px solid rgba(245, 158, 11, 0.45);
-      color: #fbbf24;
-      font-size: 0.78rem;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 999px;
-      letter-spacing: 0.04em;
-    }
-
-    .intro-dots {
-      display: flex;
-      gap: 6px;
-      margin-bottom: 16px;
-    }
-
-    .intro-dot {
-      height: 6px;
-      flex: 1;
-      border-radius: 999px;
-      background: #283245;
-    }
-
-    .intro-dot.active {
-      background: var(--accent);
-    }
-
-    .intro-scene-art {
-      font-size: 2.3rem;
-      margin-bottom: 10px;
-    }
-
-    .intro-title {
-      font-size: 1.45rem;
-      margin-bottom: 10px;
-      color: #fff;
-    }
-
-    .intro-text {
-      color: #d7e0ee;
-      font-size: 1.02rem;
-      margin-bottom: 18px;
-    }
-
-    .intro-quote {
-      background: rgba(15, 23, 42, 0.8);
-      border-left: 3px solid var(--accent);
-      padding: 10px 14px;
-      border-radius: 0 8px 8px 0;
-      color: #fde68a;
-      margin-bottom: 20px;
-      font-style: italic;
-    }
-
-    .intro-actions {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .intro-nav {
-      display: flex;
-      gap: 8px;
-    }
-
-    /* LOGIN SCREEN */
-    .login-box {
-      max-width: 720px;
-      margin: 24px auto;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 24px;
-    }
-
-    .brand-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-bottom: 16px;
-    }
-
-    .brand-title {
-      font-size: 1.8rem;
-      font-weight: 800;
-      color: #fbbf24;
-      letter-spacing: 0.02em;
-    }
-
-    .brand-sub {
-      color: var(--muted);
-      font-size: 0.92rem;
-    }
-
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 5px 11px;
-      border-radius: 999px;
-      font-size: 0.82rem;
-      border: 1px solid var(--border);
-      background: var(--panel-2);
-    }
-
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--warn);
-    }
-
-    .dot.ok { background: var(--ok); }
-    .dot.err { background: var(--danger); }
-
-    .form-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-
-    @media (max-width: 640px) {
-      .form-grid { grid-template-columns: 1fr; }
-    }
-
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-
-    .field label {
-      font-size: 0.84rem;
-      color: var(--muted);
-    }
-
-    .config-panel {
-      margin-top: 14px;
-      border: 1px solid var(--border);
+    .box {
+      max-width: 960px;
+      margin: 0 auto;
+      background: #18202c;
+      border: 1px solid #2f3c52;
       border-radius: 10px;
-      background: #10151e;
-      padding: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
     }
-
-    .config-grid {
+    .hidden { display: none; }
+    button, input, select {
+      font-size: 15px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid #475877;
+      background: #243044;
+      color: #fff;
+      cursor: pointer;
+    }
+    button.main {
+      background: #f59e0b;
+      color: #111;
+      font-weight: bold;
+      border: none;
+    }
+    .grid20 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 10px;
-      margin-top: 10px;
-    }
-
-    .paste-box {
-      width: 100%;
-      min-height: 92px;
+      grid-template-columns: repeat(20, 24px);
+      gap: 2px;
       background: #0b0f16;
-      color: #cbd5e1;
-      border: 1px solid var(--border);
+      padding: 8px;
       border-radius: 8px;
-      padding: 8px 10px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.78rem;
-      margin-top: 8px;
-    }
-
-    /* GAME LAYOUT */
-    .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px 16px;
-      margin-bottom: 14px;
-    }
-
-    .player-stats {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      font-size: 0.9rem;
-    }
-
-    .chip {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 0.82rem;
-    }
-
-    .chip.safe {
-      border-color: rgba(34, 197, 94, 0.45);
-      color: #86efac;
-    }
-
-    .chip.hostile {
-      border-color: rgba(239, 68, 68, 0.5);
-      color: #fca5a5;
-    }
-
-    .main-grid {
-      display: grid;
-      grid-template-columns: 1.35fr 1fr;
-      gap: 14px;
-    }
-
-    @media (max-width: 960px) {
-      .main-grid { grid-template-columns: 1fr; }
-    }
-
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-      margin-bottom: 14px;
-    }
-
-    .card-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 10px;
-    }
-
-    .card-title {
-      font-weight: 700;
-      font-size: 1rem;
-    }
-
-    .level-tabs {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .level-tab.active {
-      background: var(--accent-2);
-      color: #081018;
-      border-color: var(--accent-2);
-      font-weight: 700;
-    }
-
-    /* 20x20 LOCAL GRID */
-    .grid-20-wrap {
+      width: fit-content;
+      max-width: 100%;
       overflow-x: auto;
     }
-
-    .grid-20 {
-      display: grid;
-      grid-template-columns: repeat(20, 26px);
-      gap: 2px;
-      width: fit-content;
-      background: #090d13;
-      padding: 8px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-    }
-
-    .tile {
-      width: 26px;
-      height: 26px;
-      border-radius: 4px;
+    .cell {
+      width: 24px;
+      height: 24px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 0.72rem;
-      font-weight: 700;
-      cursor: pointer;
+      font-size: 11px;
+      background: #1d2d24;
+      border-radius: 3px;
       user-select: none;
-      position: relative;
-      border: 1px solid transparent;
     }
-
-    .tile.grass { background: #172a1e; color: #86efac; }
-    .tile.path { background: #3b3122; color: #fcd34d; }
-    .tile.water { background: #13293d; color: #7dd3fc; }
-    .tile.tree { background: #122219; color: #4ade80; }
-    .tile.cantina { background: #452710; color: #fbbf24; border-color: rgba(251, 191, 36, 0.45); }
-    .tile.portal { background: #271b42; color: #c4b5fd; border-color: rgba(167, 139, 250, 0.45); }
-    .tile.current { outline: 2px solid #ffffff; z-index: 2; }
-    .tile.has-other { box-shadow: inset 0 0 0 2px #38bdf8; }
-
-    .dpad {
-      display: inline-grid;
-      grid-template-columns: repeat(3, 42px);
-      gap: 4px;
-    }
-
-    .dpad .empty { pointer-events: none; visibility: hidden; }
-
-    .macro-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-      gap: 8px;
-    }
-
-    .macro-cell {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-      text-align: left;
-    }
-
-    .macro-cell.active {
-      border-color: var(--accent);
-      background: rgba(245, 158, 11, 0.12);
-    }
-
-    .list-box {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      max-height: 230px;
+    .cell.path { background: #3d3220; }
+    .cell.cantina { background: #633911; }
+    .cell.portal { background: #372363; }
+    .cell.me { outline: 2px solid #fff; font-weight: bold; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .log {
+      height: 150px;
       overflow-y: auto;
-    }
-
-    .entity-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 0.88rem;
-    }
-
-    .inv-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 8px;
-    }
-
-    .inv-item {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 0.84rem;
-    }
-
-    .chat-log {
-      height: 210px;
-      overflow-y: auto;
-      background: #0c1017;
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      background: #0d121a;
+      border: 1px solid #2f3c52;
+      border-radius: 6px;
       padding: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
       margin-bottom: 10px;
-      font-size: 0.88rem;
-    }
-
-    .chat-msg .who {
-      font-weight: 700;
-      color: var(--accent-2);
-    }
-
-    .chat-msg .loc {
-      font-size: 0.75rem;
-      color: var(--muted);
-    }
-
-    .chat-form {
-      display: flex;
-      gap: 8px;
-    }
-
-    .chat-form input {
-      flex: 1;
-    }
-
-    .muted { color: var(--muted); font-size: 0.85rem; }
-    .notice {
-      margin-top: 10px;
-      padding: 8px 12px;
-      border-radius: 8px;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      font-size: 0.86rem;
-      color: #bae6fd;
+      font-size: 14px;
     }
   </style>
 </head>
 <body>
-
-  <!-- INTRO NARRATIVA DEL TURISTA Y EL ELFITO -->
-  <div id="introOverlay" class="intro-overlay hidden">
-    <div class="intro-card">
-      <div class="intro-top">
-        <span class="intro-badge">EL SALTO MMO · PRÓLOGO</span>
-        <button id="skipIntroBtn" class="ghost small">Saltar intro ⏭</button>
-      </div>
-      <div id="introDots" class="intro-dots"></div>
-      <div id="introArt" class="intro-scene-art">🏺</div>
-      <h2 id="introTitle" class="intro-title">Cargando historia...</h2>
-      <p id="introText" class="intro-text"></p>
-      <div id="introQuote" class="intro-quote"></div>
-      <div class="intro-actions">
-        <span id="introStepLabel" class="muted">Escena 1 de 5</span>
-        <div class="intro-nav">
-          <button id="prevIntroBtn" class="small">Anterior</button>
-          <button id="nextIntroBtn" class="primary small">Siguiente</button>
-        </div>
-      </div>
+  <div id="screenLogin" class="box">
+    <h1>ElSaltoMMO</h1>
+    <p id="connLabel">Estado: iniciando...</p>
+    <div class="row" style="margin:12px 0;">
+      <input id="inpNombre" type="text" placeholder="Nombre del viajero" value="TuristaAladin" />
+      <select id="selEstilo">
+        <option value="Regateador">Regateador</option>
+        <option value="Explorador">Explorador</option>
+        <option value="Parroquiano">Parroquiano</option>
+      </select>
+      <button id="btnEntrar" class="main" type="button">Entrar al Mundo</button>
+      <button id="btnIntro" type="button">Ver Intro</button>
+    </div>
+    <div id="introBox" class="box hidden" style="background:#111722;">
+      <h3 id="introTitulo"></h3>
+      <p id="introTexto"></p>
+      <button id="btnNextIntro" type="button">Siguiente</button>
+      <button id="btnCloseIntro" type="button">Cerrar</button>
     </div>
   </div>
 
-  <!-- PANTALLA DE ACCESO -->
-  <div id="loginScreen" class="screen">
-    <div class="login-box">
-      <div class="brand-header">
-        <div>
-          <h1 class="brand-title">ElSaltoMMO</h1>
-          <p class="brand-sub">Mundo único persistente · 4 niveles · Cantina, Bosque y Comercio en casilla</p>
-        </div>
-        <div class="status-pill">
-          <span id="loginStatusDot" class="dot"></span>
-          <span id="loginStatusText">Listo para conectar</span>
-        </div>
-      </div>
-
-      <div class="form-grid">
-        <div class="field">
-          <label for="playerNameInput">Nombre del viajero</label>
-          <input id="playerNameInput" type="text" maxlength="20" placeholder="Ej. TuristaAladin" />
-        </div>
-        <div class="field">
-          <label for="playerClassInput">Estilo inicial</label>
-          <select id="playerClassInput">
-            <option value="Regateador Errante">Regateador Errante</option>
-            <option value="Cazador de Sombras">Cazador de Sombras</option>
-            <option value="Parroquiano de Cantina">Parroquiano de Cantina</option>
-          </select>
-        </div>
-      </div>
-
-      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-        <button id="enterWorldBtn" class="primary">Entrar al Mundo Único</button>
-        <button id="replayIntroBtn" type="button" class="small">Ver intro del zoco y el elfito</button>
-        <button id="toggleConfigBtn" type="button" class="ghost small">Configuración Firebase</button>
-      </div>
-
-      <div id="configPanel" class="config-panel">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <strong>Conexión Firebase Realtime Database (<code>elsaltommo</code>)</strong>
-          <span class="muted">Guardada automáticamente en este navegador</span>
-        </div>
-
-        <textarea id="firebasePasteInput" class="paste-box" placeholder='Puedes pegar aquí tu objeto firebaseConfig o dejar los campos ya cargados...'></textarea>
-        <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
-          <button id="parseConfigBtn" type="button" class="small">Aplicar bloque pegado</button>
-          <button id="saveConfigBtn" type="button" class="small primary">Guardar y probar conexión</button>
-        </div>
-
-        <div class="config-grid">
-          <div class="field">
-            <label for="cfgDatabaseURL">databaseURL</label>
-            <input id="cfgDatabaseURL" type="text" />
-          </div>
-          <div class="field">
-            <label for="cfgApiKey">apiKey</label>
-            <input id="cfgApiKey" type="text" />
-          </div>
-          <div class="field">
-            <label for="cfgAuthDomain">authDomain</label>
-            <input id="cfgAuthDomain" type="text" />
-          </div>
-          <div class="field">
-            <label for="cfgProjectId">projectId</label>
-            <input id="cfgProjectId" type="text" />
-          </div>
-          <div class="field">
-            <label for="cfgStorageBucket">storageBucket</label>
-            <input id="cfgStorageBucket" type="text" />
-          </div>
-          <div class="field">
-            <label for="cfgMessagingSenderId">messagingSenderId</label>
-            <input id="cfgMessagingSenderId" type="text" />
-          </div>
-          <div class="field">
-            <label for="cfgAppId">appId</label>
-            <input id="cfgAppId" type="text" />
-          </div>
-        </div>
-      </div>
-
-      <div id="loginNotice" class="notice hidden"></div>
-    </div>
-  </div>
-
-  <!-- PANTALLA PRINCIPAL DEL JUEGO -->
-  <div id="gameScreen" class="screen hidden">
-    <header class="topbar">
-      <div class="player-stats">
-        <strong id="hudName" style="color:#fbbf24; font-size:1.05rem;">Viajero</strong>
-        <span id="hudClass" class="chip">Regateador Errante</span>
-        <span id="hudHp" class="chip">❤️ 100/100</span>
-        <span id="hudGold" class="chip">🪙 25 oro</span>
-        <span id="hudZoneType" class="chip safe">Zona Segura</span>
-      </div>
-      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <div class="status-pill">
-          <span id="gameStatusDot" class="dot"></span>
-          <span id="gameStatusText">Conectando...</span>
-        </div>
-        <button id="openIntroAgainBtn" class="small ghost">Intro</button>
-        <button id="leaveGameBtn" class="small ghost">Salir</button>
-      </div>
-    </header>
-
-    <div class="main-grid">
-      <!-- COLUMNA IZQUIERDA: MAPA DE 4 NIVELES Y CONTROLES -->
+  <div id="screenJuego" class="box hidden">
+    <div class="row" style="justify-content:space-between; margin-bottom:12px;">
       <div>
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <div id="locationTitle" class="card-title">Villa Robledal · Plaza (10, 10)</div>
-              <div id="locationBreadcrumb" class="muted">Nivel 1: Casilla · Nivel 2: Zona 20x20 · Nivel 3: Región · Nivel 4: Continente</div>
-            </div>
-            <div class="level-tabs">
-              <button class="level-tab active small" data-level="2">N2: Zona 20x20</button>
-              <button class="level-tab small" data-level="3">N3: Regional</button>
-              <button class="level-tab small" data-level="4">N4: Continentes</button>
-            </div>
-          </div>
-
-          <!-- NIVEL 1 + NIVEL 2: CUADRÍCULA 20x20 -->
-          <div id="viewLevel2">
-            <div class="grid-20-wrap">
-              <div id="grid20" class="grid-20" aria-label="Mapa local 20 por 20"></div>
-            </div>
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-top:12px;">
-              <div>
-                <div class="muted">Flechas / WASD o cruceta para moverte por la casilla (Nivel 1) dentro de la zona 20x20 (Nivel 2).</div>
-                <div id="tileInfo" class="notice" style="margin-top:6px;">Casilla actual: Sendero de adoquines.</div>
-              </div>
-              <div class="dpad">
-                <span class="empty"></span>
-                <button id="moveUpBtn" title="Norte (W)">▲</button>
-                <span class="empty"></span>
-                <button id="moveLeftBtn" title="Oeste (A)">◀</button>
-                <button id="interactTileBtn" title="Acción en casilla">★</button>
-                <button id="moveRightBtn" title="Este (D)">▶</button>
-                <span class="empty"></span>
-                <button id="moveDownBtn" title="Sur (S)">▼</button>
-                <span class="empty"></span>
-              </div>
-            </div>
-          </div>
-
-          <!-- NIVEL 3: MAPA REGIONAL -->
-          <div id="viewLevel3" class="hidden">
-            <p class="muted" style="margin-bottom:10px;">Nivel 3 · Macro-cuadrícula Regional: salta entre zonas conectadas del mundo único.</p>
-            <div id="regionalGrid" class="macro-grid"></div>
-          </div>
-
-          <!-- NIVEL 4: CONTINENTES -->
-          <div id="viewLevel4" class="hidden">
-            <p class="muted" style="margin-bottom:10px;">Nivel 4 · Continentes del Mundo Único Persistente.</p>
-            <div id="continentGrid" class="macro-grid"></div>
-          </div>
-        </div>
-
-        <!-- INVENTARIO Y ACCIONES DE ZONA -->
-        <div class="card">
-          <div class="card-header">
-            <span class="card-title">Mochila y Recuerdos del Viaje</span>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button id="restCantinaBtn" class="small">🍺 Descansar / Curar</button>
-              <button id="exploreForestBtn" class="small">🌲 Explorar / Combate</button>
-            </div>
-          </div>
-          <div id="inventoryList" class="inv-grid"></div>
-        </div>
+        <strong id="lblJugador"></strong>
+        <span id="lblZona"></span>
+        <span id="lblCoords"></span>
+        <span id="lblStats"></span>
       </div>
-
-      <!-- COLUMNA DERECHA: JUGADORES EN LA CASILLA, COMERCIO Y CHAT -->
       <div>
-        <div class="card">
-          <div class="card-header">
-            <span class="card-title">Jugadores en esta Casilla</span>
-            <span id="tilePlayersCount" class="chip">0 aquí</span>
-          </div>
-          <div id="playersHereList" class="list-box">
-            <div class="muted">Nadie más en esta casilla exacta por ahora.</div>
-          </div>
+        <span id="lblOnline"></span>
+        <button id="btnSalir" type="button">Salir</button>
+      </div>
+    </div>
 
-          <!-- COMERCIO DIRECTO EN LA MISMA CASILLA -->
-          <div id="tradeBox" class="hidden" style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <strong style="color:#fbbf24;">Comercio en casilla con <span id="tradeTargetName">-</span></strong>
-              <button id="closeTradeBtn" class="small ghost">Cerrar</button>
-            </div>
-            <div class="form-grid" style="margin-bottom:8px;">
-              <div class="field">
-                <label for="tradeGoldInput">Enviar oro</label>
-                <input id="tradeGoldInput" type="number" min="0" value="5" />
-              </div>
-              <div class="field">
-                <label for="tradeItemSelect">Enviar objeto</label>
-                <select id="tradeItemSelect"></select>
-              </div>
-            </div>
-            <button id="sendTradeBtn" class="primary small">Enviar oferta directa</button>
-            <div id="tradeStatusMsg" class="muted" style="margin-top:6px;"></div>
-          </div>
-        </div>
+    <div class="row" style="margin-bottom:10px;">
+      <button id="btnN2" type="button">Nivel 2: Mapa 20x20</button>
+      <button id="btnN3" type="button">Nivel 3: Zonas</button>
+      <button id="btnN4" type="button">Nivel 4: Continentes</button>
+    </div>
 
-        <!-- CHAT DE UBICACIÓN / CANTINA -->
-        <div class="card">
-          <div class="card-header">
-            <span class="card-title">Chat de Ubicación</span>
-            <span id="chatChannelLabel" class="chip">Villa Robledal</span>
-          </div>
-          <div id="chatLog" class="chat-log"></div>
-          <form id="chatForm" class="chat-form">
-            <input id="chatInput" type="text" maxlength="220" placeholder="Escribe en la cantina o zona..." autocomplete="off" />
-            <button type="submit" class="primary small">Enviar</button>
-          </form>
-        </div>
+    <div id="panelN2">
+      <div id="grid20" class="grid20"></div>
+      <div class="row" style="margin-top:10px;">
+        <button id="btnNorte" type="button">Norte (W)</button>
+        <button id="btnSur" type="button">Sur (S)</button>
+        <button id="btnOeste" type="button">Oeste (A)</button>
+        <button id="btnEste" type="button">Este (D)</button>
+        <button id="btnAccion" class="main" type="button">Accion / Descansar / Explorar</button>
+      </div>
+    </div>
+
+    <div id="panelN3" class="hidden" style="margin:10px 0;">
+      <button onclick="cambiarZona('villa')" type="button">Villa Robledal (Segura)</button>
+      <button onclick="cambiarZona('bosque')" type="button">Bosque Susurrante (Hostil)</button>
+      <button onclick="cambiarZona('dunas')" type="button">Dunas del Espejismo (Hostil)</button>
+    </div>
+
+    <div id="panelN4" class="hidden" style="margin:10px 0;">
+      <button onclick="cambiarZona('villa')" type="button">Continente de Solaria</button>
+      <button onclick="cambiarZona('dunas')" type="button">Tierras de Levante</button>
+    </div>
+
+    <div class="box" style="margin-top:14px; background:#121824;">
+      <strong>Jugadores en tu misma casilla</strong>
+      <div id="listaCasilla" style="margin:8px 0;">Nadie en esta casilla.</div>
+      <div id="cajaComercio" class="hidden">
+        <span>Comerciar con <strong id="comercioDestino"></strong>: </span>
+        <input id="comercioOro" type="number" min="0" value="5" style="width:75px;" />
+        <button id="btnEnviarOro" class="main" type="button">Enviar oro</button>
+        <span id="comercioMsg"></span>
+      </div>
+    </div>
+
+    <div class="box" style="background:#121824;">
+      <strong>Chat de zona</strong>
+      <div id="chatLog" class="log"></div>
+      <div class="row">
+        <input id="chatInp" type="text" placeholder="Escribe aqui..." style="flex:1;" />
+        <button id="btnChat" class="main" type="button">Enviar</button>
       </div>
     </div>
   </div>
 
-  <!-- FIREBASE SDK (COMPAT PARA FUNCIONAR EN ARCHIVO ÚNICO SIN BUNDLER) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-
   <script>
-    const DEFAULT_FIREBASE_CONFIG = {
+    var CFG = {
       apiKey: "AIzaSyCAAnMBgqfY6rB-7RneX2WOCJi15tMzVwI",
       authDomain: "elsaltommo.firebaseapp.com",
       databaseURL: "https://elsaltommo-default-rtdb.europe-west1.firebasedatabase.app",
@@ -792,945 +174,323 @@
       appId: "1:672599498603:web:6a78342f917abddf4cb62e"
     };
 
-    const STORAGE_CFG_KEY = "elsaltommo_firebase_cfg_v1";
-    const STORAGE_SESSION_KEY = "elsaltommo_session_v1";
-
-    const INTRO_SCENES = [
-      {
-        art: "🏺🕌",
-        title: "1. Regateo en el zoco del Lejano Oriente",
-        text: "Estás de viaje en un país con aire de cuento de Aladín. Entre puestos de especias y faroles, das con una tetera de latón y un tendero convencido de que hoy es el día de su vida.",
-        quote: "«¡Por menos de cien monedas te ofendo, viajero! ...Bueno, vale, regateemos un poco más.»"
-      },
-      {
-        art: "🧦 🕌 · 3€",
-        title: "2. El lote de tres euros para el hotel",
-        text: "Tras tanto tira y afloja en el zoco, consigues llevarte la tetera de latón, una alfombra enrollada y unas pantuflas sospechosamente cómodas para el hotel por tres euros.",
-        quote: "«Tres euros por tetera, alfombra y pantuflas. Negocio redondo... hasta que llegas a la habitación.»"
-      },
-      {
-        art: "🤳✨",
-        title: "3. El selfie de broma frotando la tetera",
-        text: "Ya en el hotel, con las pantuflas puestas, decides grabarte un selfie para tus colegas frotando la tetera como si fueras Aladín haciendo el tonto.",
-        quote: "«Mira chavales, hoy me toca el genio... ¡PUM!»"
-      },
-      {
-        art: "🧝‍♂️💨",
-        title: "4. Un elfito que no es genio",
-        text: "En vez de un coloso azul sale un elfito diminuto, algo desordenado, que aclara enseguida que de genio nada, pero que si el deseo no es demasiado complicado, cumple lo que pueda... o una parte.",
-        quote: "«A ver, que yo no soy genio. Pide algo sencillo o te doy lo que me alcance el presupuesto mágico.»"
-      },
-      {
-        art: "🌀⚔️",
-        title: "5. El deseo a medias y el salto",
-        text: "Sueltas sin pensarlo: «Quiero no morir nunca». El elfito sonríe de medio lado: «Deseo medio concedido: no morirás nunca, porque siempre reaparecerás en...» —y ¡PAM!, caes de golpe en ElSaltoMMO.",
-        quote: "«¡Bienvenido a ElSaltoMMO! Si caes en el bosque, ya sabes dónde vas a volver a aparecer.»"
-      }
+    var HISTORIA = [
+      { t: "1. Regateo en el zoco", d: "Regateas en un mercado oriental por una tetera de laton." },
+      { t: "2. Lote de 3 euros", d: "Te llevas tetera, alfombra y pantuflas de hotel por tres euros." },
+      { t: "3. Selfie con la tetera", d: "Frotas la tetera grabandote un selfie de broma en el hotel." },
+      { t: "4. El elfito", d: "Aparece un elfito que dice que no es genio, pero cumple lo que puede." },
+      { t: "5. El salto", d: "Pides no morir nunca y caes en ElSaltoMMO reapareciendo en la villa." }
     ];
 
-    // NIVEL 4 (CONTINENTES) -> NIVEL 3 (ZONAS REGIONALES) -> NIVEL 2 (20x20) -> NIVEL 1 (CASILLA x,y)
-    const ZONES = {
-      villa_robledal: {
-        id: "villa_robledal",
-        name: "Villa Robledal",
-        continent: "Continente de Solaria",
-        safe: true,
-        spawn: { x: 10, y: 10 },
-        cantinaTile: { x: 12, y: 8 },
-        portalToForest: { x: 19, y: 10 },
-        description: "Plaza empedrada, casas de piedra y la Cantina del Elfo donde se reúnen los recién llegados."
-      },
-      bosque_susurrante: {
-        id: "bosque_susurrante",
-        name: "Bosque Susurrante",
-        continent: "Continente de Solaria",
-        safe: false,
-        spawn: { x: 1, y: 10 },
-        portalToVillage: { x: 0, y: 10 },
-        description: "Senderos sombríos bajo robles antiguos donde acechan criaturas y duendes traviesos."
-      },
-      dunas_del_zoco: {
-        id: "dunas_del_zoco",
-        name: "Dunas del Espejismo",
-        continent: "Tierras de Levante",
-        safe: false,
-        spawn: { x: 3, y: 10 },
-        portalToVillage: { x: 1, y: 10 },
-        description: "Arena cálida, ruinas de caravanas y ecos de mercados lejanos."
-      }
+    var ZONAS = {
+      villa: { nombre: "Villa Robledal", segura: true, spawn: [10, 10], cantina: [12, 8], portal: [19, 10] },
+      bosque: { nombre: "Bosque Susurrante", segura: false, spawn: [1, 10], portal: [0, 10] },
+      dunas: { nombre: "Dunas del Espejismo", segura: false, spawn: [2, 10], portal: [0, 10] }
     };
 
-    const CONTINENTS = [
-      {
-        id: "solaria",
-        name: "Continente de Solaria",
-        desc: "Hogar de Villa Robledal, su Cantina segura y el Bosque Susurrante.",
-        defaultZone: "villa_robledal"
-      },
-      {
-        id: "levante",
-        name: "Tierras de Levante",
-        desc: "Extensión árida y misteriosa vinculada a los relatos del zoco y los espejismos.",
-        defaultZone: "dunas_del_zoco"
-      }
-    ];
+    var db = null;
+    var conectado = false;
+    var pid = null;
+    var introIdx = 0;
+    var destinoComercio = null;
+    var jugadores = {};
+    var refJugadores = null;
+    var refChat = null;
+    var refTrades = null;
 
-    function loadFirebaseConfig() {
-      try {
-        const raw = localStorage.getItem(STORAGE_CFG_KEY);
-        if (!raw) return { ...DEFAULT_FIREBASE_CONFIG };
-        return { ...DEFAULT_FIREBASE_CONFIG, ...JSON.parse(raw) };
-      } catch {
-        return { ...DEFAULT_FIREBASE_CONFIG };
-      }
-    }
-
-    function saveFirebaseConfig(cfg) {
-      localStorage.setItem(STORAGE_CFG_KEY, JSON.stringify(cfg));
-    }
-
-    function sanitizeKey(str) {
-      return String(str || "anon").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 40);
-    }
-
-    function escapeHtml(str) {
-      return String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    // ESTADO LOCAL DEL JUEGO
-    const state = {
-      cfg: loadFirebaseConfig(),
-      db: null,
-      connected: false,
-      playerId: null,
-      player: {
-        name: "",
-        className: "Regateador Errante",
-        zoneId: "villa_robledal",
-        x: 10,
-        y: 10,
-        hp: 100,
-        maxHp: 100,
-        gold: 25,
-        inventory: ["Tetera de Latón", "Alfombra de 3€", "Pantuflas de Hotel"],
-        lastSeen: Date.now()
-      },
-      currentLevelView: 2,
-      onlinePlayers: {},
-      chatMessages: [],
-      tradeTargetId: null,
-      introIndex: 0,
-      heartbeatTimer: null,
-      cleanupTimer: null
+    var yo = {
+      nombre: "TuristaAladin",
+      estilo: "Regateador",
+      zona: "villa",
+      x: 10,
+      y: 10,
+      hp: 100,
+      oro: 25,
+      visto: Date.now()
     };
 
-    // ELEMENTOS DEL DOM
-    const el = {
-      introOverlay: document.getElementById("introOverlay"),
-      introDots: document.getElementById("introDots"),
-      introArt: document.getElementById("introArt"),
-      introTitle: document.getElementById("introTitle"),
-      introText: document.getElementById("introText"),
-      introQuote: document.getElementById("introQuote"),
-      introStepLabel: document.getElementById("introStepLabel"),
-      prevIntroBtn: document.getElementById("prevIntroBtn"),
-      nextIntroBtn: document.getElementById("nextIntroBtn"),
-      skipIntroBtn: document.getElementById("skipIntroBtn"),
-      replayIntroBtn: document.getElementById("replayIntroBtn"),
-      openIntroAgainBtn: document.getElementById("openIntroAgainBtn"),
-
-      loginScreen: document.getElementById("loginScreen"),
-      gameScreen: document.getElementById("gameScreen"),
-      playerNameInput: document.getElementById("playerNameInput"),
-      playerClassInput: document.getElementById("playerClassInput"),
-      enterWorldBtn: document.getElementById("enterWorldBtn"),
-      toggleConfigBtn: document.getElementById("toggleConfigBtn"),
-      configPanel: document.getElementById("configPanel"),
-      firebasePasteInput: document.getElementById("firebasePasteInput"),
-      parseConfigBtn: document.getElementById("parseConfigBtn"),
-      saveConfigBtn: document.getElementById("saveConfigBtn"),
-      loginStatusDot: document.getElementById("loginStatusDot"),
-      loginStatusText: document.getElementById("loginStatusText"),
-      loginNotice: document.getElementById("loginNotice"),
-
-      cfgDatabaseURL: document.getElementById("cfgDatabaseURL"),
-      cfgApiKey: document.getElementById("cfgApiKey"),
-      cfgAuthDomain: document.getElementById("cfgAuthDomain"),
-      cfgProjectId: document.getElementById("cfgProjectId"),
-      cfgStorageBucket: document.getElementById("cfgStorageBucket"),
-      cfgMessagingSenderId: document.getElementById("cfgMessagingSenderId"),
-      cfgAppId: document.getElementById("cfgAppId"),
-
-      hudName: document.getElementById("hudName"),
-      hudClass: document.getElementById("hudClass"),
-      hudHp: document.getElementById("hudHp"),
-      hudGold: document.getElementById("hudGold"),
-      hudZoneType: document.getElementById("hudZoneType"),
-      gameStatusDot: document.getElementById("gameStatusDot"),
-      gameStatusText: document.getElementById("gameStatusText"),
-      leaveGameBtn: document.getElementById("leaveGameBtn"),
-
-      locationTitle: document.getElementById("locationTitle"),
-      locationBreadcrumb: document.getElementById("locationBreadcrumb"),
-      grid20: document.getElementById("grid20"),
-      tileInfo: document.getElementById("tileInfo"),
-      viewLevel2: document.getElementById("viewLevel2"),
-      viewLevel3: document.getElementById("viewLevel3"),
-      viewLevel4: document.getElementById("viewLevel4"),
-      regionalGrid: document.getElementById("regionalGrid"),
-      continentGrid: document.getElementById("continentGrid"),
-
-      inventoryList: document.getElementById("inventoryList"),
-      restCantinaBtn: document.getElementById("restCantinaBtn"),
-      exploreForestBtn: document.getElementById("exploreForestBtn"),
-
-      tilePlayersCount: document.getElementById("tilePlayersCount"),
-      playersHereList: document.getElementById("playersHereList"),
-      tradeBox: document.getElementById("tradeBox"),
-      tradeTargetName: document.getElementById("tradeTargetName"),
-      tradeGoldInput: document.getElementById("tradeGoldInput"),
-      tradeItemSelect: document.getElementById("tradeItemSelect"),
-      sendTradeBtn: document.getElementById("sendTradeBtn"),
-      closeTradeBtn: document.getElementById("closeTradeBtn"),
-      tradeStatusMsg: document.getElementById("tradeStatusMsg"),
-
-      chatChannelLabel: document.getElementById("chatChannelLabel"),
-      chatLog: document.getElementById("chatLog"),
-      chatForm: document.getElementById("chatForm"),
-      chatInput: document.getElementById("chatInput")
-    };
-
-    // INTRO
-    function renderIntro() {
-      const scene = INTRO_SCENES[state.introIndex] || INTRO_SCENES[0];
-      el.introDots.innerHTML = INTRO_SCENES.map((_, idx) =>
-        `<div class="intro-dot ${idx <= state.introIndex ? "active" : ""}"></div>`
-      ).join("");
-      el.introArt.textContent = scene.art;
-      el.introTitle.textContent = scene.title;
-      el.introText.textContent = scene.text;
-      el.introQuote.textContent = scene.quote;
-      el.introStepLabel.textContent = `Escena ${state.introIndex + 1} de ${INTRO_SCENES.length}`;
-      el.prevIntroBtn.disabled = state.introIndex === 0;
-      el.nextIntroBtn.textContent = state.introIndex === INTRO_SCENES.length - 1 ? "Saltar al mundo ✨" : "Siguiente";
+    function limpiarId(s) {
+      return String(s || "jugador").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 30);
     }
 
-    function openIntro(startIndex = 0) {
-      state.introIndex = startIndex;
-      renderIntro();
-      el.introOverlay.classList.remove("hidden");
-    }
-
-    function closeIntro() {
-      el.introOverlay.classList.add("hidden");
-    }
-
-    // CONFIGURACIÓN FIREBASE
-    function fillConfigInputs(cfg) {
-      el.cfgDatabaseURL.value = cfg.databaseURL || "";
-      el.cfgApiKey.value = cfg.apiKey || "";
-      el.cfgAuthDomain.value = cfg.authDomain || "";
-      el.cfgProjectId.value = cfg.projectId || "";
-      el.cfgStorageBucket.value = cfg.storageBucket || "";
-      el.cfgMessagingSenderId.value = cfg.messagingSenderId || "";
-      el.cfgAppId.value = cfg.appId || "";
-    }
-
-    function readConfigInputs() {
-      return {
-        databaseURL: el.cfgDatabaseURL.value.trim(),
-        apiKey: el.cfgApiKey.value.trim(),
-        authDomain: el.cfgAuthDomain.value.trim(),
-        projectId: el.cfgProjectId.value.trim(),
-        storageBucket: el.cfgStorageBucket.value.trim(),
-        messagingSenderId: el.cfgMessagingSenderId.value.trim(),
-        appId: el.cfgAppId.value.trim()
-      };
-    }
-
-    function parsePastedFirebaseConfig() {
-      const text = el.firebasePasteInput.value;
-      if (!text.trim()) return;
-      const fields = ["apiKey", "authDomain", "databaseURL", "projectId", "storageBucket", "messagingSenderId", "appId"];
-      const updated = { ...readConfigInputs() };
-      for (const key of fields) {
-        const regex = new RegExp(key + "\\s*[:=]\\s*[\"']([^\"']+)[\"']");
-        const match = text.match(regex);
-        if (match && match[1]) {
-          updated[key] = match[1].trim();
-        }
-      }
-      fillConfigInputs(updated);
-      showLoginNotice("Campos extraídos del bloque pegado. Pulsa «Guardar y probar conexión».");
-    }
-
-    function showLoginNotice(msg) {
-      el.loginNotice.textContent = msg;
-      el.loginNotice.classList.remove("hidden");
-    }
-
-    function setStatus(ok, label) {
-      [el.loginStatusDot, el.gameStatusDot].forEach(d => {
-        d.classList.remove("ok", "err");
-        if (ok === true) d.classList.add("ok");
-        else if (ok === false) d.classList.add("err");
-      });
-      el.loginStatusText.textContent = label;
-      el.gameStatusText.textContent = label;
-    }
-
-    function initFirebase(cfg) {
-      if (!cfg || !cfg.databaseURL) {
-        setStatus(false, "Falta databaseURL");
-        return null;
-      }
+    function iniciarFirebase() {
       try {
         if (!firebase.apps.length) {
-          firebase.initializeApp(cfg);
-        } else {
-          const appName = "elsaltommo_" + sanitizeKey(cfg.databaseURL);
-          const existing = firebase.apps.find(a => a.name === appName);
-          const app = existing || firebase.initializeApp(cfg, appName);
-          return app.database(cfg.databaseURL);
+          firebase.initializeApp(CFG);
         }
-        return firebase.app().database(cfg.databaseURL);
-      } catch (err) {
-        console.error(err);
-        setStatus(false, "Error de Firebase");
-        return null;
-      }
-    }
-
-    function testFirebaseConnection(cfg) {
-      setStatus(null, "Probando...");
-      const db = initFirebase(cfg);
-      if (!db) {
-        showLoginNotice("No se pudo inicializar Firebase con esos datos.");
-        return;
-      }
-      db.ref(".info/connected").once("value")
-        .then(() => {
-          state.db = db;
-          state.connected = true;
-          setStatus(true, "Firebase conectado");
-          showLoginNotice("Conexión con Firebase Realtime Database verificada.");
-        })
-        .catch(() => {
-          state.connected = false;
-          setStatus(false, "Error de conexión");
-          showLoginNotice("Revisa la databaseURL y las reglas de Realtime Database en Firebase.");
+        db = firebase.app().database(CFG.databaseURL);
+        db.ref(".info/connected").on("value", function(snap) {
+          conectado = !!snap.val();
+          var txt = conectado ? "Estado: Firebase conectado" : "Estado: Modo local / esperando RTDB";
+          document.getElementById("connLabel").textContent = txt;
+          document.getElementById("lblOnline").textContent = conectado ? "[Online]" : "[Local]";
         });
+      } catch (e) {
+        document.getElementById("connLabel").textContent = "Estado: Error al iniciar Firebase";
+      }
     }
 
-    // MAPA 20x20 Y CASILLAS
-    function getTileType(zoneId, x, y) {
-      const zone = ZONES[zoneId];
-      if (!zone) return "grass";
-      if (zone.cantinaTile && zone.cantinaTile.x === x && zone.cantinaTile.y === y) return "cantina";
-      if (zone.portalToForest && zone.portalToForest.x === x && zone.portalToForest.y === y) return "portal";
-      if (zone.portalToVillage && zone.portalToVillage.x === x && zone.portalToVillage.y === y) return "portal";
+    function pintarIntro() {
+      var item = HISTORIA[introIdx] || HISTORIA[0];
+      document.getElementById("introTitulo").textContent = item.t;
+      document.getElementById("introTexto").textContent = item.d;
+    }
+
+    function tipoCasilla(zId, x, y) {
+      var z = ZONAS[zId];
+      if (!z) return "grass";
+      if (z.cantina && z.cantina[0] === x && z.cantina[1] === y) return "cantina";
+      if (z.portal && z.portal[0] === x && z.portal[1] === y) return "portal";
       if (y === 10 && x >= 1 && x <= 18) return "path";
-      if (zoneId === "bosque_susurrante" && ((x + y * 3) % 7 === 0)) return "tree";
-      if (zoneId === "dunas_del_zoco" && (y === 3 || y === 16) && x % 4 === 0) return "water";
       return "grass";
     }
 
-    function getTileGlyph(type) {
-      switch (type) {
-        case "cantina": return "🍺";
-        case "portal": return "🌀";
-        case "path": return "·";
-        case "tree": return "🌲";
-        case "water": return "≈";
-        default: return "";
-      }
-    }
-
-    function getTileDescription(zoneId, x, y) {
-      const type = getTileType(zoneId, x, y);
-      if (type === "cantina") return `Casilla (${x}, ${y}): Entrada a la Cantina de Villa Robledal. Ideal para charlar y recuperar energías.`;
-      if (type === "portal") {
-        if (zoneId === "villa_robledal") return `Casilla (${x}, ${y}): Sendero hacia el Bosque Susurrante.`;
-        return `Casilla (${x}, ${y}): Camino de regreso a Villa Robledal.`;
-      }
-      if (type === "tree") return `Casilla (${x}, ${y}): Roble frondoso del Bosque Susurrante.`;
-      if (type === "water") return `Casilla (${x}, ${y}): Poza de agua cristalina en el borde de la ruta.`;
-      if (type === "path") return `Casilla (${x}, ${y}): Camino principal.`;
-      return `Casilla (${x}, ${y}): Terreno abierto de ${ZONES[zoneId]?.name || zoneId}.`;
-    }
-
-    function renderGrid20() {
-      const z = ZONES[state.player.zoneId] || ZONES.villa_robledal;
-      const others = Object.entries(state.onlinePlayers).filter(([id, p]) =>
-        id !== state.playerId && p && p.zoneId === state.player.zoneId
-      );
-
-      let html = "";
-      for (let y = 0; y < 20; y++) {
-        for (let x = 0; x < 20; x++) {
-          const type = getTileType(z.id, x, y);
-          const isMe = state.player.x === x && state.player.y === y;
-          const hereOthers = others.filter(([, p]) => p.x === x && p.y === y);
-          const classes = ["tile", type];
-          if (isMe) classes.push("current");
-          else if (hereOthers.length > 0) classes.push("has-other");
-
-          let content = getTileGlyph(type);
-          if (isMe) content = "🧙";
-          else if (hereOthers.length > 0) content = hereOthers.length > 1 ? String(hereOthers.length) : "👤";
-
-          html += `<div class="${classes.join(" ")}" data-x="${x}" data-y="${y}" title="(${x}, ${y})">${content}</div>`;
+    function pintarMapa() {
+      var z = ZONAS[yo.zona] || ZONAS.villa;
+      var html = "";
+      for (var y = 0; y < 20; y++) {
+        for (var x = 0; x < 20; x++) {
+          var t = tipoCasilla(yo.zona, x, y);
+          var esYo = (yo.x === x && yo.y === y);
+          var marca = "";
+          if (esYo) marca = "Y";
+          else if (t === "cantina") marca = "C";
+          else if (t === "portal") marca = "P";
+          else if (t === "path") marca = ".";
+          html += '<div class="cell ' + t + (esYo ? ' me' : '') + '" onclick="irCasilla(' + x + ',' + y + ')">' + marca + '</div>';
         }
       }
-      el.grid20.innerHTML = html;
-      el.tileInfo.textContent = getTileDescription(z.id, state.player.x, state.player.y);
+      document.getElementById("grid20").innerHTML = html;
+      document.getElementById("lblJugador").textContent = yo.nombre + " (" + yo.estilo + ")";
+      document.getElementById("lblZona").textContent = " | " + z.nombre + (z.segura ? " [Segura]" : " [Hostil]");
+      document.getElementById("lblCoords").textContent = " | Casilla (" + yo.x + ", " + yo.y + ")";
+      document.getElementById("lblStats").textContent = " | HP " + yo.hp + " | Oro " + yo.oro;
     }
 
-    function renderRegionalAndContinents() {
-      el.regionalGrid.innerHTML = Object.values(ZONES).map(z => {
-        const active = z.id === state.player.zoneId;
-        return `
-          <div class="macro-cell ${active ? "active" : ""}">
-            <div style="font-weight:700; margin-bottom:4px;">${escapeHtml(z.name)}</div>
-            <div class="muted" style="margin-bottom:8px;">${z.safe ? "Zona Segura" : "Zona Hostil"} · ${escapeHtml(z.continent)}</div>
-            <button class="small ${active ? "" : "primary"}" onclick="travelToZone('${z.id}')">${active ? "Estás aquí" : "Viajar aquí"}</button>
-          </div>
-        `;
-      }).join("");
-
-      el.continentGrid.innerHTML = CONTINENTS.map(c => {
-        const currentCont = ZONES[state.player.zoneId]?.continent === c.name;
-        return `
-          <div class="macro-cell ${currentCont ? "active" : ""}">
-            <div style="font-weight:700; margin-bottom:4px;">${escapeHtml(c.name)}</div>
-            <p class="muted" style="margin-bottom:8px;">${escapeHtml(c.desc)}</p>
-            <button class="small ${currentCont ? "" : "primary"}" onclick="travelToZone('${c.defaultZone}')">Ir al continente</button>
-          </div>
-        `;
-      }).join("");
+    function pintarCasillaJugadores() {
+      var lista = [];
+      for (var k in jugadores) {
+        if (!jugadores.hasOwnProperty(k)) continue;
+        if (k === pid) continue;
+        var p = jugadores[k];
+        if (!p) continue;
+        if (p.zona === yo.zona && p.x === yo.x && p.y === yo.y) {
+          lista.push('<div><strong>' + p.nombre + '</strong> (Oro ' + (p.oro || 0) + ') <button type="button" onclick="abrirComercio('' + k + '')">Comerciar</button></div>');
+        }
+      }
+      document.getElementById("listaCasilla").innerHTML = lista.length ? lista.join("") : "Nadie en esta casilla.";
     }
 
-    function setLevelView(level) {
-      state.currentLevelView = level;
-      document.querySelectorAll(".level-tab").forEach(btn => {
-        btn.classList.toggle("active", Number(btn.dataset.level) === level);
-      });
-      el.viewLevel2.classList.toggle("hidden", level !== 2);
-      el.viewLevel3.classList.toggle("hidden", level !== 3);
-      el.viewLevel4.classList.toggle("hidden", level !== 4);
-      if (level === 3 || level === 4) renderRegionalAndContinents();
+    window.abrirComercio = function(k) {
+      var p = jugadores[k];
+      if (!p) return;
+      destinoComercio = k;
+      document.getElementById("comercioDestino").textContent = p.nombre;
+      document.getElementById("comercioMsg").textContent = "";
+      document.getElementById("cajaComercio").classList.remove("hidden");
+    };
+
+    function guardarYo() {
+      if (!pid || !db) return;
+      yo.visto = Date.now();
+      db.ref("players/" + limpiarId(pid)).set(yo).catch(function(){});
     }
 
-    // MOVIMIENTO Y ACCIONES
-    function movePlayer(dx, dy) {
-      const nx = Math.max(0, Math.min(19, state.player.x + dx));
-      const ny = Math.max(0, Math.min(19, state.player.y + dy));
-      if (nx === state.player.x && ny === state.player.y) return;
-
-      state.player.x = nx;
-      state.player.y = ny;
-
-      const z = ZONES[state.player.zoneId];
-      if (z.portalToForest && nx === z.portalToForest.x && ny === z.portalToForest.y) {
-        travelToZone("bosque_susurrante");
+    window.irCasilla = function(tx, ty) {
+      var dx = tx - yo.x;
+      var dy = ty - yo.y;
+      if (dx === 0 && dy === 0) {
+        accionCasilla();
         return;
       }
-      if (z.portalToVillage && nx === z.portalToVillage.x && ny === z.portalToVillage.y) {
-        travelToZone("villa_robledal");
+      var nx = yo.x + (dx > 0 ? 1 : dx < 0 ? -1 : 0);
+      var ny = yo.y + (dy > 0 ? 1 : dy < 0 ? -1 : 0);
+      moverA(nx, ny);
+    };
+
+    function moverA(nx, ny) {
+      nx = Math.max(0, Math.min(19, nx));
+      ny = Math.max(0, Math.min(19, ny));
+      yo.x = nx;
+      yo.y = ny;
+      var z = ZONAS[yo.zona];
+      if (z.portal && nx === z.portal[0] && ny === z.portal[1]) {
+        cambiarZona(yo.zona === "villa" ? "bosque" : "villa");
         return;
       }
-
-      syncPlayerState();
-      renderAll();
+      guardarYo();
+      pintarMapa();
+      pintarCasillaJugadores();
     }
 
-    function travelToZone(zoneId) {
-      const target = ZONES[zoneId];
-      if (!target) return;
-      state.player.zoneId = target.id;
-      state.player.x = target.spawn.x;
-      state.player.y = target.spawn.y;
-      setLevelView(2);
-      syncPlayerState();
-      attachZoneListeners();
-      renderAll();
-      addLocalSystemChat(`Has entrado en ${target.name} (${target.continent}).`);
-    }
+    window.cambiarZona = function(zId) {
+      if (!ZONAS[zId]) return;
+      yo.zona = zId;
+      yo.x = ZONAS[zId].spawn[0];
+      yo.y = ZONAS[zId].spawn[1];
+      mostrarNivel(2);
+      guardarYo();
+      conectarSala();
+      pintarMapa();
+      pintarCasillaJugadores();
+      escribirChat("Sistema", "Entraste en " + ZONAS[zId].nombre);
+    };
 
-    function triggerTileAction() {
-      const z = ZONES[state.player.zoneId];
-      const t = getTileType(z.id, state.player.x, state.player.y);
-      if (t === "cantina") {
-        restAtCantina();
-      } else if (t === "portal") {
-        if (z.id === "villa_robledal") travelToZone("bosque_susurrante");
-        else travelToZone("villa_robledal");
-      } else if (!z.safe) {
-        exploreAndFight();
+    function accionCasilla() {
+      var z = ZONAS[yo.zona];
+      if (z.segura) {
+        yo.hp = 100;
+        guardarYo();
+        pintarMapa();
+        escribirChat("Sistema", yo.nombre + " descansa en zona segura y recupera 100 HP.");
       } else {
-        addLocalSystemChat(`En ${z.name} (${state.player.x}, ${state.player.y}) todo está tranquilo. Usa el chat o busca a alguien en tu misma casilla para comerciar.`);
-      }
-    }
-
-    function restAtCantina() {
-      state.player.hp = state.player.maxHp;
-      syncPlayerState();
-      renderHud();
-      addLocalSystemChat("Te sientas un momento en la cantina, recuperas toda tu vida y recuerdas el deseo del elfito.");
-    }
-
-    function exploreAndFight() {
-      const z = ZONES[state.player.zoneId];
-      if (z.safe) {
-        addLocalSystemChat("Villa Robledal es zona segura. Ve al Bosque Susurrante o a las Dunas del Espejismo para enfrentarte a peligros.");
-        return;
-      }
-      const roll = Math.random();
-      if (roll < 0.65) {
-        const dmg = 18 + Math.floor(Math.random() * 14);
-        const lootGold = 6 + Math.floor(Math.random() * 10);
-        state.player.hp = Math.max(0, state.player.hp - dmg);
-        if (state.player.hp <= 0) {
-          state.player.zoneId = "villa_robledal";
-          state.player.x = 10;
-          state.player.y = 10;
-          state.player.hp = state.player.maxHp;
-          syncPlayerState();
-          attachZoneListeners();
-          renderAll();
-          addLocalSystemChat(`¡Caíste en ${z.name}! Como dijo el elfito, no mueres nunca: reapareces en la plaza de Villa Robledal.`);
+        yo.hp = yo.hp - 15;
+        if (yo.hp <= 0) {
+          yo.hp = 100;
+          cambiarZona("villa");
+          escribirChat("Sistema", "Reapareces en Villa Robledal por el deseo del elfito.");
         } else {
-          state.player.gold += lootGold;
-          if (Math.random() < 0.35) {
-            state.player.inventory.push("Hierba del Bosque");
-          }
-          syncPlayerState();
-          renderAll();
-          addLocalSystemChat(`Escaramuza en ${z.name}: recibes ${dmg} de daño, pero recoges ${lootGold} de oro.`);
+          yo.oro = yo.oro + 6;
+          guardarYo();
+          pintarMapa();
+          escribirChat("Sistema", "Exploras " + z.nombre + " (-15 HP, +6 Oro).");
         }
-      } else {
-        const foundGold = 5 + Math.floor(Math.random() * 8);
-        state.player.gold += foundGold;
-        syncPlayerState();
-        renderAll();
-        addLocalSystemChat(`Exploras ${z.name} sin contratiempos y encuentras ${foundGold} monedas sueltas.`);
       }
     }
 
-    // JUGADORES EN CASILLA Y COMERCIO DIRECTO
-    function renderPlayersHere() {
-      const here = Object.entries(state.onlinePlayers).filter(([id, p]) =>
-        id !== state.playerId &&
-        p &&
-        p.zoneId === state.player.zoneId &&
-        p.x === state.player.x &&
-        p.y === state.player.y
-      );
-
-      el.tilePlayersCount.textContent = `${here.length} aquí`;
-
-      if (!here.length) {
-        el.playersHereList.innerHTML = `<div class="muted">No hay otros jugadores exactamente en la casilla (${state.player.x}, ${state.player.y}).</div>`;
-        return;
-      }
-
-      el.playersHereList.innerHTML = here.map(([id, p]) => `
-        <div class="entity-row">
-          <div>
-            <strong>${escapeHtml(p.name)}</strong>
-            <div class="muted">${escapeHtml(p.className || "Viajero")} · ❤️ ${p.hp || 100} · 🪙 ${p.gold || 0}</div>
-          </div>
-          <button class="small primary" onclick="openTradeWith('${id}')">Comerciar</button>
-        </div>
-      `).join("");
+    function mostrarNivel(n) {
+      document.getElementById("panelN2").classList.toggle("hidden", n !== 2);
+      document.getElementById("panelN3").classList.toggle("hidden", n !== 3);
+      document.getElementById("panelN4").classList.toggle("hidden", n !== 4);
     }
 
-    function openTradeWith(targetId) {
-      const target = state.onlinePlayers[targetId];
-      if (!target) return;
-      state.tradeTargetId = targetId;
-      el.tradeTargetName.textContent = target.name;
-      el.tradeGoldInput.max = String(state.player.gold);
-      el.tradeGoldInput.value = String(Math.min(5, state.player.gold));
-
-      const opts = [`<option value="">— Ningún objeto —</option>`].concat(
-        state.player.inventory.map((item, idx) => `<option value="${idx}">${escapeHtml(item)}</option>`)
-      );
-      el.tradeItemSelect.innerHTML = opts.join("");
-      el.tradeStatusMsg.textContent = "";
-      el.tradeBox.classList.remove("hidden");
-    }
-
-    function sendDirectTrade() {
-      const targetId = state.tradeTargetId;
-      const target = state.onlinePlayers[targetId];
-      if (!targetId || !target) {
-        el.tradeStatusMsg.textContent = "Ese jugador ya no está en la casilla.";
-        return;
-      }
-      const goldAmount = Math.max(0, Math.min(state.player.gold, parseInt(el.tradeGoldInput.value || "0", 10)));
-      const itemIdxStr = el.tradeItemSelect.value;
-      const hasItem = itemIdxStr !== "" && state.player.inventory[Number(itemIdxStr)] !== undefined;
-
-      if (goldAmount === 0 && !hasItem) {
-        el.tradeStatusMsg.textContent = "Elige algo de oro o un objeto para enviar.";
-        return;
-      }
-
-      let sentItem = null;
-      if (hasItem) {
-        sentItem = state.player.inventory.splice(Number(itemIdxStr), 1)[0];
-      }
-      state.player.gold -= goldAmount;
-
-      const offerPayload = {
-        fromId: state.playerId,
-        fromName: state.player.name,
-        toId: targetId,
-        gold: goldAmount,
-        item: sentItem,
-        zoneId: state.player.zoneId,
-        x: state.player.x,
-        y: state.player.y,
-        ts: Date.now()
-      };
-
-      if (state.db && state.connected) {
-        state.db.ref(`trades/${sanitizeKey(targetId)}`).push(offerPayload);
-      } else {
-        state.player.gold += goldAmount;
-        if (sentItem) state.player.inventory.push(sentItem);
-      }
-
-      syncPlayerState();
-      renderAll();
-      openTradeWith(targetId);
-      el.tradeStatusMsg.textContent = `Enviaste ${goldAmount} oro${sentItem ? ` y "${sentItem}"` : ""} a ${target.name}.`;
-    }
-
-    function handleIncomingTradeOffer(snap) {
-      const offer = snap.val();
-      if (!offer || offer.fromId === state.playerId) return;
-      if (offer.gold > 0) {
-        state.player.gold += Number(offer.gold);
-      }
-      if (offer.item) {
-        state.player.inventory.push(String(offer.item));
-      }
-      syncPlayerState();
-      renderAll();
-      addLocalSystemChat(
-        `¡Intercambio recibido de ${offer.fromName}! Obtuviste ${offer.gold || 0} oro${offer.item ? ` y "${offer.item}"` : ""}.`
-      );
-      snap.ref.remove();
-    }
-
-    // CHAT DE UBICACIÓN
-    function addLocalSystemChat(text) {
-      state.chatMessages.push({
-        who: "Mundo",
-        loc: ZONES[state.player.zoneId]?.name || "",
-        text,
-        ts: Date.now()
-      });
-      renderChat();
-    }
-
-    function renderChat() {
-      const zName = ZONES[state.player.zoneId]?.name || "Mundo";
-      el.chatChannelLabel.textContent = zName;
-      el.chatLog.innerHTML = state.chatMessages.slice(-40).map(m => `
-        <div class="chat-msg">
-          <span class="who">${escapeHtml(m.who)}</span>
-          <span class="loc">[${escapeHtml(m.loc || zName)}]</span>:
-          <span>${escapeHtml(m.text)}</span>
-        </div>
-      `).join("");
-      el.chatLog.scrollTop = el.chatLog.scrollHeight;
-    }
-
-    let currentChatRef = null;
-    let currentPlayersRef = null;
-    let currentTradesRef = null;
-
-    function attachZoneListeners() {
-      if (currentChatRef) currentChatRef.off();
-      if (currentPlayersRef) currentPlayersRef.off();
-      if (currentTradesRef) currentTradesRef.off();
-
-      if (!state.db || !state.connected) {
-        state.onlinePlayers = { [state.playerId]: { ...state.player } };
-        renderPlayersHere();
-        renderGrid20();
-        return;
-      }
-
-      currentPlayersRef = state.db.ref("players");
-      currentPlayersRef.on("value", snap => {
-        const all = snap.val() || {};
-        const now = Date.now();
-        const active = {};
-        for (const [id, p] of Object.entries(all)) {
-          if (p && (now - (p.lastSeen || 0) < 45000)) {
-            active[id] = p;
-          }
-        }
-        state.onlinePlayers = active;
-        renderPlayersHere();
-        renderGrid20();
-      });
-
-      const zonePath = `chat/${sanitizeKey(state.player.zoneId)}`;
-      currentChatRef = state.db.ref(zonePath).limitToLast(35);
-      state.chatMessages = [];
-      currentChatRef.on("child_added", snap => {
-        const msg = snap.val();
-        if (!msg) return;
-        state.chatMessages.push(msg);
-        renderChat();
-      });
-
-      if (state.playerId) {
-        currentTradesRef = state.db.ref(`trades/${sanitizeKey(state.playerId)}`);
-        currentTradesRef.on("child_added", handleIncomingTradeOffer);
-      }
-    }
-
-    function syncPlayerState() {
-      if (!state.playerId) return;
-      state.player.lastSeen = Date.now();
-      localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify({
-        playerId: state.playerId,
-        player: state.player
-      }));
-      if (state.db && state.connected) {
-        state.db.ref(`players/${sanitizeKey(state.playerId)}`).set(state.player);
-      }
-    }
-
-    function startPresenceLoops() {
-      clearInterval(state.heartbeatTimer);
-      clearInterval(state.cleanupTimer);
-
-      state.heartbeatTimer = setInterval(() => {
-        syncPlayerState();
-      }, 10000);
-
-      state.cleanupTimer = setInterval(() => {
-        if (!state.db || !state.connected) return;
-        const now = Date.now();
-        state.db.ref("players").once("value").then(snap => {
-          const all = snap.val() || {};
-          for (const [id, p] of Object.entries(all)) {
-            if (p && (now - (p.lastSeen || 0) > 60000)) {
-              state.db.ref(`players/${sanitizeKey(id)}`).remove();
-            }
-          }
-        }).catch(() => {});
-      }, 20000);
-    }
-
-    // RENDERIZADO GENERAL
-    function renderHud() {
-      const z = ZONES[state.player.zoneId] || ZONES.villa_robledal;
-      el.hudName.textContent = state.player.name;
-      el.hudClass.textContent = state.player.className;
-      el.hudHp.textContent = `❤️ ${state.player.hp}/${state.player.maxHp}`;
-      el.hudGold.textContent = `🪙 ${state.player.gold} oro`;
-      el.hudZoneType.textContent = z.safe ? "Zona Segura" : "Zona Hostil";
-      el.hudZoneType.className = `chip ${z.safe ? "safe" : "hostile"}`;
-
-      el.locationTitle.textContent = `${z.name} · (${state.player.x}, ${state.player.y})`;
-      el.locationBreadcrumb.textContent = `N1: Casilla (${state.player.x},${state.player.y}) · N2: ${z.name} · N3: Regional · N4: ${z.continent}`;
-
-      el.inventoryList.innerHTML = state.player.inventory.length
-        ? state.player.inventory.map(item => `<div class="inv-item">🎒 ${escapeHtml(item)}</div>`).join("")
-        : `<div class="muted">Mochila vacía.</div>`;
-    }
-
-    function renderAll() {
-      renderHud();
-      renderGrid20();
-      renderPlayersHere();
-      renderChat();
-    }
-
-    // ENTRAR Y SALIR DEL JUEGO
-    function enterGame() {
-      const rawName = el.playerNameInput.value.trim();
-      const name = rawName || "TuristaAladin";
-      const className = el.playerClassInput.value;
-
-      state.cfg = readConfigInputs();
-      saveFirebaseConfig(state.cfg);
-
-      let savedSession = null;
-      try {
-        savedSession = JSON.parse(localStorage.getItem(STORAGE_SESSION_KEY) || "null");
-      } catch {}
-
-      if (savedSession && savedSession.playerId && savedSession.player && savedSession.player.name === name) {
-        state.playerId = savedSession.playerId;
-        state.player = { ...state.player, ...savedSession.player, className };
-      } else {
-        state.playerId = sanitizeKey(`${name}_${Math.random().toString(36).slice(2, 7)}`);
-        state.player = {
-          name,
-          className,
-          zoneId: "villa_robledal",
-          x: 10,
-          y: 10,
-          hp: 100,
-          maxHp: 100,
-          gold: 25,
-          inventory: ["Tetera de Latón", "Alfombra de 3€", "Pantuflas de Hotel"],
-          lastSeen: Date.now()
-        };
-      }
-
-      const db = initFirebase(state.cfg);
+    function escribirChat(quien, texto) {
+      var entry = { quien: quien, texto: texto, ts: Date.now() };
       if (db) {
-        state.db = db;
-        state.connected = true;
-        setStatus(true, "Mundo Único conectado");
+        db.ref("chat/" + limpiarId(yo.zona)).push(entry).catch(function(){});
       } else {
-        state.db = null;
-        state.connected = false;
-        setStatus(false, "Modo local sin red");
+        agregarLineaChat(entry);
       }
-
-      el.loginScreen.classList.add("hidden");
-      el.gameScreen.classList.remove("hidden");
-
-      syncPlayerState();
-      attachZoneListeners();
-      startPresenceLoops();
-      renderAll();
     }
 
-    function leaveGame() {
-      clearInterval(state.heartbeatTimer);
-      clearInterval(state.cleanupTimer);
-      if (currentChatRef) currentChatRef.off();
-      if (currentPlayersRef) currentPlayersRef.off();
-      if (currentTradesRef) currentTradesRef.off();
-      if (state.db && state.connected && state.playerId) {
-        state.db.ref(`players/${sanitizeKey(state.playerId)}`).remove().catch(() => {});
-      }
-      el.gameScreen.classList.add("hidden");
-      el.loginScreen.classList.remove("hidden");
+    function agregarLineaChat(m) {
+      if (!m) return;
+      var div = document.createElement("div");
+      div.textContent = (m.quien || "Anon") + ": " + (m.texto || "");
+      var log = document.getElementById("chatLog");
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
     }
 
-    // EVENTOS
-    el.prevIntroBtn.addEventListener("click", () => {
-      if (state.introIndex > 0) {
-        state.introIndex--;
-        renderIntro();
+    function conectarSala() {
+      if (refJugadores) refJugadores.off();
+      if (refChat) refChat.off();
+      if (refTrades) refTrades.off();
+      document.getElementById("chatLog").innerHTML = "";
+      if (!db) return;
+
+      refJugadores = db.ref("players");
+      refJugadores.on("value", function(snap) {
+        var raw = snap.val() || {};
+        var now = Date.now();
+        var limpios = {};
+        for (var k in raw) {
+          if (raw.hasOwnProperty(k) && raw[k] && (now - (raw[k].visto || 0) < 60000)) {
+            limpios[k] = raw[k];
+          }
+        }
+        jugadores = limpios;
+        pintarCasillaJugadores();
+      });
+
+      refChat = db.ref("chat/" + limpiarId(yo.zona)).limitToLast(25);
+      refChat.on("child_added", function(snap) {
+        agregarLineaChat(snap.val());
+      });
+
+      if (pid) {
+        refTrades = db.ref("trades/" + limpiarId(pid));
+        refTrades.on("child_added", function(snap) {
+          var t = snap.val();
+          if (!t) return;
+          var cant = parseInt(t.oro || 0, 10) || 0;
+          if (cant > 0) {
+            yo.oro = yo.oro + cant;
+            guardarYo();
+            pintarMapa();
+            agregarLineaChat({ quien: "Comercio", texto: "Recibiste " + cant + " de oro de " + (t.de || "alguien") });
+          }
+          snap.ref.remove().catch(function(){});
+        });
       }
-    });
+    }
 
-    el.nextIntroBtn.addEventListener("click", () => {
-      if (state.introIndex < INTRO_SCENES.length - 1) {
-        state.introIndex++;
-        renderIntro();
-      } else {
-        closeIntro();
+    document.getElementById("btnIntro").onclick = function() {
+      introIdx = 0;
+      pintarIntro();
+      document.getElementById("introBox").classList.remove("hidden");
+    };
+    document.getElementById("btnNextIntro").onclick = function() {
+      introIdx = (introIdx + 1) % HISTORIA.length;
+      pintarIntro();
+    };
+    document.getElementById("btnCloseIntro").onclick = function() {
+      document.getElementById("introBox").classList.add("hidden");
+    };
+
+    document.getElementById("btnEntrar").onclick = function() {
+      var nom = (document.getElementById("inpNombre").value || "").trim() || "TuristaAladin";
+      yo.nombre = nom;
+      yo.estilo = document.getElementById("selEstilo").value;
+      pid = limpiarId(nom + "_" + Math.floor(Math.random() * 99999));
+      document.getElementById("screenLogin").classList.add("hidden");
+      document.getElementById("screenJuego").classList.remove("hidden");
+      guardarYo();
+      conectarSala();
+      pintarMapa();
+      pintarCasillaJugadores();
+    };
+
+    document.getElementById("btnSalir").onclick = function() {
+      if (db && pid) db.ref("players/" + limpiarId(pid)).remove().catch(function(){});
+      document.getElementById("screenJuego").classList.add("hidden");
+      document.getElementById("screenLogin").classList.remove("hidden");
+    };
+
+    document.getElementById("btnNorte").onclick = function() { moverA(yo.x, yo.y - 1); };
+    document.getElementById("btnSur").onclick = function() { moverA(yo.x, yo.y + 1); };
+    document.getElementById("btnOeste").onclick = function() { moverA(yo.x - 1, yo.y); };
+    document.getElementById("btnEste").onclick = function() { moverA(yo.x + 1, yo.y); };
+    document.getElementById("btnAccion").onclick = accionCasilla;
+
+    document.getElementById("btnN2").onclick = function() { mostrarNivel(2); };
+    document.getElementById("btnN3").onclick = function() { mostrarNivel(3); };
+    document.getElementById("btnN4").onclick = function() { mostrarNivel(4); };
+
+    document.getElementById("btnEnviarOro").onclick = function() {
+      if (!destinoComercio || !db) return;
+      var cant = parseInt(document.getElementById("comercioOro").value || "0", 10) || 0;
+      if (cant <= 0 || cant > yo.oro) {
+        document.getElementById("comercioMsg").textContent = "Cantidad no valida.";
+        return;
       }
-    });
+      yo.oro = yo.oro - cant;
+      guardarYo();
+      pintarMapa();
+      db.ref("trades/" + limpiarId(destinoComercio)).push({ de: yo.nombre, oro: cant });
+      document.getElementById("comercioMsg").textContent = "Enviados " + cant + " de oro.";
+    };
 
-    el.skipIntroBtn.addEventListener("click", closeIntro);
-    el.replayIntroBtn.addEventListener("click", () => openIntro(0));
-    el.openIntroAgainBtn.addEventListener("click", () => openIntro(0));
+    document.getElementById("btnChat").onclick = function() {
+      var inp = document.getElementById("chatInp");
+      var txt = (inp.value || "").trim();
+      if (!txt) return;
+      escribirChat(yo.nombre, txt);
+      inp.value = "";
+    };
 
-    el.toggleConfigBtn.addEventListener("click", () => {
-      el.configPanel.classList.toggle("hidden");
-    });
-
-    el.parseConfigBtn.addEventListener("click", parsePastedFirebaseConfig);
-    el.saveConfigBtn.addEventListener("click", () => {
-      state.cfg = readConfigInputs();
-      saveFirebaseConfig(state.cfg);
-      testFirebaseConnection(state.cfg);
-    });
-
-    el.enterWorldBtn.addEventListener("click", enterGame);
-    el.leaveGameBtn.addEventListener("click", leaveGame);
-
-    el.moveUpBtn.addEventListener("click", () => movePlayer(0, -1));
-    el.moveDownBtn.addEventListener("click", () => movePlayer(0, 1));
-    el.moveLeftBtn.addEventListener("click", () => movePlayer(-1, 0));
-    el.moveRightBtn.addEventListener("click", () => movePlayer(1, 0));
-    el.interactTileBtn.addEventListener("click", triggerTileAction);
-
-    el.grid20.addEventListener("click", e => {
-      const tile = e.target.closest(".tile");
-      if (!tile) return;
-      const tx = Number(tile.dataset.x);
-      const ty = Number(tile.dataset.y);
-      const dx = Math.sign(tx - state.player.x);
-      const dy = Math.sign(ty - state.player.y);
-      if (dx !== 0 || dy !== 0) {
-        movePlayer(dx, dy);
-      } else {
-        triggerTileAction();
-      }
-    });
-
-    document.querySelectorAll(".level-tab").forEach(btn => {
-      btn.addEventListener("click", () => setLevelView(Number(btn.dataset.level)));
-    });
-
-    el.restCantinaBtn.addEventListener("click", restAtCantina);
-    el.exploreForestBtn.addEventListener("click", exploreAndFight);
-    el.closeTradeBtn.addEventListener("click", () => {
-      state.tradeTargetId = null;
-      el.tradeBox.classList.add("hidden");
-    });
-    el.sendTradeBtn.addEventListener("click", sendDirectTrade);
-
-    el.chatForm.addEventListener("submit", e => {
-      e.preventDefault();
-      const text = el.chatInput.value.trim();
-      if (!text) return;
-      const msg = {
-        who: state.player.name,
-        loc: ZONES[state.player.zoneId]?.name || "",
-        text,
-        ts: Date.now()
-      };
-      if (state.db && state.connected) {
-        state.db.ref(`chat/${sanitizeKey(state.player.zoneId)}`).push(msg);
-      } else {
-        state.chatMessages.push(msg);
-        renderChat();
-      }
-      el.chatInput.value = "";
-    });
-
-    window.addEventListener("keydown", e => {
-      if (el.gameScreen.classList.contains("hidden") || !el.introOverlay.classList.contains("hidden")) return;
-      if (document.activeElement && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
-      const k = e.key.toLowerCase();
-      if (k === "w" || e.key === "ArrowUp") { e.preventDefault(); movePlayer(0, -1); }
-      else if (k === "s" || e.key === "ArrowDown") { e.preventDefault(); movePlayer(0, 1); }
-      else if (k === "a" || e.key === "ArrowLeft") { e.preventDefault(); movePlayer(-1, 0); }
-      else if (k === "d" || e.key === "ArrowRight") { e.preventDefault(); movePlayer(1, 0); }
-      else if (e.key === "Enter") { e.preventDefault(); triggerTileAction(); }
-    });
-
-    // ARRANQUE INICIAL
-    fillConfigInputs(state.cfg);
-    try {
-      const savedSession = JSON.parse(localStorage.getItem(STORAGE_SESSION_KEY) || "null");
-      if (savedSession && savedSession.player && savedSession.player.name) {
-        el.playerNameInput.value = savedSession.player.name;
-      }
-    } catch {}
-    testFirebaseConnection(state.cfg);
+    setInterval(guardarYo, 10000);
+    iniciarFirebase();
   </script>
 </body>
 </html>
