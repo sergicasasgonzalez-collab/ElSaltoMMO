@@ -156,6 +156,40 @@
     .chat-badge.zona { background: #172554; color: #93c5fd; border: 1px solid #2563eb; }
     .chat-badge.global { background: #3b1d5e; color: #e9d5ff; border: 1px solid #7c3aed; }
     .chat-badge.sistema { background: #292012; color: #fde68a; border: 1px solid #b45309; }
+    .shop-box {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #263652;
+    }
+    .shop-tabs {
+      display: flex;
+      gap: 6px;
+      margin: 6px 0 8px 0;
+      flex-wrap: wrap;
+    }
+    .shop-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 210px;
+      overflow-y: auto;
+    }
+    .shop-item {
+      background: #0d1420;
+      border: 1px solid #293a59;
+      border-radius: 8px;
+      padding: 7px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .price-tag {
+      color: #fbbf24;
+      font-weight: 800;
+      font-family: "Courier New", monospace;
+    }
     .quote {
       border-left: 3px solid #f59e0b;
       padding-left: 10px;
@@ -761,7 +795,7 @@
         <h1 class="accent">ElSaltoMMO</h1>
         <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
       </div>
-      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.40</span>
+      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.41</span>
     </div>
 
     <div class="row" style="margin:14px 0;">
@@ -1248,12 +1282,34 @@
             </div>
           </div>
 
-          <div class="row" style="margin-top:10px;">
-            <button type="button" onclick="regatearObjeto()">Regatear reliquia (10 oro)</button>
-            <input id="inpOroComercio" type="number" min="1" value="5" style="width:75px;" />
-            <button class="main" type="button" onclick="comerciarOro()">Comerciar / Apostar oro</button>
+          <div class="shop-box">
+            <div class="row" style="justify-content:space-between;">
+              <strong style="color:#fbbf24;">Tienda del Bazar · Comprar Equipo y Vender Sobrantes</strong>
+              <span id="lblTiendaEstado" class="muted" style="font-size:11px;">Mercader itinerante disponible</span>
+            </div>
+            <div class="shop-tabs">
+              <button id="btnShopTab-comprar" class="chat-tab-btn active" type="button" onclick="seleccionarTabTienda('comprar')">Comprar Equipo</button>
+              <button id="btnShopTab-vender" class="chat-tab-btn" type="button" onclick="seleccionarTabTienda('vender')">Vender de mi Mochila</button>
+              <button id="btnShopTab-apuesta" class="chat-tab-btn" type="button" onclick="seleccionarTabTienda('apuesta')">Regateo / Apuesta</button>
+            </div>
+
+            <div id="shopPanel-comprar">
+              <div id="listaTiendaComprar" class="shop-list"></div>
+            </div>
+
+            <div id="shopPanel-vender" class="hidden">
+              <div id="listaTiendaVender" class="shop-list"></div>
+            </div>
+
+            <div id="shopPanel-apuesta" class="hidden">
+              <div class="row" style="margin-top:4px;">
+                <button type="button" onclick="regatearObjeto()">Regatear reliquia (10 oro)</button>
+                <input id="inpOroComercio" type="number" min="1" value="5" style="width:75px;" />
+                <button class="main" type="button" onclick="comerciarOro()">Comerciar / Apostar oro</button>
+              </div>
+            </div>
+            <div id="msgComercio" class="muted" style="margin-top:6px;"></div>
           </div>
-          <div id="msgComercio" class="muted" style="margin-top:6px;"></div>
         </div>
     </div>
   </div>
@@ -2427,6 +2483,7 @@
           '</div>';
       }
       listEl.innerHTML = html;
+      pintarTienda();
     }
 
     function abrirVentanaCombate(zId, t, probPct) {
@@ -3247,16 +3304,154 @@
     ];
 
     var CATALOGO_OBJETOS = {
-      "Tetera de 3 EUR": { slot: "mano_derecha", desc: "Latón del zoco · +1 oro en tratos" },
-      "Alfombra de 3 EUR": { slot: "pantalones", desc: "Enrollada y mullida · +2 HP en descanso" },
-      "Pantuflas de hotel": { slot: "botas", desc: "Suaves de hotel · -2 daño en zonas hostiles" },
-      "Selfie borroso con el elfito": { slot: "casco", desc: "Visera de recuerdo · +1 oro al explorar" },
-      "Ticket de regateo ganador": { slot: "mano_izquierda", desc: "Cupón de mercadillo · +2 oro en comercio" },
-      "Jarra de hidromiel de cantina": { slot: "mano_izquierda", desc: "Ración de taberna · +5 HP al descansar" },
-      "Brijula de espejo del desierto": { slot: "pecho", desc: "Colgante de dunas · +2 oro al explorar" },
-      "Concha de escarabajo de fuego": { slot: "pecho", desc: "Drop ígneo · Absorber/comer da +2 Res. Fuego", resistencias: { fuego: 2 } },
-      "Aguijón de ámbar cargado": { slot: "mano_izquierda", desc: "Drop eléctrico · Absorber/infundir da +2 Res. Eléctrica", resistencias: { electrico: 2 } }
+      "Tetera de 3 EUR": { slot: "mano_derecha", desc: "Latón del zoco · +1 oro en tratos", precioVenta: 4 },
+      "Alfombra de 3 EUR": { slot: "pantalones", desc: "Enrollada y mullida · +2 HP en descanso", precioVenta: 4 },
+      "Pantuflas de hotel": { slot: "botas", desc: "Suaves de hotel · -2 daño en zonas hostiles", precioVenta: 4 },
+      "Selfie borroso con el elfito": { slot: "casco", desc: "Visera de recuerdo · +1 oro al explorar", precioVenta: 6 },
+      "Ticket de regateo ganador": { slot: "mano_izquierda", desc: "Cupón de mercadillo · +2 oro en comercio", precioVenta: 8 },
+      "Jarra de hidromiel de cantina": { slot: "mano_izquierda", desc: "Ración de taberna · +5 HP al descansar", precioVenta: 7 },
+      "Brijula de espejo del desierto": { slot: "pecho", desc: "Colgante de dunas · +2 oro al explorar", precioVenta: 12 },
+      "Concha de escarabajo de fuego": { slot: "pecho", desc: "Drop ígneo · Absorber/comer da +2 Res. Fuego", resistencias: { fuego: 2 }, precioVenta: 6 },
+      "Aguijón de ámbar cargado": { slot: "mano_izquierda", desc: "Drop eléctrico · Absorber/infundir da +2 Res. Eléctrica", resistencias: { electrico: 2 }, precioVenta: 10 },
+      "Cinturón de cuero curtido": { slot: "pantalones", desc: "Equipo dropeado · +1 oro al explorar", precioVenta: 9 },
+      "Daga mellada de guardia": { slot: "mano_derecha", desc: "Equipo dropeado · +1 oro en tratos", precioVenta: 9 },
+      "Caperuza de lino": { slot: "casco", desc: "Equipo dropeado · +2 HP en descanso", precioVenta: 8 },
+      "Sable curvo del bazar": { slot: "mano_derecha", desc: "Acero templado · +2 oro en tratos y +1 oro al explorar", precioVenta: 22 },
+      "Cota de mallas ligera": { slot: "pecho", desc: "Protección de viajero · -2 daño en zonas hostiles y +2 Res. Viento", resistencias: { viento: 2 }, precioVenta: 30 },
+      "Yelmo de bronce bruñido": { slot: "casco", desc: "Casco firme · -2 daño en zonas hostiles y +2 Res. Fuego", resistencias: { fuego: 2 }, precioVenta: 25 },
+      "Grebas de nómada": { slot: "pantalones", desc: "Refuerzo de dunas · +2 oro al explorar y +2 Res. Eléctrico", resistencias: { electrico: 2 }, precioVenta: 28 },
+      "Botas de paso firme": { slot: "botas", desc: "Suela gruesa · -2 daño en zonas hostiles y +5 HP al descansar", precioVenta: 24 },
+      "Escudo redondo de latón": { slot: "mano_izquierda", desc: "Defensa de guardia · -2 daño en zonas hostiles y +2 Res. Agua", resistencias: { agua: 2 }, precioVenta: 26 },
+      "Poción de hierbas de cantina": { slot: "mano_izquierda", desc: "Consumible curativo en combate (+24 HP / +8 PM)", precioVenta: 6 }
     };
+
+    var TIENDA_STOCK = [
+      { nombre: "Poción de hierbas de cantina", precio: 12 },
+      { nombre: "Sable curvo del bazar", precio: 45 },
+      { nombre: "Botas de paso firme", precio: 50 },
+      { nombre: "Yelmo de bronce bruñido", precio: 55 },
+      { nombre: "Escudo redondo de latón", precio: 60 },
+      { nombre: "Grebas de nómada", precio: 65 },
+      { nombre: "Cota de mallas ligera", precio: 75 }
+    ];
+
+    var tabTiendaActiva = "comprar";
+
+    function seleccionarTabTienda(tab) {
+      if (["comprar", "vender", "apuesta"].indexOf(tab) === -1) return;
+      tabTiendaActiva = tab;
+      ["comprar", "vender", "apuesta"].forEach(function(t) {
+        var btn = document.getElementById("btnShopTab-" + t);
+        var pan = document.getElementById("shopPanel-" + t);
+        if (btn) btn.className = "chat-tab-btn" + (t === tab ? " active" : "");
+        if (pan) pan.classList.toggle("hidden", t !== tab);
+      });
+      pintarTienda();
+    }
+
+    function calcularPrecioCompraTienda(precioBase) {
+      var sue = (yo.atributos && yo.atributos.suerte) ? yo.atributos.suerte : 1;
+      var descRegateador = yo.estilo === "Regateador" ? 0.12 : 0;
+      var descSuerte = Math.min(0.15, (sue - 1) * 0.002);
+      var factor = Math.max(0.70, 1 - descRegateador - descSuerte);
+      return Math.max(1, Math.round(precioBase * factor));
+    }
+
+    function calcularPrecioVentaObjeto(nombreObj) {
+      var meta = CATALOGO_OBJETOS[nombreObj];
+      var base = (meta && typeof meta.precioVenta === "number") ? meta.precioVenta : 5;
+      var bonusRegateador = yo.estilo === "Regateador" ? 1 : 0;
+      return Math.max(1, base + bonusRegateador);
+    }
+
+    function comprarItemTienda(idxStock) {
+      if (idxStock < 0 || idxStock >= TIENDA_STOCK.length) return;
+      var entry = TIENDA_STOCK[idxStock];
+      var coste = calcularPrecioCompraTienda(entry.precio);
+      var msgEl = document.getElementById("msgComercio");
+      if ((yo.oro || 0) < coste) {
+        if (msgEl) msgEl.textContent = "No tienes suficiente oro para «" + entry.nombre + "» (cuesta " + coste + " oro, tienes " + (yo.oro || 0) + ").";
+        return;
+      }
+      yo.oro -= coste;
+      if (!Array.isArray(yo.mochila)) yo.mochila = [];
+      yo.mochila.push(entry.nombre);
+      pintarTodo();
+      guardarPartida();
+      if (msgEl) msgEl.textContent = "Compraste «" + entry.nombre + "» por " + coste + " oro y se guardó en tu mochila.";
+      logMensaje("Tienda", yo.nombre + " compra «" + entry.nombre + "» por " + coste + " oro.");
+    }
+
+    function venderItemMochila(idxMochila) {
+      if (!Array.isArray(yo.mochila) || idxMochila < 0 || idxMochila >= yo.mochila.length) return;
+      var obj = yo.mochila[idxMochila];
+      var ganancia = calcularPrecioVentaObjeto(obj);
+      yo.mochila.splice(idxMochila, 1);
+      yo.oro = (yo.oro || 0) + ganancia;
+      pintarTodo();
+      guardarPartida();
+      var msgEl = document.getElementById("msgComercio");
+      if (msgEl) msgEl.textContent = "Vendiste «" + obj + "» por +" + ganancia + " oro (Total: " + yo.oro + " oro).";
+      logMensaje("Tienda", yo.nombre + " vende «" + obj + "» por +" + ganancia + " oro.");
+    }
+
+    function pintarTienda() {
+      var estEl = document.getElementById("lblTiendaEstado");
+      if (estEl) {
+        estEl.textContent = yo.estilo === "Regateador"
+          ? "Tu oro: " + yo.oro + " · Bonus Regateador activo (-12% compra / +1 venta)"
+          : "Tu oro: " + yo.oro + " · Compra equipo mejor o vende botín";
+      }
+
+      var listComprar = document.getElementById("listaTiendaComprar");
+      if (listComprar) {
+        var htmlC = "";
+        for (var i = 0; i < TIENDA_STOCK.length; i++) {
+          var st = TIENDA_STOCK[i];
+          var info = infoObjeto(st.nombre);
+          var coste = calcularPrecioCompraTienda(st.precio);
+          var puede = (yo.oro || 0) >= coste;
+          htmlC +=
+            '<div class="shop-item">' +
+              '<div>' +
+                '<div><strong>' + st.nombre + '</strong> <span class="muted">[' + nombreSlotLegible(info.slot) + ']</span></div>' +
+                '<div class="inv-item-meta">' + info.desc + '</div>' +
+              '</div>' +
+              '<div class="row" style="gap:6px; flex-shrink:0;">' +
+                '<span class="price-tag">' + coste + ' oro</span>' +
+                '<button class="mini-btn' + (puede ? ' main' : '') + '" type="button" onclick="comprarItemTienda(' + i + ')">Comprar</button>' +
+              '</div>' +
+            '</div>';
+        }
+        listComprar.innerHTML = htmlC;
+      }
+
+      var listVender = document.getElementById("listaTiendaVender");
+      if (listVender) {
+        if (!Array.isArray(yo.mochila) || yo.mochila.length === 0) {
+          listVender.innerHTML = '<div class="muted" style="font-size:12px;">No tienes objetos sin equipar en la mochila para vender.</div>';
+        } else {
+          var htmlV = "";
+          for (var j = 0; j < yo.mochila.length; j++) {
+            var item = yo.mochila[j];
+            var meta = infoObjeto(item);
+            var valorVenta = calcularPrecioVentaObjeto(item);
+            htmlV +=
+              '<div class="shop-item">' +
+                '<div>' +
+                  '<div><strong>' + item + '</strong></div>' +
+                  '<div class="inv-item-meta">' + meta.desc + '</div>' +
+                '</div>' +
+                '<div class="row" style="gap:6px; flex-shrink:0;">' +
+                  '<span class="price-tag">+' + valorVenta + ' oro</span>' +
+                  '<button class="mini-btn" type="button" onclick="venderItemMochila(' + j + ')">Vender</button>' +
+                '</div>' +
+              '</div>';
+          }
+          listVender.innerHTML = htmlV;
+        }
+      }
+    }
 
     function equipoPorDefecto() {
       return {
@@ -3346,6 +3541,7 @@
 
       if (yo.mochila.length === 0) {
         listEl.innerHTML = '<div class="muted">La mochila está vacía ahora mismo.</div>';
+        pintarTienda();
         return;
       }
 
