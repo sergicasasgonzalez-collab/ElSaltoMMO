@@ -531,6 +531,38 @@
       font-weight: 800;
       color: #93c5fd;
     }
+    .stat-val.equip-boosted, .res-val.equip-boosted {
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      border-radius: 6px;
+      padding: 1px 6px;
+    }
+    .equip-breakdown {
+      display: block;
+      font-size: 11px;
+      font-family: "Trebuchet MS", Arial, sans-serif;
+      font-weight: 600;
+      color: #6ee7b7;
+      margin-top: 2px;
+    }
+    .oro-bonus-strip {
+      background: #0b101a;
+      border: 1px solid #24334d;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .oro-bonus-strip.has-bonus {
+      border-color: rgba(52, 211, 153, 0.5);
+      background: rgba(16, 185, 129, 0.08);
+    }
     .mini-btn {
       padding: 3px 8px;
       font-size: 11px;
@@ -1199,7 +1231,17 @@
               </div>
             </div>
           </div>
-          <div id="msgFicha" class="muted" style="margin-top:6px; font-size:12px;"></div>
+          <div id="oroEquipoBonusBox" class="oro-bonus-strip">
+            <div>
+              <strong>Oro Extra por Equipo:</strong>
+              <span id="oroEquipoBonusResumen" class="muted">Sin bonus de equipo</span>
+            </div>
+            <span id="oroEquipoBonusBadge" class="res-val">+0 / +0</span>
+          </div>
+          <div class="muted" style="margin-top:6px; font-size:11px;">
+            <span style="color:#34d399; font-weight:700;">■ Verde</span> = incluye bonificador de equipo equipado (pasa el cursor encima para ver qué objeto suma).
+          </div>
+          <div id="msgFicha" class="muted" style="margin-top:4px; font-size:12px;"></div>
         </div>
 
       <div class="subbox">
@@ -2447,36 +2489,74 @@
       return Math.max(0.35, Math.min(0.88, base + modAlerta));
     }
 
-    function calcularBonosEquipo() {
+    function obtenerBonosDetalladosEquipo() {
       var res = {
         extraOroTrato: 0,
         extraOroExplora: 0,
         extraHpDescanso: 0,
         reduccionDano: 0,
-        resistencias: { fuego: 0, frio: 0, viento: 0, agua: 0, luz: 0, electrico: 0 }
+        atributos: { fuerza: 0, agilidad: 0, sabiduria: 0, concentracion: 0, suerte: 0 },
+        resistencias: { fuego: 0, frio: 0, viento: 0, agua: 0, luz: 0, electrico: 0 },
+        fuentesAtributos: { fuerza: [], agilidad: [], sabiduria: [], concentracion: [], suerte: [] },
+        fuentesResistencias: { fuego: [], frio: [], viento: [], agua: [], luz: [], electrico: [] },
+        fuentesOro: []
       };
       if (!yo.equipo || typeof yo.equipo !== "object") return res;
       Object.keys(yo.equipo).forEach(function(slotKey) {
         var item = yo.equipo[slotKey];
         if (!item) return;
         var meta = CATALOGO_OBJETOS[item] || null;
+        var oroTratoItem = 0;
+        var oroExploraItem = 0;
+
         if (meta && meta.desc) {
           var d = meta.desc.toLowerCase();
-          if (d.indexOf("+1 oro en tratos") !== -1) res.extraOroTrato += 1;
-          if (d.indexOf("+2 oro en comercio") !== -1) res.extraOroTrato += 2;
-          if (d.indexOf("+1 oro al explorar") !== -1) res.extraOroExplora += 1;
-          if (d.indexOf("+2 oro al explorar") !== -1) res.extraOroExplora += 2;
+          if (d.indexOf("+1 oro en tratos") !== -1) { res.extraOroTrato += 1; oroTratoItem += 1; }
+          if (d.indexOf("+2 oro en comercio") !== -1) { res.extraOroTrato += 2; oroTratoItem += 2; }
+          if (d.indexOf("+1 oro al explorar") !== -1) { res.extraOroExplora += 1; oroExploraItem += 1; }
+          if (d.indexOf("+2 oro al explorar") !== -1) { res.extraOroExplora += 2; oroExploraItem += 2; }
           if (d.indexOf("+2 hp en descanso") !== -1) res.extraHpDescanso += 2;
           if (d.indexOf("+5 hp al descansar") !== -1) res.extraHpDescanso += 5;
           if (d.indexOf("-2 daño en zonas hostiles") !== -1) res.reduccionDano += 2;
         }
+        if (meta && typeof meta.extraOroTrato === "number") {
+          res.extraOroTrato += meta.extraOroTrato;
+          oroTratoItem += meta.extraOroTrato;
+        }
+        if (meta && typeof meta.extraOroExplora === "number") {
+          res.extraOroExplora += meta.extraOroExplora;
+          oroExploraItem += meta.extraOroExplora;
+        }
+        if (oroTratoItem > 0 || oroExploraItem > 0) {
+          var partesOro = [];
+          if (oroTratoItem > 0) partesOro.push("+" + oroTratoItem + " trato");
+          if (oroExploraItem > 0) partesOro.push("+" + oroExploraItem + " botín");
+          res.fuentesOro.push(item + " (" + partesOro.join(", ") + ")");
+        }
         if (meta && meta.resistencias) {
           CLAVES_RESISTENCIAS.forEach(function(rk) {
-            if (meta.resistencias[rk]) res.resistencias[rk] += meta.resistencias[rk];
+            var valR = meta.resistencias[rk] || 0;
+            if (valR !== 0) {
+              res.resistencias[rk] += valR;
+              res.fuentesResistencias[rk].push(item + " (+" + valR + ")");
+            }
+          });
+        }
+        if (meta && meta.atributos) {
+          CLAVES_ATRIBUTOS.forEach(function(ak) {
+            var valA = meta.atributos[ak] || 0;
+            if (valA !== 0) {
+              res.atributos[ak] += valA;
+              res.fuentesAtributos[ak].push(item + " (+" + valA + ")");
+            }
           });
         }
       });
       return res;
+    }
+
+    function calcularBonosEquipo() {
+      return obtenerBonosDetalladosEquipo();
     }
 
     function calcularPmMaximos() {
@@ -4248,8 +4328,10 @@
 
     function calcularVidaMaxima() {
       var a = (yo && yo.atributos) ? yo.atributos : atributosPorDefecto();
-      // Base 100 HP + bonificación suave por Fuerza y Sabiduría
-      var bonus = Math.floor(((a.fuerza || 1) - 1) * 2 + ((a.sabiduria || 1) - 1) * 1);
+      var eqB = (typeof obtenerBonosDetalladosEquipo === "function") ? obtenerBonosDetalladosEquipo() : { atributos: {} };
+      var fueTotal = (a.fuerza || 1) + ((eqB.atributos && eqB.atributos.fuerza) || 0);
+      var sabTotal = (a.sabiduria || 1) + ((eqB.atributos && eqB.atributos.sabiduria) || 0);
+      var bonus = Math.floor((fueTotal - 1) * 2 + (sabTotal - 1) * 1);
       return 100 + bonus;
     }
 
@@ -4282,16 +4364,66 @@
 
     function pintarFichaRPG() {
       normalizarFichaJugador();
+      var bonosEq = obtenerBonosDetalladosEquipo();
+
       for (var i = 0; i < CLAVES_ATRIBUTOS.length; i++) {
         var k = CLAVES_ATRIBUTOS[i];
         var el = document.getElementById("stat-" + k);
-        if (el) el.textContent = String(yo.atributos[k]);
+        var baseAttr = yo.atributos[k] || 1;
+        var bonusAttr = (bonosEq.atributos && bonosEq.atributos[k]) ? bonosEq.atributos[k] : 0;
+        var totalAttr = Math.min(MAX_STAT, baseAttr + bonusAttr);
+        if (el) {
+          if (bonusAttr > 0) {
+            el.className = "stat-val equip-boosted";
+            el.title = "Base: " + baseAttr + " + Equipo: +" + bonusAttr + " (" + bonosEq.fuentesAtributos[k].join(", ") + ")";
+            el.innerHTML = totalAttr + '<span class="equip-breakdown">' + baseAttr + ' base +' + bonusAttr + ' eq</span>';
+          } else {
+            el.className = "stat-val";
+            el.title = "Atributo base: " + baseAttr + " (sin bonus de equipo)";
+            el.textContent = String(totalAttr);
+          }
+        }
       }
+
       for (var j = 0; j < CLAVES_RESISTENCIAS.length; j++) {
         var rk = CLAVES_RESISTENCIAS[j];
         var rel = document.getElementById("res-" + rk);
-        if (rel) rel.textContent = String(yo.resistencias[rk]);
+        var baseRes = yo.resistencias[rk] || 0;
+        var bonusRes = (bonosEq.resistencias && bonosEq.resistencias[rk]) ? bonosEq.resistencias[rk] : 0;
+        var totalRes = Math.min(MAX_STAT, baseRes + bonusRes);
+        if (rel) {
+          if (bonusRes > 0) {
+            rel.className = "res-val equip-boosted";
+            rel.title = "Base: " + baseRes + " + Equipo: +" + bonusRes + " (" + bonosEq.fuentesResistencias[rk].join(", ") + ")";
+            rel.innerHTML = totalRes + '<span class="equip-breakdown">' + baseRes + ' base +' + bonusRes + ' eq</span>';
+          } else {
+            rel.className = "res-val";
+            rel.title = "Resistencia base: " + baseRes + " (sin bonus de equipo)";
+            rel.textContent = String(totalRes);
+          }
+        }
       }
+
+      var boxOro = document.getElementById("oroEquipoBonusBox");
+      var resOro = document.getElementById("oroEquipoBonusResumen");
+      var badgeOro = document.getElementById("oroEquipoBonusBadge");
+      var totalOroBonus = (bonosEq.extraOroTrato || 0) + (bonosEq.extraOroExplora || 0);
+      if (boxOro && resOro && badgeOro) {
+        if (totalOroBonus > 0) {
+          boxOro.className = "oro-bonus-strip has-bonus";
+          badgeOro.className = "res-val equip-boosted";
+          badgeOro.textContent = "+" + bonosEq.extraOroTrato + " trato / +" + bonosEq.extraOroExplora + " botín";
+          resOro.style.color = "#a7f3d0";
+          resOro.textContent = bonosEq.fuentesOro.join(" · ");
+        } else {
+          boxOro.className = "oro-bonus-strip";
+          badgeOro.className = "res-val";
+          badgeOro.textContent = "+0 trato / +0 botín";
+          resOro.style.color = "";
+          resOro.textContent = "Sin bonus de equipo";
+        }
+      }
+
       var reqXp = xpNecesariaParaNivel(yo.nivel);
       var badgeEl = document.getElementById("badgeNivelXp");
       if (badgeEl) {
@@ -4301,7 +4433,7 @@
       }
       var resFicha = document.getElementById("resumenFicha");
       if (resFicha) {
-        resFicha.textContent = "Nivel " + yo.nivel + "/" + NIVEL_MAX + " · XP " + yo.xp + "/" + reqXp + " · Puntos libres: " + yo.puntosStat + " · +10 pts/nivel (hasta 1000)";
+        resFicha.textContent = "Nivel " + yo.nivel + "/" + NIVEL_MAX + " · XP " + yo.xp + "/" + reqXp + " · Puntos libres: " + yo.puntosStat + " · +10 pts/nivel (hasta " + MAX_STAT + ")";
       }
     }
 
