@@ -859,7 +859,7 @@
         <h1 class="accent">ElSaltoMMO</h1>
         <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
       </div>
-      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.42</span>
+      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.45</span>
     </div>
 
     <div class="row" style="margin:14px 0;">
@@ -1052,7 +1052,7 @@
                 <option value="muro">Muro (infranqueable)</option>
                 <option value="portal">Portal (transitable)</option>
                 <option value="bosque">Arboleda (transitable · T)</option>
-                <option value="piedra">Piedra (transitable · R)</option>
+                <option value="piedra">Piedra (infranqueable · R)</option>
                 <option value="duna">Duna (transitable)</option>
                 <option value="hierba">Hierba (transitable)</option>
                 <option value="auto">Borrar edición (auto)</option>
@@ -2090,11 +2090,17 @@
         }
       }
 
-      // 2. El destino es un muro: siempre infranqueable
+      // 2. El destino es un muro o piedra natural: siempre infranqueable
       if (tipoDestino === "wall") {
         return {
           ok: false,
           motivo: "El muro bloquea el paso: es infranqueable."
+        };
+      }
+      if (tipoDestino === "stone") {
+        return {
+          ok: false,
+          motivo: "Una piedra grande bloquea el paso: rodea este obstáculo natural."
         };
       }
 
@@ -2490,14 +2496,13 @@
     function probabilidadEncuentroCasilla(zId, t) {
       var z = ZONAS[zId];
       if (!z || z.segura) return 0;
-      var pool = obtenerEnemigosZona(zId);
-      var base = (pool[0] && typeof pool[0].probBase === "number") ? pool[0].probBase : 0.55;
-      if (t === "tree" || t === "sand" || t === "stone") base += 0.15;
-      else if (t === "path") base -= 0.05;
-      else if (t === "portal") base -= 0.10;
+      var base = 0.20;
+      if (t === "tree" || t === "sand") base += 0.05;
+      else if (t === "path") base -= 0.06;
+      else if (t === "portal") base -= 0.08;
       var conc = (yo.atributos && yo.atributos.concentracion) ? yo.atributos.concentracion : 1;
-      var modAlerta = Math.min(0.10, (conc - 1) * 0.0015);
-      return Math.max(0.35, Math.min(0.88, base + modAlerta));
+      var modAlerta = Math.min(0.06, (conc - 1) * 0.001);
+      return Math.max(0.10, Math.min(0.35, base + modAlerta));
     }
 
     function obtenerBonosDetalladosEquipo() {
@@ -3147,7 +3152,25 @@
         pintarTodo();
         logMensaje("Cantina", yo.nombre + " descansa en " + z.nombre + " y recupera vida (" + yo.hp + "/" + maxHp + " HP).");
       } else {
-        resolverEncuentroEnemigo(yo.zona, t, "Búsqueda en casilla (" + yo.x + "," + yo.y + ")");
+        var enemigoBuscado = elegirEnemigoParaZona(yo.zona);
+        var pmMaxBusq = calcularPmMaximos();
+        ESTADO_COMBATE = {
+          zId: yo.zona,
+          casillaTipo: t,
+          probPct: 100,
+          enemigo: enemigoBuscado,
+          pm: pmMaxBusq,
+          maxPm: pmMaxBusq,
+          turno: 1,
+          log: []
+        };
+        var modalB = document.getElementById("combatModal");
+        if (modalB) modalB.classList.remove("hidden");
+        var subB = document.getElementById("combatSubpanelItems");
+        if (subB) subB.classList.add("hidden");
+        escribirLogCombate("<strong>¡Exploraste la zona y encontraste a " + enemigoBuscado.nombre + "!</strong> (Elemento: " + enemigoBuscado.elemento + ", PV: " + enemigoBuscado.maxHp + ").");
+        logMensaje("Explorar", yo.nombre + " explora (" + yo.x + "," + yo.y + ") en " + z.nombre + " y provoca un encuentro con <strong>" + enemigoBuscado.nombre + "</strong>.");
+        pintarVentanaCombate();
       }
       guardarPartida();
     }
@@ -4469,7 +4492,7 @@
           var inicialOtro = hayOtros ? (String(otrosAqui[0].nombre || "J").charAt(0).toUpperCase()) : "";
           var marca = esYo ? (hayOtros ? "@+" : "@") : (hayOtros ? (otrosAqui.length > 1 ? String(otrosAqui.length) : inicialOtro) : (t === "cantina" ? "C" : (t === "portal" ? "P" : (t === "wall" ? "#" : (t === "tree" ? "T" : (t === "stone" ? "R" : (t === "path" ? "." : "")))))));
           var nombresAquiTxt = hayOtros ? (" · Jugadores: " + otrosAqui.map(function(p) { return p.nombre + " (Nv." + (p.nivel || 1) + ")"; }).join(", ")) : "";
-          var tipCasilla = "(" + x + "," + y + ") · " + t + (t === "cantina" ? (" · puerta " + puertaDeCasa(yo.zona, x, y)) : (t === "wall" ? " · infranqueable" : "")) + nombresAquiTxt;
+          var tipCasilla = "(" + x + "," + y + ") · " + t + (t === "cantina" ? (" · puerta " + puertaDeCasa(yo.zona, x, y)) : ((t === "wall" || t === "stone") ? " · infranqueable" : "")) + nombresAquiTxt;
           html += '<div class="cell ' + t + (esYo ? ' me' : '') + (hayOtros ? ' other-player' : '') + (esEditada ? ' custom-edited' : '') + '" title="' + tipCasilla + '" onclick="irCasilla(' + x + ',' + y + ')">' + marca + '</div>';
         }
       }
@@ -4489,7 +4512,17 @@
       var btnP = document.getElementById("btnAccionPrincipal");
       if (btnP) btnP.textContent = textoAccionActual;
       var btnN1Acc = document.getElementById("btnAccionN1");
-      if (btnN1Acc) btnN1Acc.textContent = casillaActualTipo === "portal" ? "Atravesar portal" : ((casillaActualTipo === "cantina" && esCasillaMercado(yo.zona, yo.x, yo.y)) ? "Entrar al Mercado" : "Actuar en este punto");
+      if (btnN1Acc) {
+        if (casillaActualTipo === "portal") {
+          btnN1Acc.textContent = "Atravesar portal";
+        } else if (casillaActualTipo === "cantina" && esCasillaMercado(yo.zona, yo.x, yo.y)) {
+          btnN1Acc.textContent = "Entrar al Mercado";
+        } else if (!z.segura) {
+          btnN1Acc.textContent = "Explorar";
+        } else {
+          btnN1Acc.textContent = "Actuar en este punto";
+        }
+      }
       var codigoActual = obtenerCodigoEscena(yo.zona, yo.x, yo.y, casillaActualTipo);
       var arteActual = resolverArteCasilla(yo.zona, yo.x, yo.y, casillaActualTipo, codigoActual);
       actualizarNivel1(z, casillaActualTipo);
