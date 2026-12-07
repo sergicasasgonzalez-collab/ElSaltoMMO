@@ -190,6 +190,27 @@
       font-weight: 800;
       font-family: "Courier New", monospace;
     }
+    .mercado-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 14, 0.85);
+      z-index: 9998;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .mercado-window {
+      width: 100%;
+      max-width: 680px;
+      background: #141d2c;
+      border: 2px solid #f59e0b;
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.8);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
     .quote {
       border-left: 3px solid #f59e0b;
       padding-left: 10px;
@@ -795,7 +816,7 @@
         <h1 class="accent">ElSaltoMMO</h1>
         <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
       </div>
-      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.41</span>
+      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.42</span>
     </div>
 
     <div class="row" style="margin:14px 0;">
@@ -1283,32 +1304,10 @@
           </div>
 
           <div class="shop-box">
-            <div class="row" style="justify-content:space-between;">
-              <strong style="color:#fbbf24;">Tienda del Bazar · Comprar Equipo y Vender Sobrantes</strong>
-              <span id="lblTiendaEstado" class="muted" style="font-size:11px;">Mercader itinerante disponible</span>
+            <div class="muted" style="font-size:12px;">
+              <strong>Comercio de rol:</strong> para comprar equipo o vender sobrantes al elfo/PNJ, entra en el <strong>Mercado de Villarobledal</strong> (casilla <strong>(11, 8)</strong> en Villa Robledal) y pulsa <strong>«Actuar en este punto»</strong>.
             </div>
-            <div class="shop-tabs">
-              <button id="btnShopTab-comprar" class="chat-tab-btn active" type="button" onclick="seleccionarTabTienda('comprar')">Comprar Equipo</button>
-              <button id="btnShopTab-vender" class="chat-tab-btn" type="button" onclick="seleccionarTabTienda('vender')">Vender de mi Mochila</button>
-              <button id="btnShopTab-apuesta" class="chat-tab-btn" type="button" onclick="seleccionarTabTienda('apuesta')">Regateo / Apuesta</button>
-            </div>
-
-            <div id="shopPanel-comprar">
-              <div id="listaTiendaComprar" class="shop-list"></div>
-            </div>
-
-            <div id="shopPanel-vender" class="hidden">
-              <div id="listaTiendaVender" class="shop-list"></div>
-            </div>
-
-            <div id="shopPanel-apuesta" class="hidden">
-              <div class="row" style="margin-top:4px;">
-                <button type="button" onclick="regatearObjeto()">Regatear reliquia (10 oro)</button>
-                <input id="inpOroComercio" type="number" min="1" value="5" style="width:75px;" />
-                <button class="main" type="button" onclick="comerciarOro()">Comerciar / Apostar oro</button>
-              </div>
-            </div>
-            <div id="msgComercio" class="muted" style="margin-top:6px;"></div>
+            <div id="msgComercio" class="muted" style="margin-top:4px; font-size:12px;"></div>
           </div>
         </div>
     </div>
@@ -1405,6 +1404,48 @@
       </div>
     </div>
   </div>
+  <!-- VENTANA EMERGENTE DEL MERCADO -->
+  <div id="mercadoModal" class="mercado-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mercadoTitulo">
+    <div class="mercado-window">
+      <div class="summary-header">
+        <div>
+          <span class="pill" style="border-color:#f59e0b; color:#fde68a;">Puesto comercial · Elfo / PNJ</span>
+          <h2 id="mercadoTitulo" class="accent" style="margin-top:6px;">Mercado de Villarobledal</h2>
+          <div id="lblTiendaEstado" class="muted" style="font-size:12px;">El elfo tendero revisa tu bolsa con interés.</div>
+        </div>
+        <button type="button" class="close-x-btn" onclick="cerrarMercadoModal()" aria-label="Cerrar mercado" title="Cerrar">&times;</button>
+      </div>
+
+      <div class="shop-tabs">
+        <button id="btnShopTab-comprar" class="chat-tab-btn active" type="button" onclick="seleccionarTabTienda('comprar')">Comprar Equipo</button>
+        <button id="btnShopTab-vender" class="chat-tab-btn" type="button" onclick="seleccionarTabTienda('vender')">Vender de mi Mochila</button>
+        <button id="btnShopTab-apuesta" class="chat-tab-btn" type="button" onclick="seleccionarTabTienda('apuesta')">Regateo / Apuesta</button>
+      </div>
+
+      <div id="shopPanel-comprar">
+        <div id="listaTiendaComprar" class="shop-list" style="max-height:260px;"></div>
+      </div>
+
+      <div id="shopPanel-vender" class="hidden">
+        <div id="listaTiendaVender" class="shop-list" style="max-height:260px;"></div>
+      </div>
+
+      <div id="shopPanel-apuesta" class="hidden">
+        <div class="muted" style="margin-bottom:8px; font-size:12px;">Negocia cara a cara con el tendero del mercado:</div>
+        <div class="row" style="margin-top:4px;">
+          <button type="button" onclick="regatearObjeto()">Regatear reliquia (10 oro)</button>
+          <input id="inpOroComercio" type="number" min="1" value="5" style="width:75px;" />
+          <button class="main" type="button" onclick="comerciarOro()">Comerciar / Apostar oro</button>
+        </div>
+      </div>
+
+      <div id="msgMercadoModal" class="muted" style="margin-top:10px; font-size:13px; color:#fde68a;"></div>
+
+      <div class="row" style="justify-content:flex-end; margin-top:14px; border-top:1px solid #2a3a54; padding-top:10px;">
+        <button class="main" type="button" onclick="cerrarMercadoModal()">Salir del mostrador</button>
+      </div>
+    </div>
+  </div>
   <script>
     var HISTORIA = [
       {
@@ -1441,6 +1482,7 @@
         segura: true,
         spawn: [10, 10],
         cantina: [12, 8],
+        mercado: [11, 8],
         portal: [19, 10],
         portalNorte: [11, 0],
         accionTxt: "Beber y descansar en la Villa"
@@ -1933,6 +1975,7 @@
       var z = ZONAS[zId];
       if (!z) return "grass";
       if (z.cantina && z.cantina[0] === x && z.cantina[1] === y) return "cantina";
+      if (z.mercado && z.mercado[0] === x && z.mercado[1] === y) return "cantina";
       if (z.portal && z.portal[0] === x && z.portal[1] === y) return "portal";
       if (z.portalNorte && z.portalNorte[0] === x && z.portalNorte[1] === y) return "portal";
       if (zId === "villa" && x === 11 && y >= 1 && y <= 10) return "path";
@@ -2959,12 +3002,49 @@
       return true;
     }
 
+    function esCasillaMercado(zId, x, y) {
+      var z = ZONAS[zId];
+      if (z && z.mercado && z.mercado[0] === x && z.mercado[1] === y) return true;
+      var coordKey = zId + ":" + x + "," + y;
+      var ed = EDICIONES_MAPA[coordKey];
+      var punt = IMAGENES_PUNTUALES[coordKey];
+      var tit = ((ed && ed.titulo) || (punt && punt.titulo) || "").toLowerCase();
+      return tit.indexOf("mercado") !== -1;
+    }
+
+    function obtenerNombreMercadoActual() {
+      var coordKey = yo.zona + ":" + yo.x + "," + yo.y;
+      var ed = EDICIONES_MAPA[coordKey];
+      var punt = IMAGENES_PUNTUALES[coordKey];
+      var tit = (ed && ed.titulo && ed.titulo.trim()) || (punt && punt.titulo && punt.titulo.trim()) || "";
+      return tit || "Mercado de Villarobledal";
+    }
+
+    function abrirMercadoModal() {
+      var modal = document.getElementById("mercadoModal");
+      var titEl = document.getElementById("mercadoTitulo");
+      var msgM = document.getElementById("msgMercadoModal");
+      if (titEl) titEl.textContent = obtenerNombreMercadoActual();
+      if (msgM) msgM.textContent = "Estás dentro del mercado. El elfo tendero te atiende en el mostrador.";
+      pintarTienda();
+      if (modal) modal.classList.remove("hidden");
+    }
+
+    function cerrarMercadoModal() {
+      var modal = document.getElementById("mercadoModal");
+      if (modal) modal.classList.add("hidden");
+    }
+
     function accionCasilla() {
       normalizarFichaJugador();
       var z = ZONAS[yo.zona];
       var t = tipoCasilla(yo.zona, yo.x, yo.y);
       if (t === "portal") {
         atravesarPortalActual();
+        return;
+      }
+      if (t === "cantina" && esCasillaMercado(yo.zona, yo.x, yo.y)) {
+        abrirMercadoModal();
         return;
       }
       var maxHp = calcularVidaMaxima();
@@ -3378,7 +3458,7 @@
       yo.mochila.push(entry.nombre);
       pintarTodo();
       guardarPartida();
-      if (msgEl) msgEl.textContent = "Compraste «" + entry.nombre + "» por " + coste + " oro y se guardó en tu mochila.";
+      var txtC = "Compraste «" + entry.nombre + "» por " + coste + " oro y se guardó en tu mochila."; if (msgEl) msgEl.textContent = txtC; var mm = document.getElementById("msgMercadoModal"); if (mm) mm.textContent = txtC;
       logMensaje("Tienda", yo.nombre + " compra «" + entry.nombre + "» por " + coste + " oro.");
     }
 
@@ -3391,7 +3471,7 @@
       pintarTodo();
       guardarPartida();
       var msgEl = document.getElementById("msgComercio");
-      if (msgEl) msgEl.textContent = "Vendiste «" + obj + "» por +" + ganancia + " oro (Total: " + yo.oro + " oro).";
+      var txtV = "El elfo te compra «" + obj + "» por +" + ganancia + " oro (Total: " + yo.oro + " oro)."; if (msgEl) msgEl.textContent = txtV; var mmV = document.getElementById("msgMercadoModal"); if (mmV) mmV.textContent = txtV;
       logMensaje("Tienda", yo.nombre + " vende «" + obj + "» por +" + ganancia + " oro.");
     }
 
@@ -3582,6 +3662,7 @@
     // Guarda el archivo descargado en una carpeta "img/" junto a este HTML (ej. img/casa001.jpg)
     var IMAGENES_PUNTUALES = {
       "villa:10,10": { titulo: "Plaza del pueblo", src: "" },
+      "villa:11,8":  { titulo: "Mercado de Villarobledal", src: "" },
       "villa:12,8":  { titulo: "Cantina del elfito (casa001)", src: "img/casa001.jpg" },
       "casa001":     { titulo: "Casa001 · Cantina con acera", src: "img/casa001.jpg" },
       "villa:19,10": { titulo: "Portal Este hacia el Bosque", src: "" },
@@ -4265,7 +4346,7 @@
       var btnP = document.getElementById("btnAccionPrincipal");
       if (btnP) btnP.textContent = textoAccionActual;
       var btnN1Acc = document.getElementById("btnAccionN1");
-      if (btnN1Acc) btnN1Acc.textContent = casillaActualTipo === "portal" ? "Atravesar portal" : "Actuar en este punto";
+      if (btnN1Acc) btnN1Acc.textContent = casillaActualTipo === "portal" ? "Atravesar portal" : ((casillaActualTipo === "cantina" && esCasillaMercado(yo.zona, yo.x, yo.y)) ? "Entrar al Mercado" : "Actuar en este punto");
       var codigoActual = obtenerCodigoEscena(yo.zona, yo.x, yo.y, casillaActualTipo);
       var arteActual = resolverArteCasilla(yo.zona, yo.x, yo.y, casillaActualTipo, codigoActual);
       actualizarNivel1(z, casillaActualTipo);
