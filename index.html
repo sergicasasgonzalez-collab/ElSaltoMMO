@@ -722,7 +722,7 @@
         <h1 class="accent">ElSaltoMMO</h1>
         <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
       </div>
-      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.37</span>
+      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.38</span>
     </div>
 
     <div class="row" style="margin:14px 0;">
@@ -939,6 +939,7 @@
           <div class="row" style="margin-bottom:10px;">
             <button class="main" type="button" onclick="aplicarBrochaCasilla(yo.x, yo.y)">Aplicar en casilla actual</button>
             <button type="button" onclick="usarRutaCasa001EnCasillaActual()">Poner img/casa001.jpg aquí</button>
+            <button class="main" type="button" onclick="subirMapaLocalANube()">Subir mapa actual a la nube (BD)</button>
             <button type="button" onclick="exportarEdicionesMapa()">Ver JSON del mapa</button>
             <button type="button" onclick="limpiarEdicionesZonaActual()">Limpiar zona actual</button>
           </div>
@@ -1006,6 +1007,10 @@
             </div>
             <div id="msgMaster" class="muted" style="margin-top:6px; font-size:12px;"></div>
             <pre id="outJsonMapa" class="hidden" style="background:#090d14; border:1px solid #2b3e5c; border-radius:8px; padding:8px; font-size:11px; max-height:140px; overflow:auto; color:#a5f3fc; margin-top:8px;"></pre>
+            <div class="row" style="margin-top:8px;">
+              <input id="inpImportarJsonMapa" type="text" placeholder="Pega aquí JSON de mapa para restaurar y subir a BD..." style="flex:1;" />
+              <button type="button" onclick="importarJsonMapaANube()">Importar JSON y subir</button>
+            </div>
           </div>
         </div>
 
@@ -1664,6 +1669,7 @@
         desactivarPerfilMaster();
       }
       if (dbUrlActiva) {
+        sincronizarMundoDesdeDb();
         sincronizarDesdeDb();
       }
     }
@@ -2092,10 +2098,11 @@
         }
       }
 
+      guardarEnemigosMundoDb();
       pintarTodo();
       poblarSelectorEnemigosAdmin();
       selE.value = idActual;
-      if (msg) msg.textContent = "Enemigo «" + nombre + "» guardado en " + zKey + ".";
+      if (msg) msg.textContent = "Enemigo «" + nombre + "» guardado y subido a la nube en " + zKey + ".";
       logMensaje("Admin", "Enemigo «" + nombre + "» actualizado en zona " + zKey + ".");
     }
 
@@ -2115,6 +2122,7 @@
       }
       var filtrada = lista.filter(function(item) { return item.id !== selE.value; });
       ENEMIGOS_POR_ZONA[zKey] = filtrada;
+      guardarEnemigosMundoDb();
       pintarTodo();
       poblarSelectorEnemigosAdmin();
       cargarEnemigoEnEditor();
@@ -3161,6 +3169,14 @@
       });
     }
 
+    function rutaMundoMapaDb() {
+      return dbUrlActiva ? (dbUrlActiva + "/mundo/ediciones_mapa.json") : "";
+    }
+
+    function rutaMundoEnemigosDb() {
+      return dbUrlActiva ? (dbUrlActiva + "/mundo/enemigos_zona.json") : "";
+    }
+
     function cargarEdicionesMapa() {
       try {
         var raw = localStorage.getItem(EDICIONES_MAPA_KEY);
@@ -3170,12 +3186,97 @@
         }
       } catch (e) {}
       sincronizarArteDesdeEdiciones();
+      sincronizarMundoDesdeDb();
     }
 
-    function guardarEdicionesMapa() {
+    function guardarEdicionesMapa(forzarAviso) {
       try {
         localStorage.setItem(EDICIONES_MAPA_KEY, JSON.stringify(EDICIONES_MAPA));
       } catch (e) {}
+
+      var urlMapa = rutaMundoMapaDb();
+      if (!urlMapa) return;
+      var msg = document.getElementById("msgMaster");
+      if (forzarAviso && msg) msg.textContent = "Subiendo mapa compartido a Firebase...";
+      fetch(urlMapa, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(EDICIONES_MAPA || {})
+      })
+        .then(function(res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          refrescarEstadoDb("Mapa mundial sincronizado en BD");
+          if (forzarAviso && msg) msg.textContent = "Mapa compartido guardado en la nube: ya es visible en móvil y PC.";
+        })
+        .catch(function(err) {
+          refrescarEstadoDb("Error al subir mapa a BD");
+          if (msg) msg.textContent = "No se pudo subir el mapa a Firebase (" + err.message + "). Revisa reglas de /mundo.";
+        });
+    }
+
+    function guardarEnemigosMundoDb() {
+      var urlEn = rutaMundoEnemigosDb();
+      if (!urlEn) return;
+      fetch(urlEn, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enemigosPorZona: ENEMIGOS_POR_ZONA,
+          dropsAbsorbibles: DROPS_ABSORBIBLES
+        })
+      }).catch(function() {});
+    }
+
+    function sincronizarMundoDesdeDb(onDone) {
+      var urlMapa = rutaMundoMapaDb();
+      if (!urlMapa) {
+        if (typeof onDone === "function") onDone();
+        return;
+      }
+      fetch(urlMapa)
+        .then(function(res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .then(function(data) {
+          if (data && typeof data === "object") {
+            EDICIONES_MAPA = data;
+            try {
+              localStorage.setItem(EDICIONES_MAPA_KEY, JSON.stringify(EDICIONES_MAPA));
+            } catch (e) {}
+            sincronizarArteDesdeEdiciones();
+            var screenJuego = document.getElementById("screenJuego");
+            if (screenJuego && !screenJuego.classList.contains("hidden")) {
+              pintarTodo();
+            }
+            refrescarEstadoDb("Mundo compartido cargado desde BD");
+          }
+          if (typeof onDone === "function") onDone();
+        })
+        .catch(function() {
+          if (typeof onDone === "function") onDone();
+        });
+
+      var urlEn = rutaMundoEnemigosDb();
+      if (urlEn) {
+        fetch(urlEn)
+          .then(function(res) { return res.ok ? res.json() : null; })
+          .then(function(dataEn) {
+            if (dataEn && typeof dataEn === "object") {
+              if (dataEn.enemigosPorZona && typeof dataEn.enemigosPorZona === "object") {
+                ENEMIGOS_POR_ZONA = dataEn.enemigosPorZona;
+              }
+              if (dataEn.dropsAbsorbibles && typeof dataEn.dropsAbsorbibles === "object") {
+                Object.assign(DROPS_ABSORBIBLES, dataEn.dropsAbsorbibles);
+              }
+              var screenJuego = document.getElementById("screenJuego");
+              if (screenJuego && !screenJuego.classList.contains("hidden")) {
+                pintarTodo();
+              }
+            }
+          })
+          .catch(function() {});
+      }
     }
 
     function esPerfilAdminAutorizado() {
@@ -3342,6 +3443,12 @@
       aplicarBrochaCasilla(yo.x, yo.y);
     }
 
+    function subirMapaLocalANube() {
+      if (!esMasterActivo || !esPerfilAdminAutorizado()) return;
+      guardarEdicionesMapa(true);
+      guardarEnemigosMundoDb();
+    }
+
     function limpiarEdicionesZonaActual() {
       var pref = yo.zona + ":";
       var borradas = 0;
@@ -3356,6 +3463,28 @@
       pintarTodo();
       var msg = document.getElementById("msgMaster");
       if (msg) msg.textContent = "Se limpiaron " + borradas + " casilla(s) editadas en " + yo.zona + ".";
+    }
+
+    function importarJsonMapaANube() {
+      if (!esMasterActivo || !esPerfilAdminAutorizado()) return;
+      var inp = document.getElementById("inpImportarJsonMapa");
+      var msg = document.getElementById("msgMaster");
+      var raw = inp && inp.value ? inp.value.trim() : "";
+      if (!raw) {
+        if (msg) msg.textContent = "Pega primero el JSON del mapa en el campo.";
+        return;
+      }
+      try {
+        var parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") throw new Error("Formato inválido");
+        EDICIONES_MAPA = parsed;
+        sincronizarArteDesdeEdiciones();
+        pintarTodo();
+        guardarEdicionesMapa(true);
+        if (inp) inp.value = "";
+      } catch (e) {
+        if (msg) msg.textContent = "JSON inválido: " + e.message;
+      }
     }
 
     function exportarEdicionesMapa() {
