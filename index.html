@@ -106,6 +106,12 @@
     .cell.tree { background: #12261a; color: #4ade80; }
     .cell.sand { background: #4a3b1d; color: #fcd34d; }
     .cell.me { outline: 2px solid #ffffff; color: #ffffff; }
+    .cell.other-player {
+      outline: 2px solid #38bdf8;
+      box-shadow: inset 0 0 0 1px #0284c7;
+      color: #7dd3fc !important;
+      font-weight: 800;
+    }
     .log {
       height: 175px;
       overflow-y: auto;
@@ -722,7 +728,7 @@
         <h1 class="accent">ElSaltoMMO</h1>
         <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
       </div>
-      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.38</span>
+      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.39</span>
     </div>
 
     <div class="row" style="margin:14px 0;">
@@ -837,6 +843,7 @@
           </div>
           <div id="grid20" class="grid20"></div>
           <div id="n2Detalle" class="muted">Haz clic en una casilla o usa los botones para moverte</div>
+          <div id="n2JugadoresZona" class="muted" style="font-size:12px; color:#7dd3fc; margin-top:4px;">Jugadores en esta zona: solo tú por ahora</div>
         </div>
         <div class="row">
           <button type="button" onclick="moverA(yo.x, yo.y - 1)">Norte</button>
@@ -1587,6 +1594,112 @@
       return "elsaltommo_cuenta_" + encodeURIComponent(nombre.toLowerCase()) + "_" + encodeURIComponent(pass);
     }
 
+    var otrosJugadoresOnline = {};
+    var presenciaTimer = null;
+    var PRESENCIA_TTL_MS = 25000;
+
+    function idPresenciaPropia() {
+      if (!cuentaNombreActual) return "";
+      return encodeURIComponent(cuentaNombreActual.trim().toLowerCase()) + "_" + encodeURIComponent(cuentaPassActual || "nopass");
+    }
+
+    function rutaPresenciaPropiaDb() {
+      var idP = idPresenciaPropia();
+      return (dbUrlActiva && idP) ? (dbUrlActiva + "/presencia/" + idP + ".json") : "";
+    }
+
+    function rutaTodaPresenciaDb() {
+      return dbUrlActiva ? (dbUrlActiva + "/presencia.json") : "";
+    }
+
+    function publicarPresenciaPropia() {
+      var url = rutaPresenciaPropiaDb();
+      var screenJuego = document.getElementById("screenJuego");
+      if (!url || !screenJuego || screenJuego.classList.contains("hidden")) return;
+      var payload = {
+        nombre: yo.nombre,
+        estilo: yo.estilo,
+        zona: yo.zona,
+        x: yo.x,
+        y: yo.y,
+        nivel: yo.nivel || 1,
+        hp: yo.hp,
+        online: true,
+        ultimoLatido: Date.now()
+      };
+      fetch(url, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }).catch(function() {});
+    }
+
+    function borrarPresenciaPropia() {
+      var url = rutaPresenciaPropiaDb();
+      if (!url) return;
+      fetch(url, { method: "DELETE" }).catch(function() {});
+    }
+
+    function refrescarPresenciaOtrosJugadores() {
+      var urlAll = rutaTodaPresenciaDb();
+      var screenJuego = document.getElementById("screenJuego");
+      if (!urlAll || !screenJuego || screenJuego.classList.contains("hidden")) return;
+      fetch(urlAll)
+        .then(function(res) { return res.ok ? res.json() : null; })
+        .then(function(data) {
+          var nuevoMapa = {};
+          var miId = idPresenciaPropia();
+          var ahora = Date.now();
+          if (data && typeof data === "object") {
+            Object.keys(data).forEach(function(k) {
+              if (k === miId) return;
+              var reg = data[k];
+              if (!reg || typeof reg !== "object" || !reg.online) return;
+              if (typeof reg.ultimoLatido === "number" && (ahora - reg.ultimoLatido) > PRESENCIA_TTL_MS) return;
+              nuevoMapa[k] = reg;
+            });
+          }
+          var antesStr = JSON.stringify(otrosJugadoresOnline);
+          var despuesStr = JSON.stringify(nuevoMapa);
+          otrosJugadoresOnline = nuevoMapa;
+          if (antesStr !== despuesStr) {
+            pintarTodo();
+          }
+        })
+        .catch(function() {});
+    }
+
+    function iniciarBuclePresencia() {
+      detenerBuclePresencia();
+      if (!dbUrlActiva) return;
+      publicarPresenciaPropia();
+      refrescarPresenciaOtrosJugadores();
+      presenciaTimer = setInterval(function() {
+        publicarPresenciaPropia();
+        refrescarPresenciaOtrosJugadores();
+      }, 2500);
+    }
+
+    function detenerBuclePresencia() {
+      if (presenciaTimer) {
+        clearInterval(presenciaTimer);
+        presenciaTimer = null;
+      }
+    }
+
+    window.addEventListener("beforeunload", function() {
+      borrarPresenciaPropia();
+    });
+
+    function obtenerOtrosEnZona(zId) {
+      var lista = [];
+      Object.keys(otrosJugadoresOnline).forEach(function(k) {
+        var j = otrosJugadoresOnline[k];
+        if (j && j.zona === zId) lista.push(j);
+      });
+      return lista;
+    }
+
     function guardarPartida(forzarAviso) {
       if (!claveCuentaActiva) return;
       var payload = construirPayloadPartida();
@@ -1608,6 +1721,7 @@
           .catch(function() {
             refrescarEstadoDb("Guardado local (sin red BD)");
           });
+        publicarPresenciaPropia();
       }
     }
 
@@ -1671,6 +1785,7 @@
       if (dbUrlActiva) {
         sincronizarMundoDesdeDb();
         sincronizarDesdeDb();
+        iniciarBuclePresencia();
       }
     }
 
@@ -1678,6 +1793,9 @@
 
     function salirMundo() {
       guardarPartida();
+      detenerBuclePresencia();
+      borrarPresenciaPropia();
+      otrosJugadoresOnline = {};
       document.getElementById("screenJuego").classList.add("hidden");
       document.getElementById("screenLogin").classList.remove("hidden");
     }
@@ -3665,15 +3783,27 @@
 
     function pintarTodo() {
       var z = ZONAS[yo.zona] || ZONAS.villa;
+      var otrosEnZona = obtenerOtrosEnZona(yo.zona);
+      var porCoord = {};
+      for (var oi = 0; oi < otrosEnZona.length; oi++) {
+        var oj = otrosEnZona[oi];
+        var ck = oj.x + "," + oj.y;
+        if (!porCoord[ck]) porCoord[ck] = [];
+        porCoord[ck].push(oj);
+      }
       var html = "";
       for (var y = 0; y < 20; y++) {
         for (var x = 0; x < 20; x++) {
           var t = tipoCasilla(yo.zona, x, y);
           var esYo = (yo.x === x && yo.y === y);
+          var otrosAqui = porCoord[x + "," + y] || [];
+          var hayOtros = otrosAqui.length > 0;
           var esEditada = Boolean(EDICIONES_MAPA[(yo.zona || "villa") + ":" + x + "," + y]);
-          var marca = esYo ? "@" : (t === "cantina" ? "C" : (t === "portal" ? "P" : (t === "wall" ? "#" : (t === "tree" ? "T" : (t === "stone" ? "R" : (t === "path" ? "." : ""))))));
-          var tipCasilla = "(" + x + "," + y + ") · " + t + (t === "cantina" ? (" · puerta " + puertaDeCasa(yo.zona, x, y)) : (t === "wall" ? " · infranqueable" : ""));
-          html += '<div class="cell ' + t + (esYo ? ' me' : '') + (esEditada ? ' custom-edited' : '') + '" title="' + tipCasilla + '" onclick="irCasilla(' + x + ',' + y + ')">' + marca + '</div>';
+          var inicialOtro = hayOtros ? (String(otrosAqui[0].nombre || "J").charAt(0).toUpperCase()) : "";
+          var marca = esYo ? (hayOtros ? "@+" : "@") : (hayOtros ? (otrosAqui.length > 1 ? String(otrosAqui.length) : inicialOtro) : (t === "cantina" ? "C" : (t === "portal" ? "P" : (t === "wall" ? "#" : (t === "tree" ? "T" : (t === "stone" ? "R" : (t === "path" ? "." : "")))))));
+          var nombresAquiTxt = hayOtros ? (" · Jugadores: " + otrosAqui.map(function(p) { return p.nombre + " (Nv." + (p.nivel || 1) + ")"; }).join(", ")) : "";
+          var tipCasilla = "(" + x + "," + y + ") · " + t + (t === "cantina" ? (" · puerta " + puertaDeCasa(yo.zona, x, y)) : (t === "wall" ? " · infranqueable" : "")) + nombresAquiTxt;
+          html += '<div class="cell ' + t + (esYo ? ' me' : '') + (hayOtros ? ' other-player' : '') + (esEditada ? ' custom-edited' : '') + '" title="' + tipCasilla + '" onclick="irCasilla(' + x + ',' + y + ')">' + marca + '</div>';
         }
       }
       document.getElementById("grid20").innerHTML = html;
@@ -3701,6 +3831,22 @@
       var n2Det = document.getElementById("n2Detalle");
       if (n2Res) n2Res.textContent = z.nombre + " (" + yo.x + ", " + yo.y + ")";
       if (n2Det) n2Det.textContent = "Casilla actual: " + casillaActualTipo + " · Escena [" + codigoActual + "]";
+      var n2JugEl = document.getElementById("n2JugadoresZona");
+      if (n2JugEl) {
+        if (otrosEnZona.length === 0) {
+          n2JugEl.textContent = "Jugadores en " + z.nombre + ": solo tú conectado aquí";
+        } else {
+          n2JugEl.textContent = "Jugadores visibles en " + z.nombre + " (" + otrosEnZona.length + "): " +
+            otrosEnZona.map(function(p) { return p.nombre + " (" + p.x + "," + p.y + ")"; }).join(" · ");
+        }
+      }
+      var compañerosCasilla = porCoord[yo.x + "," + yo.y] || [];
+      if (compañerosCasilla.length > 0) {
+        var detN1El = document.getElementById("n1Detalle");
+        if (detN1El) {
+          detN1El.textContent += " · Con: " + compañerosCasilla.map(function(p) { return p.nombre; }).join(", ");
+        }
+      }
       var lblCInfo = document.getElementById("lblCasillaInfo"); if (lblCInfo) lblCInfo.textContent = "Escena [" + codigoActual + "] en " + z.nombre + " (" + yo.x + ", " + yo.y + ").";
       pintarBarraNivelSuperior();
       pintarFichaRPG();
