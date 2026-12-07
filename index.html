@@ -123,6 +123,39 @@
       font-size: 13px;
     }
     .log-entry { margin-bottom: 6px; padding-bottom: 5px; border-bottom: 1px solid #182234; }
+    .chat-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+    .chat-tab-btn {
+      padding: 4px 9px;
+      font-size: 12px;
+      border-radius: 7px;
+      background: #182336;
+      border: 1px solid #354a6e;
+      color: #cbd5e1;
+    }
+    .chat-tab-btn.active {
+      background: #f59e0b;
+      color: #111318;
+      border-color: #fbbf24;
+      font-weight: 800;
+    }
+    .chat-badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 10px;
+      font-weight: 800;
+      margin-right: 5px;
+      text-transform: uppercase;
+    }
+    .chat-badge.casilla { background: #143322; color: #86efac; border: 1px solid #266b45; }
+    .chat-badge.zona { background: #172554; color: #93c5fd; border: 1px solid #2563eb; }
+    .chat-badge.global { background: #3b1d5e; color: #e9d5ff; border: 1px solid #7c3aed; }
+    .chat-badge.sistema { background: #292012; color: #fde68a; border: 1px solid #b45309; }
     .quote {
       border-left: 3px solid #f59e0b;
       padding-left: 10px;
@@ -728,7 +761,7 @@
         <h1 class="accent">ElSaltoMMO</h1>
         <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
       </div>
-      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.39</span>
+      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.40</span>
     </div>
 
     <div class="row" style="margin:14px 0;">
@@ -826,10 +859,21 @@
       </div>
 
         <div class="subbox chat-top-box">
-          <strong>Cronica, Elfito y Chat de Zona</strong>
+          <div>
+            <div class="row" style="justify-content:space-between;">
+              <strong>Chat Multijugador & Crónica</strong>
+              <span id="chatCanalInfo" class="muted" style="font-size:11px; color:#93c5fd;">Canal: Zona (Nivel 2)</span>
+            </div>
+            <div class="chat-tabs">
+              <button id="btnCanal-casilla" class="chat-tab-btn" type="button" onclick="seleccionarCanalChat('casilla')">Casilla (x,y)</button>
+              <button id="btnCanal-zona" class="chat-tab-btn active" type="button" onclick="seleccionarCanalChat('zona')">Zona (Nivel 2)</button>
+              <button id="btnCanal-global" class="chat-tab-btn" type="button" onclick="seleccionarCanalChat('global')">Global</button>
+              <button id="btnCanal-todo" class="chat-tab-btn" type="button" onclick="seleccionarCanalChat('todo')">Todo + Crónica</button>
+            </div>
+          </div>
           <div id="chatLog" class="log" style="margin-top:8px;"></div>
           <div class="row">
-            <input id="chatInp" type="text" placeholder="Di algo en la zona o cantina..." style="flex:1;" onkeydown="if(event.key==='Enter') enviarChat();" />
+            <input id="chatInp" type="text" placeholder="Escribe en Zona (Nivel 2)..." style="flex:1;" onkeydown="if(event.key==='Enter') enviarChat();" />
             <button class="main" type="button" onclick="enviarChat()">Enviar</button>
           </div>
         </div>
@@ -1533,6 +1577,7 @@
         xp: typeof yo.xp === "number" ? yo.xp : 0,
         puntosStat: typeof yo.puntosStat === "number" ? yo.puntosStat : 0,
         enemigosDescubiertos: Array.isArray(yo.enemigosDescubiertos) ? yo.enemigosDescubiertos : [],
+        historialCronica: mensajesCronicaLocal,
         historialLog: logEl ? logEl.innerHTML : "",
         actualizadoEn: new Date().toISOString()
       };
@@ -1555,9 +1600,12 @@
       yo.puntosStat = typeof guardada.puntosStat === "number" ? guardada.puntosStat : 0;
       yo.enemigosDescubiertos = Array.isArray(guardada.enemigosDescubiertos) ? guardada.enemigosDescubiertos : [];
       normalizarFichaJugador();
-      if (typeof guardada.historialLog === "string") {
-        document.getElementById("chatLog").innerHTML = guardada.historialLog;
+      if (Array.isArray(guardada.historialCronica)) {
+        mensajesCronicaLocal = guardada.historialCronica;
+      } else {
+        mensajesCronicaLocal = [];
       }
+      renderizarChat();
     }
 
     function sincronizarDesdeDb() {
@@ -1771,7 +1819,8 @@
         yo.enemigosDescubiertos = [];
         yo.mochila = ["Tetera de 3 EUR", "Alfombra de 3 EUR", "Pantuflas de hotel"];
         yo.equipo = equipoPorDefecto();
-        document.getElementById("chatLog").innerHTML = "";
+        mensajesCronicaLocal = [];
+        renderizarChat();
         pintarTodo();
         logMensaje("Elfito", "«Vale, " + yo.nombre + " (" + yo.estilo + "), ya estás dentro. Recuerda: no mueres nunca, solo vuelves a Villa Robledal.»");
       }
@@ -1786,6 +1835,7 @@
         sincronizarMundoDesdeDb();
         sincronizarDesdeDb();
         iniciarBuclePresencia();
+        iniciarBucleChat();
       }
     }
 
@@ -1794,6 +1844,7 @@
     function salirMundo() {
       guardarPartida();
       detenerBuclePresencia();
+      detenerBucleChat();
       borrarPresenciaPropia();
       otrosJugadoresOnline = {};
       document.getElementById("screenJuego").classList.add("hidden");
@@ -2909,21 +2960,217 @@
       }
     }
 
+    var canalChatActivo = "zona"; // "casilla" | "zona" | "global" | "todo"
+    var mensajesChatNube = [];
+    var mensajesCronicaLocal = [];
+    var chatSyncTimer = null;
+    var ultimoSnapshotChatStr = "";
+
+    function escaparHtmlChat(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function seleccionarCanalChat(canal) {
+      if (["casilla", "zona", "global", "todo"].indexOf(canal) === -1) return;
+      canalChatActivo = canal;
+      ["casilla", "zona", "global", "todo"].forEach(function(c) {
+        var b = document.getElementById("btnCanal-" + c);
+        if (b) b.className = "chat-tab-btn" + (c === canal ? " active" : "");
+      });
+      actualizarEtiquetaCanalChat();
+      renderizarChat();
+    }
+
+    function actualizarEtiquetaCanalChat() {
+      var z = ZONAS[yo.zona] || ZONAS.villa;
+      var info = document.getElementById("chatCanalInfo");
+      var inp = document.getElementById("chatInp");
+      var lblCas = document.getElementById("btnCanal-casilla");
+      var lblZon = document.getElementById("btnCanal-zona");
+      if (lblCas) lblCas.textContent = "Casilla (" + yo.x + "," + yo.y + ")";
+      if (lblZon) lblZon.textContent = "Zona: " + z.nombre;
+
+      if (canalChatActivo === "casilla") {
+        if (info) info.textContent = "Chat de Casilla · " + z.nombre + " (" + yo.x + ", " + yo.y + ")";
+        if (inp) inp.placeholder = "Hablar solo con jugadores en (" + yo.x + ", " + yo.y + ")...";
+      } else if (canalChatActivo === "zona") {
+        if (info) info.textContent = "Chat de Zona (Nivel 2) · " + z.nombre;
+        if (inp) inp.placeholder = "Hablar en toda la zona " + z.nombre + "...";
+      } else if (canalChatActivo === "global") {
+        if (info) info.textContent = "Chat Global del Juego (todas las zonas)";
+        if (inp) inp.placeholder = "Hablar en el chat Global del servidor...";
+      } else {
+        if (info) info.textContent = "Vista unificada (envía a Zona: " + z.nombre + ")";
+        if (inp) inp.placeholder = "Escribe mensaje (se envía a Zona " + z.nombre + ")...";
+      }
+    }
+
+    function rutaChatGlobalDb() {
+      return dbUrlActiva ? (dbUrlActiva + "/chat_mensajes.json") : "";
+    }
+
     function enviarChat() {
       var inp = document.getElementById("chatInp");
       var txt = (inp && inp.value ? inp.value.trim() : "");
       if (!txt) return;
-      logMensaje(yo.nombre, txt);
+
+      var canalEnvio = canalChatActivo === "todo" ? "zona" : canalChatActivo;
+      var z = ZONAS[yo.zona] || ZONAS.villa;
+      var msgObj = {
+        id: Date.now() + "_" + Math.floor(Math.random() * 10000),
+        canal: canalEnvio,
+        autor: yo.nombre || "Viajero",
+        zona: yo.zona || "villa",
+        zonaNombre: z.nombre,
+        x: yo.x,
+        y: yo.y,
+        texto: txt,
+        ts: Date.now()
+      };
+
       inp.value = "";
+      mensajesChatNube.push(msgObj);
+      if (mensajesChatNube.length > 150) {
+        mensajesChatNube = mensajesChatNube.slice(-150);
+      }
+      renderizarChat();
+
+      var urlChat = rutaChatGlobalDb();
+      if (urlChat) {
+        fetch(urlChat, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(msgObj)
+        })
+          .then(function() { sincronizarChatDesdeDb(); })
+          .catch(function() {});
+      }
+    }
+
+    function sincronizarChatDesdeDb() {
+      var urlChat = rutaChatGlobalDb();
+      var screenJuego = document.getElementById("screenJuego");
+      if (!urlChat || !screenJuego || screenJuego.classList.contains("hidden")) return;
+      fetch(urlChat)
+        .then(function(res) { return res.ok ? res.json() : null; })
+        .then(function(data) {
+          var lista = [];
+          if (data && typeof data === "object") {
+            Object.keys(data).forEach(function(k) {
+              var m = data[k];
+              if (m && typeof m === "object" && m.texto && m.autor) {
+                m._fbKey = k;
+                lista.push(m);
+              }
+            });
+          }
+          lista.sort(function(a, b) { return (a.ts || 0) - (b.ts || 0); });
+          if (lista.length > 150) {
+            lista = lista.slice(-150);
+          }
+          var snap = JSON.stringify(lista.map(function(x) { return x.id || x._fbKey; }));
+          if (snap !== ultimoSnapshotChatStr) {
+            ultimoSnapshotChatStr = snap;
+            mensajesChatNube = lista;
+            renderizarChat();
+          }
+        })
+        .catch(function() {});
+    }
+
+    function iniciarBucleChat() {
+      detenerBucleChat();
+      if (!dbUrlActiva) return;
+      sincronizarChatDesdeDb();
+      chatSyncTimer = setInterval(sincronizarChatDesdeDb, 2000);
+    }
+
+    function detenerBucleChat() {
+      if (chatSyncTimer) {
+        clearInterval(chatSyncTimer);
+        chatSyncTimer = null;
+      }
+    }
+
+    function renderizarChat() {
+      var log = document.getElementById("chatLog");
+      if (!log) return;
+      actualizarEtiquetaCanalChat();
+
+      var items = [];
+      for (var i = 0; i < mensajesChatNube.length; i++) {
+        var m = mensajesChatNube[i];
+        var visible = false;
+        if (canalChatActivo === "global") {
+          visible = (m.canal === "global");
+        } else if (canalChatActivo === "zona") {
+          visible = (m.canal === "zona" && m.zona === yo.zona);
+        } else if (canalChatActivo === "casilla") {
+          visible = (m.canal === "casilla" && m.zona === yo.zona && m.x === yo.x && m.y === yo.y);
+        } else if (canalChatActivo === "todo") {
+          visible = (m.canal === "global") ||
+                    (m.canal === "zona" && m.zona === yo.zona) ||
+                    (m.canal === "casilla" && m.zona === yo.zona && m.x === yo.x && m.y === yo.y);
+        }
+        if (visible) {
+          items.push({ tipo: "chat", ts: m.ts || 0, data: m });
+        }
+      }
+
+      if (canalChatActivo === "todo" || canalChatActivo === "zona") {
+        for (var j = 0; j < mensajesCronicaLocal.length; j++) {
+          var c = mensajesCronicaLocal[j];
+          items.push({ tipo: "cronica", ts: c.ts || 0, data: c });
+        }
+      }
+
+      items.sort(function(a, b) { return (a.ts || 0) - (b.ts || 0); });
+      if (items.length > 90) items = items.slice(-90);
+
+      if (items.length === 0) {
+        var vacioTxt = canalChatActivo === "casilla"
+          ? "Nadie ha escrito aún en la casilla (" + yo.x + ", " + yo.y + ")."
+          : (canalChatActivo === "global"
+            ? "Aún no hay mensajes en el Chat Global."
+            : "Aún no hay mensajes en este canal.");
+        log.innerHTML = '<div class="muted" style="font-size:12px;">' + vacioTxt + '</div>';
+        return;
+      }
+
+      var html = "";
+      for (var k = 0; k < items.length; k++) {
+        var it = items[k];
+        if (it.tipo === "cronica") {
+          html += '<div class="log-entry"><span class="chat-badge sistema">Crónica</span><strong class="accent">' +
+            escaparHtmlChat(it.data.quien) + ':</strong> ' + it.data.texto + '</div>';
+        } else {
+          var cm = it.data;
+          var badgeCls = cm.canal === "casilla" ? "casilla" : (cm.canal === "global" ? "global" : "zona");
+          var badgeLbl = cm.canal === "casilla"
+            ? ("Casilla " + cm.x + "," + cm.y)
+            : (cm.canal === "global" ? "Global" : ("Zona · " + (cm.zonaNombre || cm.zona)));
+          html += '<div class="log-entry"><span class="chat-badge ' + badgeCls + '">' + escaparHtmlChat(badgeLbl) + '</span>' +
+            '<strong class="accent">' + escaparHtmlChat(cm.autor) + ':</strong> ' + escaparHtmlChat(cm.texto) + '</div>';
+        }
+      }
+      log.innerHTML = html;
+      log.scrollTop = log.scrollHeight;
     }
 
     function logMensaje(quien, texto) {
-      var div = document.createElement("div");
-      div.className = "log-entry";
-      div.innerHTML = "<strong class='accent'>" + quien + ":</strong> " + texto;
-      var log = document.getElementById("chatLog");
-      log.appendChild(div);
-      log.scrollTop = log.scrollHeight;
+      mensajesCronicaLocal.push({
+        quien: quien,
+        texto: texto,
+        ts: Date.now()
+      });
+      if (mensajesCronicaLocal.length > 60) {
+        mensajesCronicaLocal = mensajesCronicaLocal.slice(-60);
+      }
+      renderizarChat();
       guardarPartida();
     }
 
@@ -3636,8 +3883,8 @@
     }
 
     function moderarLimpiarChat() {
-      var logEl = document.getElementById("chatLog");
-      if (logEl) logEl.innerHTML = "";
+      mensajesCronicaLocal = [];
+      renderizarChat();
       guardarPartida();
     }
 
@@ -3852,6 +4099,7 @@
       pintarFichaRPG();
       pintarTablaBestiario();
       pintarMochilaYCuerpo();
+      renderizarChat();
     }
 
     document.addEventListener("keydown", function(ev) {
