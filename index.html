@@ -344,17 +344,25 @@
       grid-template-columns: 1.15fr 1fr;
       gap: 12px;
       margin-top: 10px;
-      align-items: start;
+      align-items: stretch;
     }
     @media (max-width: 720px) {
       .inv-grid { grid-template-columns: 1fr; }
+    }
+    .inv-col-mochila {
+      display: flex;
+      flex-direction: column;
+      min-height: 100%;
     }
     .inv-list {
       display: flex;
       flex-direction: column;
       gap: 6px;
-      max-height: 280px;
+      flex: 1 1 auto;
+      min-height: 335px;
+      max-height: 410px;
       overflow-y: auto;
+      padding-right: 4px;
     }
     .inv-item {
       background: #0d1420;
@@ -376,6 +384,9 @@
       border: 1px solid #263652;
       border-radius: 10px;
       padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
     }
     .body-stage {
       position: relative;
@@ -1286,7 +1297,7 @@
           <strong>Mochila, Equipo y Regateo / Comercio</strong>
           <div id="mochilaTxt" class="muted" style="margin:6px 0;"></div>
           <div class="inv-grid">
-            <div>
+            <div class="inv-col-mochila">
               <div class="muted" style="margin-bottom:6px;">Objetos en la mochila (haz clic en Equipar)</div>
               <div id="listaMochilaDetallada" class="inv-list"></div>
             </div>
