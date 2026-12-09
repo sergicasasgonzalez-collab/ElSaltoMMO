@@ -773,6 +773,61 @@
       margin-bottom: 14px;
       font-size: 13px;
     }
+    .quick-drawer-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+    .quick-drawer-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .drawer-toggle-btn {
+      background: #131c2e;
+      border: 2px solid #394d70;
+      border-radius: 12px;
+      padding: 12px 14px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .drawer-toggle-btn:hover {
+      background: #1a2740;
+      border-color: #60a5fa;
+    }
+    .drawer-toggle-btn.active {
+      background: linear-gradient(135deg, #1b283d 0%, #262138 100%);
+      border-color: #f59e0b;
+      box-shadow: 0 4px 16px rgba(245, 158, 11, 0.18);
+    }
+    .drawer-toggle-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-weight: 800;
+      font-size: 14px;
+      color: #fde68a;
+    }
+    .drawer-toggle-sub {
+      font-size: 11px;
+      color: #9fb0c9;
+    }
+    .drawer-panel-slot > .bestiary-panel,
+    .drawer-panel-slot > .subbox {
+      margin-top: 0;
+    }
+    .elfito-footer-box {
+      margin-top: 14px;
+      background: #0f1622;
+      border: 1px dashed #33486b;
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
     .bottom-hub-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -859,7 +914,7 @@
         <h1 class="accent">ElSaltoMMO</h1>
         <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
       </div>
-      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.45</span>
+      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.46</span>
     </div>
 
     <div class="row" style="margin:14px 0;">
@@ -1163,7 +1218,7 @@
           </div>
         </div>
 
-    <!-- FRANJA 2: Ficha de Personaje (Izquierda) y Pistas del Elfito (Derecha) -->
+    <!-- FRANJA 2: Ficha de Personaje (Izquierda) y Accesos Desplegables Mochila/Bestiario (Derecha, debajo del mapa) -->
     <div class="middle-hub-row">
       <div id="panelFicha" class="ficha-panel">
           <div class="row" style="justify-content:space-between;">
@@ -1255,114 +1310,138 @@
           <div id="msgFicha" class="muted" style="margin-top:4px; font-size:12px;"></div>
         </div>
 
-      <div class="subbox">
-          <strong>Pistas del Elfito</strong>
-          <div class="muted" style="margin-top:4px;">
-            • En <strong>Villa Robledal</strong> la casilla <strong>[C]</strong> es la cantina: descansar cura y da buen rollo.<br/>
-            • Al pisar un portal <strong>[P]</strong> (como en <strong>(11, 0)</strong> hacia Dunas o <strong>(19, 10)</strong> hacia el Bosque) puedes ver su escena y pulsar <strong>«Atravesar portal»</strong>; al cruzar aparecerás exactamente en la casilla del portal de destino.<br/>
-            • En <strong>Villa Robledal</strong> estás protegido (sin encuentros aleatorios al moverte).<br/>• Al salir a zonas hostiles (<strong>Bosque</strong> o <strong>Dunas</strong>), cada casilla a la que entras tiene un <strong>% de encuentro</strong> con el enemigo de la zona.
+      <div class="quick-drawer-col">
+        <div class="quick-drawer-bar">
+          <button id="btnDrawer-mochila" class="drawer-toggle-btn active" type="button" onclick="toggleDrawerDerecho('mochila')">
+            <span class="drawer-toggle-head">
+              <span>Mochila y Equipo</span>
+              <span id="badgeDrawerMochila" class="pill">3 obj · 0/6</span>
+            </span>
+            <span id="subDrawerMochila" class="drawer-toggle-sub">Desplegado · Equipar o absorber drops</span>
+          </button>
+
+          <button id="btnDrawer-bestiario" class="drawer-toggle-btn" type="button" onclick="toggleDrawerDerecho('bestiario')">
+            <span class="drawer-toggle-head">
+              <span>Bestiario y Drops</span>
+              <span id="badgeDrawerBestiario" class="pill">0/3</span>
+            </span>
+            <span id="subDrawerBestiario" class="drawer-toggle-sub">Pulsa para desplegar tabla de enemigos</span>
+          </button>
+        </div>
+
+        <div class="drawer-panel-slot">
+          <div id="panelMochilaDrawer" class="subbox">
+            <div class="row" style="justify-content:space-between;">
+              <strong>Mochila, Equipo y Regateo / Comercio</strong>
+              <button class="mini-btn" type="button" onclick="toggleDrawerDerecho(null)" title="Plegar panel">Plegar ▲</button>
+            </div>
+            <div id="mochilaTxt" class="muted" style="margin:6px 0;"></div>
+            <div class="inv-grid">
+              <div class="inv-col-mochila">
+                <div class="muted" style="margin-bottom:6px;">Objetos en la mochila (haz clic en Equipar)</div>
+                <div id="listaMochilaDetallada" class="inv-list"></div>
+              </div>
+              <div class="body-panel">
+                <div class="muted" style="margin-bottom:6px; text-align:center;">Cuerpo y espacios de equipo</div>
+                <div class="body-stage">
+                  <svg class="body-svg" viewBox="0 0 220 340" xmlns="http://www.w3.org/2000/svg" aria-label="Silueta de cuerpo para equipar objetos">
+                    <!-- Cabeza / Casco -->
+                    <circle cx="110" cy="42" r="22" fill="#1b2940" stroke="#5b78a8" stroke-width="2" />
+                    <!-- Torso / Pecho -->
+                    <path d="M78 72 L142 72 L150 155 L70 155 Z" fill="#1b2940" stroke="#5b78a8" stroke-width="2" />
+                    <!-- Brazo derecho (izquierda visual del espectador) -->
+                    <path d="M76 76 L44 126 L56 172" fill="none" stroke="#5b78a8" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+                    <!-- Brazo izquierdo (derecha visual del espectador) -->
+                    <path d="M144 76 L176 126 L164 172" fill="none" stroke="#5b78a8" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+                    <!-- Pantalones / Piernas -->
+                    <path d="M78 158 L142 158 L136 255 L114 255 L110 198 L106 255 L84 255 Z" fill="#1b2940" stroke="#5b78a8" stroke-width="2" />
+                    <!-- Botas -->
+                    <rect x="78" y="258" width="26" height="44" rx="5" fill="#182336" stroke="#5b78a8" stroke-width="2" />
+                    <rect x="116" y="258" width="26" height="44" rx="5" fill="#182336" stroke="#5b78a8" stroke-width="2" />
+                  </svg>
+
+                  <div id="slot-casco" class="equip-slot" style="top:12%; left:50%;" onclick="desequiparSlot('casco')" title="Clic para desequipar casco">
+                    <span class="equip-slot-label">Casco</span>
+                    <span id="slotTxt-casco" class="equip-slot-item">Vacío</span>
+                  </div>
+
+                  <div id="slot-mano_derecha" class="equip-slot" style="top:44%; left:22%;" onclick="desequiparSlot('mano_derecha')" title="Clic para desequipar mano derecha">
+                    <span class="equip-slot-label">Mano derecha</span>
+                    <span id="slotTxt-mano_derecha" class="equip-slot-item">Vacío</span>
+                  </div>
+
+                  <div id="slot-pecho" class="equip-slot" style="top:34%; left:50%;" onclick="desequiparSlot('pecho')" title="Clic para desequipar pecho">
+                    <span class="equip-slot-label">Pecho</span>
+                    <span id="slotTxt-pecho" class="equip-slot-item">Vacío</span>
+                  </div>
+
+                  <div id="slot-mano_izquierda" class="equip-slot" style="top:44%; left:78%;" onclick="desequiparSlot('mano_izquierda')" title="Clic para desequipar mano izquierda">
+                    <span class="equip-slot-label">Mano izquierda</span>
+                    <span id="slotTxt-mano_izquierda" class="equip-slot-item">Vacío</span>
+                  </div>
+
+                  <div id="slot-pantalones" class="equip-slot" style="top:63%; left:50%;" onclick="desequiparSlot('pantalones')" title="Clic para desequipar pantalones">
+                    <span class="equip-slot-label">Pantalones</span>
+                    <span id="slotTxt-pantalones" class="equip-slot-item">Vacío</span>
+                  </div>
+
+                  <div id="slot-botas" class="equip-slot" style="top:85%; left:50%;" onclick="desequiparSlot('botas')" title="Clic para desequipar botas">
+                    <span class="equip-slot-label">Botas</span>
+                    <span id="slotTxt-botas" class="equip-slot-item">Vacío</span>
+                  </div>
+                </div>
+                <div class="muted" style="margin-top:6px; font-size:11px; text-align:center;">
+                  Pulsa en un espacio equipado del cuerpo para devolverlo a la mochila.
+                </div>
+              </div>
+            </div>
+
+            <div class="shop-box">
+              <div class="muted" style="font-size:12px;">
+                <strong>Comercio de rol:</strong> para comprar equipo o vender sobrantes al elfo/PNJ, entra en el <strong>Mercado de Villarobledal</strong> (casilla <strong>(11, 8)</strong> en Villa Robledal) y pulsa <strong>«Entrar al Mercado»</strong>.
+              </div>
+              <div id="msgComercio" class="muted" style="margin-top:4px; font-size:12px;"></div>
+            </div>
+          </div>
+
+          <div id="panelBestiario" class="bestiary-panel hidden">
+            <div class="row" style="justify-content:space-between;">
+              <div>
+                <strong style="color:#fbbf24;">Bestiario, Tabla de XP, Drops e Infusión Elemental</strong>
+                <div class="muted" style="font-size:12px;">Al absorber/comer/infundir un drop elemental desde tu mochila, ganas resistencia permanente contra ese elemento.</div>
+              </div>
+              <button class="mini-btn" type="button" onclick="toggleDrawerDerecho(null)" title="Plegar panel">Plegar ▲</button>
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="bestiary-table" id="tablaEnemigosDrops">
+                <thead>
+                  <tr>
+                    <th>Arte</th>
+                    <th>Enemigo</th>
+                    <th>Zona / Nivel</th>
+                    <th>XP base</th>
+                    <th>Drops y Equipo</th>
+                    <th>Al absorber / infundir</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyEnemigosDrops"></tbody>
+              </table>
+            </div>
+            <div id="msgAbsorcion" class="muted" style="margin-top:6px; font-size:12px;"></div>
           </div>
         </div>
+      </div>
     </div>
 
-    <!-- FRANJA 3: Bestiario (Izquierda) y Mochila y Equipo (Derecha) -->
-    <div class="bottom-hub-row">
-        <div id="panelBestiario" class="bestiary-panel">
-          <div class="row" style="justify-content:space-between;">
-            <div>
-              <strong style="color:#fbbf24;">Bestiario, Tabla de XP, Drops e Infusión Elemental</strong>
-              <div class="muted" style="font-size:12px;">Al absorber/comer/infundir un drop elemental desde tu mochila, ganas resistencia permanente contra ese elemento.</div>
-            </div>
-            <span class="pill">Absorción activa</span>
-          </div>
-          <div style="overflow-x:auto;">
-            <table class="bestiary-table" id="tablaEnemigosDrops">
-              <thead>
-                <tr>
-                  <th>Arte</th>
-                  <th>Enemigo</th>
-                  <th>Zona / Nivel</th>
-                  <th>XP base</th>
-                  <th>Drops y Equipo</th>
-                  <th>Al absorber / infundir</th>
-                </tr>
-              </thead>
-              <tbody id="tbodyEnemigosDrops"></tbody>
-            </table>
-          </div>
-          <div id="msgAbsorcion" class="muted" style="margin-top:6px; font-size:12px;"></div>
-        </div>
-
-        <div class="subbox">
-          <strong>Mochila, Equipo y Regateo / Comercio</strong>
-          <div id="mochilaTxt" class="muted" style="margin:6px 0;"></div>
-          <div class="inv-grid">
-            <div class="inv-col-mochila">
-              <div class="muted" style="margin-bottom:6px;">Objetos en la mochila (haz clic en Equipar)</div>
-              <div id="listaMochilaDetallada" class="inv-list"></div>
-            </div>
-            <div class="body-panel">
-              <div class="muted" style="margin-bottom:6px; text-align:center;">Cuerpo y espacios de equipo</div>
-              <div class="body-stage">
-                <svg class="body-svg" viewBox="0 0 220 340" xmlns="http://www.w3.org/2000/svg" aria-label="Silueta de cuerpo para equipar objetos">
-                  <!-- Cabeza / Casco -->
-                  <circle cx="110" cy="42" r="22" fill="#1b2940" stroke="#5b78a8" stroke-width="2" />
-                  <!-- Torso / Pecho -->
-                  <path d="M78 72 L142 72 L150 155 L70 155 Z" fill="#1b2940" stroke="#5b78a8" stroke-width="2" />
-                  <!-- Brazo derecho (izquierda visual del espectador) -->
-                  <path d="M76 76 L44 126 L56 172" fill="none" stroke="#5b78a8" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
-                  <!-- Brazo izquierdo (derecha visual del espectador) -->
-                  <path d="M144 76 L176 126 L164 172" fill="none" stroke="#5b78a8" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
-                  <!-- Pantalones / Piernas -->
-                  <path d="M78 158 L142 158 L136 255 L114 255 L110 198 L106 255 L84 255 Z" fill="#1b2940" stroke="#5b78a8" stroke-width="2" />
-                  <!-- Botas -->
-                  <rect x="78" y="258" width="26" height="44" rx="5" fill="#182336" stroke="#5b78a8" stroke-width="2" />
-                  <rect x="116" y="258" width="26" height="44" rx="5" fill="#182336" stroke="#5b78a8" stroke-width="2" />
-                </svg>
-
-                <div id="slot-casco" class="equip-slot" style="top:12%; left:50%;" onclick="desequiparSlot('casco')" title="Clic para desequipar casco">
-                  <span class="equip-slot-label">Casco</span>
-                  <span id="slotTxt-casco" class="equip-slot-item">Vacío</span>
-                </div>
-
-                <div id="slot-mano_derecha" class="equip-slot" style="top:44%; left:22%;" onclick="desequiparSlot('mano_derecha')" title="Clic para desequipar mano derecha">
-                  <span class="equip-slot-label">Mano derecha</span>
-                  <span id="slotTxt-mano_derecha" class="equip-slot-item">Vacío</span>
-                </div>
-
-                <div id="slot-pecho" class="equip-slot" style="top:34%; left:50%;" onclick="desequiparSlot('pecho')" title="Clic para desequipar pecho">
-                  <span class="equip-slot-label">Pecho</span>
-                  <span id="slotTxt-pecho" class="equip-slot-item">Vacío</span>
-                </div>
-
-                <div id="slot-mano_izquierda" class="equip-slot" style="top:44%; left:78%;" onclick="desequiparSlot('mano_izquierda')" title="Clic para desequipar mano izquierda">
-                  <span class="equip-slot-label">Mano izquierda</span>
-                  <span id="slotTxt-mano_izquierda" class="equip-slot-item">Vacío</span>
-                </div>
-
-                <div id="slot-pantalones" class="equip-slot" style="top:63%; left:50%;" onclick="desequiparSlot('pantalones')" title="Clic para desequipar pantalones">
-                  <span class="equip-slot-label">Pantalones</span>
-                  <span id="slotTxt-pantalones" class="equip-slot-item">Vacío</span>
-                </div>
-
-                <div id="slot-botas" class="equip-slot" style="top:85%; left:50%;" onclick="desequiparSlot('botas')" title="Clic para desequipar botas">
-                  <span class="equip-slot-label">Botas</span>
-                  <span id="slotTxt-botas" class="equip-slot-item">Vacío</span>
-                </div>
-              </div>
-              <div class="muted" style="margin-top:6px; font-size:11px; text-align:center;">
-                Pulsa en un espacio equipado del cuerpo para devolverlo a la mochila.
-              </div>
-            </div>
-          </div>
-
-          <div class="shop-box">
-            <div class="muted" style="font-size:12px;">
-              <strong>Comercio de rol:</strong> para comprar equipo o vender sobrantes al elfo/PNJ, entra en el <strong>Mercado de Villarobledal</strong> (casilla <strong>(11, 8)</strong> en Villa Robledal) y pulsa <strong>«Actuar en este punto»</strong>.
-            </div>
-            <div id="msgComercio" class="muted" style="margin-top:4px; font-size:12px;"></div>
-          </div>
-        </div>
+    <!-- CIERRE INFERIOR: Pistas del Elfito -->
+    <div class="elfito-footer-box">
+      <strong>Pistas del Elfito</strong>
+      <div class="muted" style="margin-top:4px;">
+        • En <strong>Villa Robledal</strong> la casilla <strong>[C]</strong> es la cantina: descansar cura y da buen rollo (y en <strong>(11, 8)</strong> tienes el Mercado para comprar equipo o vender botín).<br/>
+        • Al pisar un portal <strong>[P]</strong> (como en <strong>(11, 0)</strong> hacia Dunas o <strong>(19, 10)</strong> hacia el Bosque) puedes ver su escena y pulsar <strong>«Atravesar portal»</strong>; al cruzar aparecerás exactamente en la casilla del portal de destino.<br/>
+        • En <strong>Villa Robledal</strong> estás protegido (sin encuentros aleatorios al moverte).<br/>
+        • Al salir a zonas hostiles (<strong>Bosque</strong> o <strong>Dunas</strong>), caminar tiene un porcentaje moderado de encuentro; si quieres forzar un combate directo en tu posición, pulsa <strong>«Explorar»</strong>.
+      </div>
     </div>
   </div>
 
@@ -2308,6 +2387,7 @@
       }
       tbody.innerHTML = html;
       poblarSelectorEnemigosAdmin();
+      actualizarBadgesDrawers();
     }
 
     function poblarSelectorEnemigosAdmin() {
@@ -2979,12 +3059,71 @@
       modal.classList.remove("hidden");
     }
 
+    var drawerDerechoActivo = "mochila"; // "mochila" | "bestiario" | null
+
+    function toggleDrawerDerecho(cual) {
+      if (cual === null || drawerDerechoActivo === cual) {
+        drawerDerechoActivo = null;
+      } else {
+        drawerDerechoActivo = cual;
+      }
+      aplicarEstadoDrawerDerecho();
+    }
+
+    function abrirDrawerDerecho(cual) {
+      drawerDerechoActivo = cual;
+      aplicarEstadoDrawerDerecho();
+    }
+
+    function aplicarEstadoDrawerDerecho() {
+      var panM = document.getElementById("panelMochilaDrawer");
+      var panB = document.getElementById("panelBestiario");
+      var btnM = document.getElementById("btnDrawer-mochila");
+      var btnB = document.getElementById("btnDrawer-bestiario");
+      var subM = document.getElementById("subDrawerMochila");
+      var subB = document.getElementById("subDrawerBestiario");
+
+      if (panM) panM.classList.toggle("hidden", drawerDerechoActivo !== "mochila");
+      if (panB) panB.classList.toggle("hidden", drawerDerechoActivo !== "bestiario");
+      if (btnM) btnM.className = "drawer-toggle-btn" + (drawerDerechoActivo === "mochila" ? " active" : "");
+      if (btnB) btnB.className = "drawer-toggle-btn" + (drawerDerechoActivo === "bestiario" ? " active" : "");
+      if (subM) subM.textContent = drawerDerechoActivo === "mochila" ? "Desplegado · Haz clic para plegar" : "Pulsa para ver objetos y equipo";
+      if (subB) subB.textContent = drawerDerechoActivo === "bestiario" ? "Desplegado · Haz clic para plegar" : "Pulsa para ver enemigos y drops";
+    }
+
+    function actualizarBadgesDrawers() {
+      var badgeM = document.getElementById("badgeDrawerMochila");
+      if (badgeM) {
+        var totalObj = Array.isArray(yo.mochila) ? yo.mochila.length : 0;
+        var eqCnt = 0;
+        if (yo.equipo && typeof yo.equipo === "object") {
+          Object.keys(yo.equipo).forEach(function(k) { if (yo.equipo[k]) eqCnt++; });
+        }
+        badgeM.textContent = totalObj + " obj · " + eqCnt + "/6";
+      }
+      var badgeB = document.getElementById("badgeDrawerBestiario");
+      if (badgeB) {
+        var totalEn = 0;
+        var descEn = 0;
+        ["bosque", "dunas"].forEach(function(zk) {
+          var l = obtenerEnemigosZona(zk);
+          totalEn += l.length;
+          l.forEach(function(en) {
+            if (estaEnemigoDescubierto(en.id) || esPerfilAdminAutorizado()) descEn++;
+          });
+        });
+        badgeB.textContent = descEn + "/" + totalEn;
+      }
+    }
+
     function cerrarResumenCombate() {
       var modal = document.getElementById("combatSummaryModal");
       if (modal) modal.classList.add("hidden");
+      abrirDrawerDerecho("mochila");
       pintarTodo();
       guardarPartida();
     }
+
 
     var NIVEL_MAX = 100;
     var PUNTOS_POR_NIVEL = 10;
@@ -3753,6 +3892,7 @@
           '</div>';
       }
       listEl.innerHTML = html;
+      actualizarBadgesDrawers();
     }
 
     // =========================================================================
@@ -4552,6 +4692,7 @@
       pintarFichaRPG();
       pintarTablaBestiario();
       pintarMochilaYCuerpo();
+      aplicarEstadoDrawerDerecho();
       renderizarChat();
     }
 
