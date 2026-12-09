@@ -899,6 +899,37 @@
       background: #0b1019 !important;
       opacity: 0.85;
     }
+    .drawer-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 14, 0.84);
+      z-index: 9995;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .drawer-modal-window {
+      width: 100%;
+      max-width: 780px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: #141d2c;
+      border: 2px solid #38bdf8;
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.8);
+    }
+    .drawer-modal-window > .bestiary-panel,
+    .drawer-modal-window > .subbox {
+      margin-top: 0;
+      background: transparent;
+      border: none;
+      padding: 0;
+    }
+    .middle-hub-row.single-panel {
+      grid-template-columns: 1fr;
+    }
     .enemy-editor-box {
       border-top: 1px solid #2b3954;
       margin-top: 10px;
@@ -1042,12 +1073,22 @@
           <div id="n2Detalle" class="muted">Haz clic en una casilla o usa los botones para moverte</div>
           <div id="n2JugadoresZona" class="muted" style="font-size:12px; color:#7dd3fc; margin-top:4px;">Jugadores en esta zona: solo tú por ahora</div>
         </div>
-        <div class="row">
-          <button type="button" onclick="moverA(yo.x, yo.y - 1)">Norte</button>
-          <button type="button" onclick="moverA(yo.x, yo.y + 1)">Sur</button>
-          <button type="button" onclick="moverA(yo.x - 1, yo.y)">Oeste</button>
-          <button type="button" onclick="moverA(yo.x + 1, yo.y)">Este</button>
-          <button id="tab2" class="main" type="button" onclick="mostrarNivel(2)">Vista Mapa</button>
+        <div class="quick-drawer-bar" style="margin-top:8px;">
+          <button id="btnDrawer-mochila" class="drawer-toggle-btn" type="button" onclick="toggleDrawerDerecho('mochila')">
+            <span class="drawer-toggle-head">
+              <span>Mochila y Equipo</span>
+              <span id="badgeDrawerMochila" class="pill">3 obj · 0/6</span>
+            </span>
+            <span id="subDrawerMochila" class="drawer-toggle-sub">Abrir ventana central</span>
+          </button>
+
+          <button id="btnDrawer-bestiario" class="drawer-toggle-btn" type="button" onclick="toggleDrawerDerecho('bestiario')">
+            <span class="drawer-toggle-head">
+              <span>Bestiario y Drops</span>
+              <span id="badgeDrawerBestiario" class="pill">0/3</span>
+            </span>
+            <span id="subDrawerBestiario" class="drawer-toggle-sub">Abrir ventana central</span>
+          </button>
         </div>
       </div>
     </div>
@@ -1219,7 +1260,7 @@
         </div>
 
     <!-- FRANJA 2: Ficha de Personaje (Izquierda) y Accesos Desplegables Mochila/Bestiario (Derecha, debajo del mapa) -->
-    <div class="middle-hub-row">
+    <div class="middle-hub-row single-panel">
       <div id="panelFicha" class="ficha-panel">
           <div class="row" style="justify-content:space-between;">
             <div>
@@ -1310,31 +1351,31 @@
           <div id="msgFicha" class="muted" style="margin-top:4px; font-size:12px;"></div>
         </div>
 
-      <div class="quick-drawer-col">
-        <div class="quick-drawer-bar">
-          <button id="btnDrawer-mochila" class="drawer-toggle-btn active" type="button" onclick="toggleDrawerDerecho('mochila')">
-            <span class="drawer-toggle-head">
-              <span>Mochila y Equipo</span>
-              <span id="badgeDrawerMochila" class="pill">3 obj · 0/6</span>
-            </span>
-            <span id="subDrawerMochila" class="drawer-toggle-sub">Desplegado · Equipar o absorber drops</span>
-          </button>
+    </div>
 
-          <button id="btnDrawer-bestiario" class="drawer-toggle-btn" type="button" onclick="toggleDrawerDerecho('bestiario')">
-            <span class="drawer-toggle-head">
-              <span>Bestiario y Drops</span>
-              <span id="badgeDrawerBestiario" class="pill">0/3</span>
-            </span>
-            <span id="subDrawerBestiario" class="drawer-toggle-sub">Pulsa para desplegar tabla de enemigos</span>
-          </button>
+    <!-- CIERRE INFERIOR: Pistas del Elfito -->
+    <div class="elfito-footer-box">
+      <strong>Pistas del Elfito</strong>
+      <div class="muted" style="margin-top:4px;">
+        • En <strong>Villa Robledal</strong> la casilla <strong>[C]</strong> es la cantina: descansar cura y da buen rollo (y en <strong>(11, 8)</strong> tienes el Mercado para comprar equipo o vender botín).<br/>
+        • Al pisar un portal <strong>[P]</strong> (como en <strong>(11, 0)</strong> hacia Dunas o <strong>(19, 10)</strong> hacia el Bosque) puedes ver su escena y pulsar <strong>«Atravesar portal»</strong>; al cruzar aparecerás exactamente en la casilla del portal de destino.<br/>
+        • En <strong>Villa Robledal</strong> estás protegido (sin encuentros aleatorios al moverte).<br/>
+        • Al salir a zonas hostiles (<strong>Bosque</strong> o <strong>Dunas</strong>), caminar tiene un porcentaje moderado de encuentro; si quieres forzar un combate directo en tu posición, pulsa <strong>«Explorar»</strong>.
+      </div>
+    </div>
+  </div>
+
+  <!-- VENTANA MODAL CENTRADA: MOCHILA / BESTIARIO -->
+  <div id="drawerModal" class="drawer-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="drawerModalTitulo" onclick="if(event.target===this) toggleDrawerDerecho(null);">
+    <div class="drawer-modal-window">
+      <div class="summary-header">
+        <div>
+          <span id="drawerModalBadge" class="pill">Panel rápido</span>
+          <h2 id="drawerModalTitulo" class="accent" style="margin-top:6px;">Mochila y Equipo</h2>
         </div>
-
-        <div class="drawer-panel-slot">
-          <div id="panelMochilaDrawer" class="subbox">
-            <div class="row" style="justify-content:space-between;">
-              <strong>Mochila, Equipo y Regateo / Comercio</strong>
-              <button class="mini-btn" type="button" onclick="toggleDrawerDerecho(null)" title="Plegar panel">Plegar ▲</button>
-            </div>
+        <button type="button" class="close-x-btn" onclick="toggleDrawerDerecho(null)" aria-label="Cerrar ventana" title="Cerrar (Esc)">&times;</button>
+      </div>
+<div id="panelMochilaDrawer" class="subbox">
             <div id="mochilaTxt" class="muted" style="margin:6px 0;"></div>
             <div class="inv-grid">
               <div class="inv-col-mochila">
@@ -1405,13 +1446,7 @@
           </div>
 
           <div id="panelBestiario" class="bestiary-panel hidden">
-            <div class="row" style="justify-content:space-between;">
-              <div>
-                <strong style="color:#fbbf24;">Bestiario, Tabla de XP, Drops e Infusión Elemental</strong>
-                <div class="muted" style="font-size:12px;">Al absorber/comer/infundir un drop elemental desde tu mochila, ganas resistencia permanente contra ese elemento.</div>
-              </div>
-              <button class="mini-btn" type="button" onclick="toggleDrawerDerecho(null)" title="Plegar panel">Plegar ▲</button>
-            </div>
+            <div class="muted" style="font-size:12px; margin-bottom:6px;">Al absorber/comer/infundir un drop elemental desde tu mochila, ganas resistencia permanente contra ese elemento.</div>
             <div style="overflow-x:auto;">
               <table class="bestiary-table" id="tablaEnemigosDrops">
                 <thead>
@@ -1428,20 +1463,7 @@
               </table>
             </div>
             <div id="msgAbsorcion" class="muted" style="margin-top:6px; font-size:12px;"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- CIERRE INFERIOR: Pistas del Elfito -->
-    <div class="elfito-footer-box">
-      <strong>Pistas del Elfito</strong>
-      <div class="muted" style="margin-top:4px;">
-        • En <strong>Villa Robledal</strong> la casilla <strong>[C]</strong> es la cantina: descansar cura y da buen rollo (y en <strong>(11, 8)</strong> tienes el Mercado para comprar equipo o vender botín).<br/>
-        • Al pisar un portal <strong>[P]</strong> (como en <strong>(11, 0)</strong> hacia Dunas o <strong>(19, 10)</strong> hacia el Bosque) puedes ver su escena y pulsar <strong>«Atravesar portal»</strong>; al cruzar aparecerás exactamente en la casilla del portal de destino.<br/>
-        • En <strong>Villa Robledal</strong> estás protegido (sin encuentros aleatorios al moverte).<br/>
-        • Al salir a zonas hostiles (<strong>Bosque</strong> o <strong>Dunas</strong>), caminar tiene un porcentaje moderado de encuentro; si quieres forzar un combate directo en tu posición, pulsa <strong>«Explorar»</strong>.
-      </div>
+          
     </div>
   </div>
 
@@ -2087,7 +2109,7 @@
       document.getElementById("panelN3").classList.toggle("hidden", n !== 3);
       document.getElementById("panelN4").classList.toggle("hidden", n !== 4);
       document.getElementById("tab1").className = n === 1 ? "main" : "";
-      document.getElementById("tab2").className = n === 2 ? "main" : "";
+      var t2El = document.getElementById("tab2"); if (t2El) t2El.className = n === 2 ? "main" : "";
       document.getElementById("tab3").className = n === 3 ? "main" : "";
       document.getElementById("tab4").className = n === 4 ? "main" : "";
     }
@@ -3059,7 +3081,7 @@
       modal.classList.remove("hidden");
     }
 
-    var drawerDerechoActivo = "mochila"; // "mochila" | "bestiario" | null
+    var drawerDerechoActivo = null; // "mochila" | "bestiario" | null
 
     function toggleDrawerDerecho(cual) {
       if (cual === null || drawerDerechoActivo === cual) {
@@ -3076,19 +3098,32 @@
     }
 
     function aplicarEstadoDrawerDerecho() {
+      var modal = document.getElementById("drawerModal");
       var panM = document.getElementById("panelMochilaDrawer");
       var panB = document.getElementById("panelBestiario");
       var btnM = document.getElementById("btnDrawer-mochila");
       var btnB = document.getElementById("btnDrawer-bestiario");
       var subM = document.getElementById("subDrawerMochila");
       var subB = document.getElementById("subDrawerBestiario");
+      var titEl = document.getElementById("drawerModalTitulo");
+      var badgeEl = document.getElementById("drawerModalBadge");
 
+      var abierto = drawerDerechoActivo === "mochila" || drawerDerechoActivo === "bestiario";
+      if (modal) modal.classList.toggle("hidden", !abierto);
       if (panM) panM.classList.toggle("hidden", drawerDerechoActivo !== "mochila");
       if (panB) panB.classList.toggle("hidden", drawerDerechoActivo !== "bestiario");
+
+      if (titEl) {
+        titEl.textContent = drawerDerechoActivo === "bestiario" ? "Bestiario, XP y Drops" : "Mochila y Equipo";
+      }
+      if (badgeEl) {
+        badgeEl.textContent = drawerDerechoActivo === "bestiario" ? "Enciclopedia de criaturas" : "Inventario y cuerpo";
+      }
+
       if (btnM) btnM.className = "drawer-toggle-btn" + (drawerDerechoActivo === "mochila" ? " active" : "");
       if (btnB) btnB.className = "drawer-toggle-btn" + (drawerDerechoActivo === "bestiario" ? " active" : "");
-      if (subM) subM.textContent = drawerDerechoActivo === "mochila" ? "Desplegado · Haz clic para plegar" : "Pulsa para ver objetos y equipo";
-      if (subB) subB.textContent = drawerDerechoActivo === "bestiario" ? "Desplegado · Haz clic para plegar" : "Pulsa para ver enemigos y drops";
+      if (subM) subM.textContent = drawerDerechoActivo === "mochila" ? "Abierto en ventana central" : "Abrir ventana central";
+      if (subB) subB.textContent = drawerDerechoActivo === "bestiario" ? "Abierto en ventana central" : "Abrir ventana central";
     }
 
     function actualizarBadgesDrawers() {
@@ -4702,6 +4737,13 @@
       var tag = ev.target && ev.target.tagName ? ev.target.tagName.toLowerCase() : "";
       if (tag === "input" || tag === "textarea" || tag === "select" || ev.target.isContentEditable) return;
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+
+      if (ev.key === "Escape" && drawerDerechoActivo) {
+        ev.preventDefault();
+        toggleDrawerDerecho(null);
+        return;
+      }
+      if (drawerDerechoActivo) return;
 
       var k = (ev.key || "").toLowerCase();
       if (k === "w" || ev.key === "ArrowUp") {
