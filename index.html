@@ -930,12 +930,92 @@
     .middle-hub-row.single-panel {
       grid-template-columns: 1fr;
     }
+    .n1-n2-row {
+      grid-template-columns: 1.55fr 0.85fr;
+    }
+    .level2-card {
+      padding: 12px;
+      min-height: 0;
+      gap: 8px;
+    }
+    .grid20 {
+      max-width: 280px;
+      padding: 4px;
+      gap: 1.5px;
+      margin: 4px auto;
+    }
+    .cell {
+      font-size: 8px;
+      border-radius: 2px;
+    }
+    .scene-3d-wrap {
+      position: relative;
+      width: 100%;
+      height: 270px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #3b5278;
+      background: #080d16;
+      margin-top: 8px;
+    }
+    .scene-3d-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .scene-3d-hud {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      right: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      font-size: 11px;
+    }
+    .scene-3d-chip {
+      background: rgba(9, 14, 24, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #e2e8f0;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      backdrop-filter: blur(4px);
+    }
+    .scene-3d-controls-bar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .scene-3d-fallback {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      text-align: center;
+      background: #0b111c;
+    }
     .enemy-editor-box {
       border-top: 1px solid #2b3954;
       margin-top: 10px;
       padding-top: 10px;
     }
   </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+    }
+  }
+  </script>
 </head>
 <body>
   <!-- LOGIN -->
@@ -945,7 +1025,7 @@
         <h1 class="accent">ElSaltoMMO</h1>
         <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
       </div>
-      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.46</span>
+      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.47 3D</span>
     </div>
 
     <div class="row" style="margin:14px 0;">
@@ -1024,16 +1104,32 @@
       <div class="top-left-stack">
       <div id="nivel1Box" class="level1-banner">
         <div>
-          <div class="muted" style="text-transform:uppercase; font-size:11px; letter-spacing:1px;">Punto Concreto (Camino / Casa / Bosque)</div>
+          <div class="row" style="justify-content:space-between;">
+            <span class="muted" style="text-transform:uppercase; font-size:11px; letter-spacing:1px;">Vista 3D · Nivel 1 desde tu posición</span>
+            <span id="n1RumboBadge" class="pill">Rumbo: Norte</span>
+          </div>
           <div id="n1Codigo" class="level1-code">Camino</div>
           <div id="n1Detalle" class="level1-sub">Villa Robledal · Sendero principal del pueblo</div>
-          <div class="scene-art-frame">
-            <div id="n1ArtPreview" class="scene-art-thumb"></div>
-            <div>
-              <div id="n1ArtTitulo" style="font-weight:700; font-size:13px; color:#fde68a;">Dibujo genérico: Camino</div>
-              <div id="n1ArtClave" class="muted" style="font-size:11px;">Fuente: genérica (camino) · Sin gastar BD</div>
-              <p id="n1PuntoDesc" class="muted" style="margin:4px 0 0 0; font-size:12px;">Representa el punto exacto donde estas dentro de la cuadricula 20x20.</p>
+
+          <div id="vista3dContainer" class="scene-3d-wrap">
+            <canvas id="vista3dCanvas" class="scene-3d-canvas"></canvas>
+            <div class="scene-3d-hud">
+              <span id="hud3dCoords" class="scene-3d-chip">Pos (10, 10)</span>
+              <span id="hud3dFrente" class="scene-3d-chip">Frente: --</span>
             </div>
+            <div id="vista3dFallback" class="scene-3d-fallback hidden">
+              <div id="n1ArtPreview" class="scene-art-thumb" style="margin-bottom:8px;"></div>
+              <div id="n1ArtTitulo" style="font-weight:700; font-size:13px; color:#fde68a;">Dibujo genérico: Camino</div>
+              <div id="n1ArtClave" class="muted" style="font-size:11px;">Respaldo 2D activo</div>
+            </div>
+          </div>
+          <p id="n1PuntoDesc" class="muted" style="margin:6px 0 0 0; font-size:12px;">Mundo 3D generado desde la cuadrícula 20x20 y tus ediciones.</p>
+
+          <div class="scene-3d-controls-bar">
+            <button type="button" class="mini-btn" onclick="girarCamara3D(-1)">⟲ Girar Izq (Z)</button>
+            <button type="button" class="mini-btn" onclick="girarCamara3D(1)">⟳ Girar Der (X)</button>
+            <button type="button" class="mini-btn" onclick="alternarModoCamara3D()">Cámara: <span id="lblModoCam3D">Primera Persona</span></button>
+            <button type="button" class="mini-btn" onclick="centrarCamara3D()">Centrar</button>
           </div>
         </div>
         <div class="row">
@@ -4729,6 +4825,9 @@
       pintarMochilaYCuerpo();
       aplicarEstadoDrawerDerecho();
       renderizarChat();
+      if (typeof window.actualizarVista3DDesdeJuego === "function") {
+        window.actualizarVista3DDesdeJuego();
+      }
     }
 
     document.addEventListener("keydown", function(ev) {
@@ -4764,8 +4863,284 @@
       } else if (k === "e") {
         ev.preventDefault();
         moverA(yo.x + 1, yo.y - 1);
+      } else if (k === "z") {
+        ev.preventDefault();
+        if (typeof window.girarCamara3D === "function") window.girarCamara3D(-1);
+      } else if (k === "x") {
+        ev.preventDefault();
+        if (typeof window.girarCamara3D === "function") window.girarCamara3D(1);
       }
     });
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+
+    const DIRS = [
+      { nombre: "Norte", dx: 0, dy: -1, yaw: 0 },
+      { nombre: "Este",  dx: 1, dy: 0,  yaw: -Math.PI / 2 },
+      { nombre: "Sur",   dx: 0, dy: 1,  yaw: Math.PI },
+      { nombre: "Oeste", dx: -1, dy: 0, yaw: Math.PI / 2 }
+    ];
+
+    let rumboIdx = 0;
+    let modoCamara = "fpv"; // "fpv" | "elevada"
+    let renderer = null;
+    let scene = null;
+    let camera = null;
+    let worldGroup = null;
+    let rafId = null;
+    let webglDisponible = false;
+
+    const geomCache = {
+      tile: new THREE.BoxGeometry(0.94, 0.14, 0.94),
+      wall: new THREE.BoxGeometry(0.92, 1.45, 0.92),
+      stone: new THREE.DodecahedronGeometry(0.42, 0),
+      trunk: new THREE.CylinderGeometry(0.11, 0.15, 0.65, 7),
+      foliage: new THREE.ConeGeometry(0.48, 1.15, 7),
+      houseBody: new THREE.BoxGeometry(0.88, 0.85, 0.88),
+      houseRoof: new THREE.ConeGeometry(0.72, 0.55, 4),
+      door: new THREE.BoxGeometry(0.24, 0.46, 0.08),
+      portal: new THREE.TorusGeometry(0.36, 0.07, 10, 22),
+      playerMarker: new THREE.ConeGeometry(0.24, 0.65, 8),
+      otherPlayer: new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.18, 0.45, 4, 8) : new THREE.CylinderGeometry(0.18, 0.18, 0.75, 8)
+    };
+
+    const matCache = {
+      grass: new THREE.MeshStandardMaterial({ color: 0x1b4332, roughness: 0.9 }),
+      path: new THREE.MeshStandardMaterial({ color: 0xb08948, roughness: 0.85 }),
+      sand: new THREE.MeshStandardMaterial({ color: 0xd4a338, roughness: 0.92 }),
+      wall: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.75 }),
+      stone: new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 }),
+      trunk: new THREE.MeshStandardMaterial({ color: 0x6b3e26, roughness: 0.9 }),
+      foliage: new THREE.MeshStandardMaterial({ color: 0x2d6a4f, roughness: 0.8 }),
+      houseBody: new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.78 }),
+      houseRoof: new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.7 }),
+      door: new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0x451a03, roughness: 0.5 }),
+      portal: new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x6b21a8, roughness: 0.3 }),
+      me: new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0x78350f, roughness: 0.4 }),
+      other: new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, roughness: 0.4 })
+    };
+
+    function init3D() {
+      const canvas = document.getElementById("vista3dCanvas");
+      const wrap = document.getElementById("vista3dContainer");
+      const fallback = document.getElementById("vista3dFallback");
+      if (!canvas || !wrap) return;
+
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "default" });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        scene = new THREE.Scene();
+        worldGroup = new THREE.Group();
+        scene.add(worldGroup);
+
+        camera = new THREE.PerspectiveCamera(62, Math.max(1, wrap.clientWidth) / Math.max(1, wrap.clientHeight), 0.1, 45);
+
+        const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 1.05);
+        scene.add(hemi);
+        const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+        dirLight.position.set(14, 22, 12);
+        scene.add(dirLight);
+
+        webglDisponible = true;
+        if (fallback) fallback.classList.add("hidden");
+        resize3D();
+        window.addEventListener("resize", resize3D);
+        animar3D();
+      } catch (err) {
+        webglDisponible = false;
+        if (fallback) fallback.classList.remove("hidden");
+      }
+    }
+
+    function resize3D() {
+      const wrap = document.getElementById("vista3dContainer");
+      if (!renderer || !camera || !wrap) return;
+      const w = Math.max(1, wrap.clientWidth);
+      const h = Math.max(1, wrap.clientHeight);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+
+    function limpiarGrupo3D() {
+      if (!worldGroup) return;
+      while (worldGroup.children.length > 0) {
+        const ch = worldGroup.children[0];
+        worldGroup.remove(ch);
+      }
+    }
+
+    function colorAmbienteZona(zonaId) {
+      if (zonaId === "dunas") return { bg: 0x2b1e0e, fog: 0x2b1e0e };
+      if (zonaId === "bosque") return { bg: 0x0b1d14, fog: 0x0b1d14 };
+      return { bg: 0x101c2e, fog: 0x101c2e };
+    }
+
+    function reconstruirEscena3D() {
+      if (!webglDisponible || !scene || !worldGroup || !window.yo || typeof window.tipoCasilla !== "function") return;
+
+      const zId = window.yo.zona || "villa";
+      const amb = colorAmbienteZona(zId);
+      scene.background = new THREE.Color(amb.bg);
+      scene.fog = new THREE.Fog(amb.fog, 5, 22);
+
+      limpiarGrupo3D();
+
+      const px = Math.max(0, Math.min(19, window.yo.x || 0));
+      const py = Math.max(0, Math.min(19, window.yo.y || 0));
+      const radio = 6;
+      const minX = Math.max(0, px - radio);
+      const maxX = Math.min(19, px + radio);
+      const minY = Math.max(0, py - radio);
+      const maxY = Math.min(19, py + radio);
+
+      for (let y = minY; y <= maxY; y++) {
+        for (let x = minX; x <= maxX; x++) {
+          const t = window.tipoCasilla(zId, x, y);
+          const wx = x - 10;
+          const wz = y - 10;
+
+          const tileMat = (t === "path") ? matCache.path : ((t === "sand" || zId === "dunas") ? matCache.sand : matCache.grass);
+          const tileMesh = new THREE.Mesh(geomCache.tile, tileMat);
+          tileMesh.position.set(wx, -0.07, wz);
+          worldGroup.add(tileMesh);
+
+          if (t === "wall") {
+            const m = new THREE.Mesh(geomCache.wall, matCache.wall);
+            m.position.set(wx, 0.72, wz);
+            worldGroup.add(m);
+          } else if (t === "stone") {
+            const s = new THREE.Mesh(geomCache.stone, matCache.stone);
+            s.position.set(wx, 0.34, wz);
+            worldGroup.add(s);
+          } else if (t === "tree") {
+            const trunk = new THREE.Mesh(geomCache.trunk, matCache.trunk);
+            trunk.position.set(wx, 0.32, wz);
+            const fol = new THREE.Mesh(geomCache.foliage, matCache.foliage);
+            fol.position.set(wx, 1.05, wz);
+            worldGroup.add(trunk, fol);
+          } else if (t === "cantina") {
+            const body = new THREE.Mesh(geomCache.houseBody, matCache.houseBody);
+            body.position.set(wx, 0.42, wz);
+            const roof = new THREE.Mesh(geomCache.houseRoof, matCache.houseRoof);
+            roof.position.set(wx, 1.12, wz);
+            roof.rotation.y = Math.PI / 4;
+            worldGroup.add(body, roof);
+
+            if (typeof window.puertaDeCasa === "function") {
+              const pDir = window.puertaDeCasa(zId, x, y);
+              const door = new THREE.Mesh(geomCache.door, matCache.door);
+              if (pDir === "norte") door.position.set(wx, 0.24, wz - 0.45);
+              else if (pDir === "sur") door.position.set(wx, 0.24, wz + 0.45);
+              else if (pDir === "este") { door.rotation.y = Math.PI / 2; door.position.set(wx + 0.45, 0.24, wz); }
+              else { door.rotation.y = Math.PI / 2; door.position.set(wx - 0.45, 0.24, wz); }
+              worldGroup.add(door);
+            }
+          } else if (t === "portal") {
+            const ring = new THREE.Mesh(geomCache.portal, matCache.portal);
+            ring.position.set(wx, 0.55, wz);
+            ring.name = "portalRing";
+            worldGroup.add(ring);
+          }
+        }
+      }
+
+      // Marcador direccional del jugador
+      const dirInfo = DIRS[rumboIdx] || DIRS[0];
+      const playerWx = px - 10;
+      const playerWz = py - 10;
+      const marker = new THREE.Mesh(geomCache.playerMarker, matCache.me);
+      marker.position.set(playerWx, 0.35, playerWz);
+      marker.rotation.x = Math.PI / 2;
+      marker.rotation.z = dirInfo.yaw;
+      worldGroup.add(marker);
+
+      // Otros jugadores visibles en la misma zona
+      if (typeof window.obtenerOtrosEnZona === "function") {
+        const otros = window.obtenerOtrosEnZona(zId) || [];
+        otros.forEach((op) => {
+          if (typeof op.x === "number" && typeof op.y === "number") {
+            const om = new THREE.Mesh(geomCache.otherPlayer, matCache.other);
+            om.position.set(op.x - 10, 0.42, op.y - 10);
+            worldGroup.add(om);
+          }
+        });
+      }
+
+      if (modoCamara === "fpv") {
+        camera.position.set(playerWx - dirInfo.dx * 0.25, 1.35, playerWz - dirInfo.dy * 0.25);
+        camera.lookAt(playerWx + dirInfo.dx * 3.5, 0.95, playerWz + dirInfo.dy * 3.5);
+      } else {
+        camera.position.set(playerWx - dirInfo.dx * 2.8, 4.2, playerWz - dirInfo.dy * 2.8);
+        camera.lookAt(playerWx + dirInfo.dx * 1.4, 0.3, playerWz + dirInfo.dy * 1.4);
+      }
+
+      actualizarHud3D(px, py, zId, dirInfo);
+    }
+
+    function actualizarHud3D(px, py, zId, dirInfo) {
+      const rumboEl = document.getElementById("n1RumboBadge");
+      const coordsEl = document.getElementById("hud3dCoords");
+      const frenteEl = document.getElementById("hud3dFrente");
+      const camLbl = document.getElementById("lblModoCam3D");
+      if (rumboEl) rumboEl.textContent = "Rumbo: " + dirInfo.nombre;
+      if (coordsEl) coordsEl.textContent = "Pos (" + px + ", " + py + ") · " + dirInfo.nombre;
+      if (camLbl) camLbl.textContent = modoCamara === "fpv" ? "Primera Persona" : "Semipicada";
+
+      const fx = px + dirInfo.dx;
+      const fy = py + dirInfo.dy;
+      if (frenteEl) {
+        if (fx < 0 || fx > 19 || fy < 0 || fy > 19) {
+          frenteEl.textContent = "Frente: Borde del mapa";
+        } else {
+          const ft = window.tipoCasilla(zId, fx, fy);
+          const fNom = typeof window.nombreTipoCasillaLimpio === "function" ? window.nombreTipoCasillaLimpio(zId, ft) : ft;
+          frenteEl.textContent = "Frente (" + fx + "," + fy + "): " + fNom;
+        }
+      }
+    }
+
+    function animar3D() {
+      rafId = requestAnimationFrame(animar3D);
+      if (!webglDisponible || !renderer || !scene || !camera) return;
+      const box = document.getElementById("screenJuego");
+      if (!box || box.classList.contains("hidden")) return;
+
+      if (worldGroup) {
+        const tSec = performance.now() * 0.002;
+        worldGroup.children.forEach((ch) => {
+          if (ch.name === "portalRing") {
+            ch.rotation.y = tSec;
+          }
+        });
+      }
+      renderer.render(scene, camera);
+    }
+
+    window.girarCamara3D = function(delta) {
+      rumboIdx = (rumboIdx + delta + DIRS.length) % DIRS.length;
+      reconstruirEscena3D();
+    };
+
+    window.alternarModoCamara3D = function() {
+      modoCamara = modoCamara === "fpv" ? "elevada" : "fpv";
+      reconstruirEscena3D();
+    };
+
+    window.centrarCamara3D = function() {
+      rumboIdx = 0;
+      modoCamara = "fpv";
+      reconstruirEscena3D();
+    };
+
+    window.actualizarVista3DDesdeJuego = function() {
+      if (!webglDisponible) init3D();
+      resize3D();
+      reconstruirEscena3D();
+    };
+
+    init3D();
   </script>
 </body>
 </html>
