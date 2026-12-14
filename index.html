@@ -1025,7 +1025,7 @@
         <h1 class="accent">ElSaltoMMO</h1>
         <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
       </div>
-      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.48 3D</span>
+      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.49 3D</span>
     </div>
 
     <div class="row" style="margin:14px 0;">
@@ -5033,7 +5033,7 @@
         worldGroup = new THREE.Group();
         scene.add(worldGroup);
 
-        camera = new THREE.PerspectiveCamera(60, Math.max(1, wrap.clientWidth) / Math.max(1, wrap.clientHeight), 0.08, 45);
+        camera = new THREE.PerspectiveCamera(70, Math.max(1, wrap.clientWidth) / Math.max(1, wrap.clientHeight), 0.08, 45);
 
         const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 1.05);
         scene.add(hemi);
@@ -5190,9 +5190,10 @@
       }
 
       if (modoCamara === "fpv") {
-        // Altura humana a nivel de puerta (puerta: altura 0.46, centro y=0.24, dintel y=0.47; pared casa: y=0..0.85)
-        camera.position.set(playerWx - dirInfo.dx * 0.22, 0.44, playerWz - dirInfo.dy * 0.22);
-        camera.lookAt(playerWx + dirInfo.dx * 3.5, 0.42, playerWz + dirInfo.dy * 3.5);
+        // Centrada exactamente en la baldosa (playerWx, playerWz) para pivotar sin clipping trasero
+        // Mirada ligeramente inclinada (0.48 -> 0.22) para ver el suelo de tu casilla y la siguiente
+        camera.position.set(playerWx, 0.48, playerWz);
+        camera.lookAt(playerWx + dirInfo.dx * 2.2, 0.22, playerWz + dirInfo.dy * 2.2);
       } else {
         camera.position.set(playerWx - dirInfo.dx * 2.8, 3.6, playerWz - dirInfo.dy * 2.8);
         camera.lookAt(playerWx + dirInfo.dx * 1.4, 0.35, playerWz + dirInfo.dy * 1.4);
