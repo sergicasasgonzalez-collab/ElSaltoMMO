@@ -1025,7 +1025,7 @@
         <h1 class="accent">ElSaltoMMO</h1>
         <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
       </div>
-      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.49 3D</span>
+      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.50 3D</span>
     </div>
 
     <div class="row" style="margin:14px 0;">
@@ -4069,7 +4069,7 @@
     // Guarda el archivo descargado en una carpeta "img/" junto a este HTML (ej. img/casa001.jpg)
     var IMAGENES_PUNTUALES = {
       "villa:10,10": { titulo: "Plaza del pueblo", src: "" },
-      "villa:11,8":  { titulo: "Mercado de Villarobledal", src: "" },
+      "villa:11,8":  { titulo: "Mercado de Villarobledal", src: "img/mercado001.jpg" },
       "villa:12,8":  { titulo: "Cantina del elfito (casa001)", src: "img/casa001.jpg" },
       "casa001":     { titulo: "Casa001 · Cantina con acera", src: "img/casa001.jpg" },
       "villa:19,10": { titulo: "Portal Este hacia el Bosque", src: "" },
@@ -4181,6 +4181,23 @@
     window.resolverArteCasilla = resolverArteCasilla;
 
     function obtenerVistaFrontalImagen(zId, px, py, dx, dy) {
+      // 1. Si estamos DENTRO de una casa/edificio que tiene imagen propia, la mostramos
+      var tActual = tipoCasilla(zId, px, py);
+      var codActual = obtenerCodigoEscena(zId, px, py, tActual);
+      var arteActual = resolverArteCasilla(zId, px, py, tActual, codActual);
+      if (tActual === "cantina" && arteActual && arteActual.urlImagen) {
+        return {
+          fx: px,
+          fy: py,
+          tipo: tActual,
+          codigo: codActual,
+          titulo: arteActual.titulo + " (Interior)",
+          urlImagen: arteActual.urlImagen,
+          esInterior: true
+        };
+      }
+
+      // 2. Si no, comprobamos la casilla de ENFRENTE
       var fx = px + dx;
       var fy = py + dy;
       if (fx < 0 || fx > 19 || fy < 0 || fy > 19) return null;
@@ -4189,11 +4206,10 @@
       var fArte = resolverArteCasilla(zId, fx, fy, ft, fCodigo);
       if (!fArte || !fArte.urlImagen) return null;
 
-      // Si es una casa, comprobamos si estamos frente a su puerta (o si se mira de frente)
+      // Si es una casa, solo se muestra la fachada frontal cuando estamos frente a su puerta
       if (ft === "cantina") {
         var pDir = puertaDeCasa(zId, fx, fy);
         var vP = vectorPuerta(pDir);
-        // La puerta apunta hacia (fx + vP[0], fy + vP[1]). El jugador está frente a la fachada si está en esa casilla.
         if (px !== fx + vP[0] || py !== fy + vP[1]) {
           return null;
         }
@@ -4204,7 +4220,8 @@
         tipo: ft,
         codigo: fCodigo,
         titulo: fArte.titulo,
-        urlImagen: fArte.urlImagen
+        urlImagen: fArte.urlImagen,
+        esInterior: false
       };
     }
     window.obtenerVistaFrontalImagen = obtenerVistaFrontalImagen;
@@ -5250,7 +5267,11 @@
             frenteImg.src = vistaFrontal.urlImagen;
           }
           if (frenteTit) frenteTit.textContent = vistaFrontal.titulo;
-          if (frenteSub) frenteSub.textContent = "Casilla (" + vistaFrontal.fx + ", " + vistaFrontal.fy + ") · Pulsa W o Arriba para entrar";
+          if (frenteSub) {
+            frenteSub.textContent = vistaFrontal.esInterior
+              ? ("Estás dentro (" + vistaFrontal.fx + ", " + vistaFrontal.fy + ") · Pulsa S o Abajo para salir")
+              : ("Casilla (" + vistaFrontal.fx + ", " + vistaFrontal.fy + ") · Pulsa W o Arriba para entrar");
+          }
           frenteWrap.classList.remove("hidden");
         } else {
           frenteWrap.classList.add("hidden");
