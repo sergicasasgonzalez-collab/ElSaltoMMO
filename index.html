@@ -5069,15 +5069,17 @@
         }
       }
 
-      // Marcador direccional del jugador
+      // Marcador direccional del jugador (oculto en primera persona para no obstruir la vista)
       const dirInfo = DIRS[rumboIdx] || DIRS[0];
       const playerWx = px - 10;
       const playerWz = py - 10;
-      const marker = new THREE.Mesh(geomCache.playerMarker, matCache.me);
-      marker.position.set(playerWx, 0.35, playerWz);
-      marker.rotation.x = Math.PI / 2;
-      marker.rotation.z = dirInfo.yaw;
-      worldGroup.add(marker);
+      if (modoCamara !== "fpv") {
+        const marker = new THREE.Mesh(geomCache.playerMarker, matCache.me);
+        marker.position.set(playerWx, 0.35, playerWz);
+        marker.rotation.x = Math.PI / 2;
+        marker.rotation.z = dirInfo.yaw;
+        worldGroup.add(marker);
+      }
 
       // Otros jugadores visibles en la misma zona
       if (typeof window.obtenerOtrosEnZona === "function") {
