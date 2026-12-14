@@ -5033,7 +5033,7 @@
         worldGroup = new THREE.Group();
         scene.add(worldGroup);
 
-        camera = new THREE.PerspectiveCamera(70, Math.max(1, wrap.clientWidth) / Math.max(1, wrap.clientHeight), 0.08, 45);
+        camera = new THREE.PerspectiveCamera(52, Math.max(1, wrap.clientWidth) / Math.max(1, wrap.clientHeight), 0.08, 45);
 
         const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 1.05);
         scene.add(hemi);
@@ -5190,10 +5190,18 @@
       }
 
       if (modoCamara === "fpv") {
-        // Centrada exactamente en la baldosa (playerWx, playerWz) para pivotar sin clipping trasero
-        // Mirada ligeramente inclinada (0.48 -> 0.22) para ver el suelo de tu casilla y la siguiente
-        camera.position.set(playerWx, 0.48, playerWz);
-        camera.lookAt(playerWx + dirInfo.dx * 2.2, 0.22, playerWz + dirInfo.dy * 2.2);
+        // Retrasada 0.38 unidades hacia el borde trasero de la casilla actual (cada baldosa mide 1.0 x 1.0)
+        // y ligeramente elevada (0.62 -> 0.15) para ver la mitad delantera de tu propia casilla
+        camera.position.set(
+          playerWx - dirInfo.dx * 0.38,
+          0.62,
+          playerWz - dirInfo.dy * 0.38
+        );
+        camera.lookAt(
+          playerWx + dirInfo.dx * 1.8,
+          0.15,
+          playerWz + dirInfo.dy * 1.8
+        );
       } else {
         camera.position.set(playerWx - dirInfo.dx * 2.8, 3.6, playerWz - dirInfo.dy * 2.8);
         camera.lookAt(playerWx + dirInfo.dx * 1.4, 0.35, playerWz + dirInfo.dy * 1.4);
