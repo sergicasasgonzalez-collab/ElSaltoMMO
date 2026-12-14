@@ -1025,7 +1025,7 @@
         <h1 class="accent">ElSaltoMMO</h1>
         <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
       </div>
-      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.47.3 3D</span>
+      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.48 3D</span>
     </div>
 
     <div class="row" style="margin:14px 0;">
@@ -1113,7 +1113,17 @@
 
           <div id="vista3dContainer" class="scene-3d-wrap">
             <canvas id="vista3dCanvas" class="scene-3d-canvas"></canvas>
-            <div class="scene-3d-hud">
+            <div id="vista3dImagenFrente" class="hidden" style="position:absolute; inset:0; z-index:4; background:#090d16; display:flex; align-items:center; justify-content:center;">
+              <img id="vista3dImagenFrenteImg" src="" alt="" style="width:100%; height:100%; object-fit:cover; display:block;" />
+              <div style="position:absolute; bottom:0; left:0; right:0; background:linear-gradient(to top, rgba(6,10,18,0.92), rgba(6,10,18,0)); padding:10px 12px; display:flex; justify-content:space-between; align-items:flex-end; gap:8px;">
+                <div>
+                  <div id="vista3dImagenFrenteTitulo" style="font-weight:800; font-size:13px; color:#fde68a;"></div>
+                  <div id="vista3dImagenFrenteSub" class="muted" style="font-size:11px;"></div>
+                </div>
+                <span class="pill" style="border-color:#f59e0b; color:#fde68a; background:rgba(15,23,42,0.85);">Vista frontal</span>
+              </div>
+            </div>
+            <div class="scene-3d-hud" style="z-index:5;">
               <span id="hud3dCoords" class="scene-3d-chip">Pos (10, 10)</span>
               <span id="hud3dFrente" class="scene-3d-chip">Frente: --</span>
             </div>
@@ -4168,6 +4178,37 @@
       };
     }
 
+    window.resolverArteCasilla = resolverArteCasilla;
+
+    function obtenerVistaFrontalImagen(zId, px, py, dx, dy) {
+      var fx = px + dx;
+      var fy = py + dy;
+      if (fx < 0 || fx > 19 || fy < 0 || fy > 19) return null;
+      var ft = tipoCasilla(zId, fx, fy);
+      var fCodigo = obtenerCodigoEscena(zId, fx, fy, ft);
+      var fArte = resolverArteCasilla(zId, fx, fy, ft, fCodigo);
+      if (!fArte || !fArte.urlImagen) return null;
+
+      // Si es una casa, comprobamos si estamos frente a su puerta (o si se mira de frente)
+      if (ft === "cantina") {
+        var pDir = puertaDeCasa(zId, fx, fy);
+        var vP = vectorPuerta(pDir);
+        // La puerta apunta hacia (fx + vP[0], fy + vP[1]). El jugador está frente a la fachada si está en esa casilla.
+        if (px !== fx + vP[0] || py !== fy + vP[1]) {
+          return null;
+        }
+      }
+      return {
+        fx: fx,
+        fy: fy,
+        tipo: ft,
+        codigo: fCodigo,
+        titulo: fArte.titulo,
+        urlImagen: fArte.urlImagen
+      };
+    }
+    window.obtenerVistaFrontalImagen = obtenerVistaFrontalImagen;
+
     function actualizarArteNivel1(arte) {
       var prevEl = document.getElementById("n1ArtPreview");
       var titEl = document.getElementById("n1ArtTitulo");
@@ -4934,6 +4975,7 @@
       foliage: new THREE.ConeGeometry(0.48, 1.15, 7),
       houseBody: new THREE.BoxGeometry(0.88, 0.85, 0.88),
       houseRoof: new THREE.ConeGeometry(0.72, 0.55, 4),
+      facadePlane: new THREE.PlaneGeometry(0.86, 0.84),
       door: new THREE.BoxGeometry(0.24, 0.46, 0.08),
       portal: new THREE.TorusGeometry(0.36, 0.07, 10, 22),
       playerMarker: new THREE.ConeGeometry(0.24, 0.65, 8),
@@ -4955,6 +4997,28 @@
       me: new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0x78350f, roughness: 0.4 }),
       other: new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, roughness: 0.4 })
     };
+
+    const textureLoader3D = new THREE.TextureLoader();
+    const textureCache3D = {};
+
+    function obtenerTexturaCasilla3D(url) {
+      if (!url) return null;
+      if (textureCache3D[url] !== undefined) return textureCache3D[url];
+      textureCache3D[url] = null;
+      textureLoader3D.load(
+        url,
+        (tex) => {
+          tex.colorSpace = THREE.SRGBColorSpace;
+          textureCache3D[url] = tex;
+          reconstruirEscena3D();
+        },
+        undefined,
+        () => {
+          textureCache3D[url] = null;
+        }
+      );
+      return null;
+    }
 
     function init3D() {
       const canvas = document.getElementById("vista3dCanvas");
@@ -5063,8 +5127,28 @@
             roof.rotation.y = Math.PI / 4;
             worldGroup.add(body, roof);
 
-            if (typeof window.puertaDeCasa === "function") {
-              const pDir = window.puertaDeCasa(zId, x, y);
+            const pDir = typeof window.puertaDeCasa === "function" ? window.puertaDeCasa(zId, x, y) : "sur";
+            const codCasa = typeof window.obtenerCodigoEscena === "function" ? window.obtenerCodigoEscena(zId, x, y, t) : "casa001";
+            const arteCasa = typeof window.resolverArteCasilla === "function" ? window.resolverArteCasilla(zId, x, y, t, codCasa) : null;
+            const texCasa = (arteCasa && arteCasa.urlImagen) ? obtenerTexturaCasilla3D(arteCasa.urlImagen) : null;
+
+            if (texCasa) {
+              const facadeMat = new THREE.MeshBasicMaterial({ map: texCasa });
+              const facadeMesh = new THREE.Mesh(geomCache.facadePlane, facadeMat);
+              if (pDir === "norte") {
+                facadeMesh.position.set(wx, 0.43, wz - 0.452);
+                facadeMesh.rotation.y = Math.PI;
+              } else if (pDir === "sur") {
+                facadeMesh.position.set(wx, 0.43, wz + 0.452);
+              } else if (pDir === "este") {
+                facadeMesh.position.set(wx + 0.452, 0.43, wz);
+                facadeMesh.rotation.y = Math.PI / 2;
+              } else {
+                facadeMesh.position.set(wx - 0.452, 0.43, wz);
+                facadeMesh.rotation.y = -Math.PI / 2;
+              }
+              worldGroup.add(facadeMesh);
+            } else {
               const door = new THREE.Mesh(geomCache.door, matCache.door);
               if (pDir === "norte") door.position.set(wx, 0.24, wz - 0.45);
               else if (pDir === "sur") door.position.set(wx, 0.24, wz + 0.45);
@@ -5128,13 +5212,39 @@
 
       const fx = px + dirInfo.dx;
       const fy = py + dirInfo.dy;
+      const frenteWrap = document.getElementById("vista3dImagenFrente");
+      const frenteImg = document.getElementById("vista3dImagenFrenteImg");
+      const frenteTit = document.getElementById("vista3dImagenFrenteTitulo");
+      const frenteSub = document.getElementById("vista3dImagenFrenteSub");
+
       if (frenteEl) {
         if (fx < 0 || fx > 19 || fy < 0 || fy > 19) {
           frenteEl.textContent = "Frente: Borde del mapa";
         } else {
           const ft = window.tipoCasilla(zId, fx, fy);
-          const fNom = typeof window.nombreTipoCasillaLimpio === "function" ? window.nombreTipoCasillaLimpio(zId, ft) : ft;
+          const fEsp = typeof window.obtenerNombreEspecialCasilla === "function" ? window.obtenerNombreEspecialCasilla(zId, fx, fy, "") : "";
+          const fNom = fEsp || (typeof window.nombreTipoCasillaLimpio === "function" ? window.nombreTipoCasillaLimpio(zId, ft) : ft);
           frenteEl.textContent = "Frente (" + fx + "," + fy + "): " + fNom;
+        }
+      }
+
+      const vistaFrontal = (modoCamara === "fpv" && typeof window.obtenerVistaFrontalImagen === "function")
+        ? window.obtenerVistaFrontalImagen(zId, px, py, dirInfo.dx, dirInfo.dy)
+        : null;
+
+      if (frenteWrap && frenteImg) {
+        if (vistaFrontal && vistaFrontal.urlImagen) {
+          if (frenteImg.getAttribute("src") !== vistaFrontal.urlImagen) {
+            frenteImg.onerror = () => {
+              frenteWrap.classList.add("hidden");
+            };
+            frenteImg.src = vistaFrontal.urlImagen;
+          }
+          if (frenteTit) frenteTit.textContent = vistaFrontal.titulo;
+          if (frenteSub) frenteSub.textContent = "Casilla (" + vistaFrontal.fx + ", " + vistaFrontal.fy + ") · Pulsa W o Arriba para entrar";
+          frenteWrap.classList.remove("hidden");
+        } else {
+          frenteWrap.classList.add("hidden");
         }
       }
     }
