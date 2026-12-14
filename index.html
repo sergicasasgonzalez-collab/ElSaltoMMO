@@ -1559,7 +1559,7 @@
               </table>
             </div>
             <div id="msgAbsorcion" class="muted" style="margin-top:6px; font-size:12px;"></div>
-          
+          </div>
     </div>
   </div>
 
@@ -3374,9 +3374,12 @@
     }
 
     function esCasillaMercado(zId, x, y) {
+      var nx = Number(x);
+      var ny = Number(y);
       var z = ZONAS[zId];
-      if (z && z.mercado && z.mercado[0] === x && z.mercado[1] === y) return true;
-      var coordKey = zId + ":" + x + "," + y;
+      if (z && z.mercado && Number(z.mercado[0]) === nx && Number(z.mercado[1]) === ny) return true;
+      if (zId === "villa" && nx === 11 && ny === 8) return true;
+      var coordKey = zId + ":" + nx + "," + ny;
       var ed = EDICIONES_MAPA[coordKey];
       var punt = IMAGENES_PUNTUALES[coordKey];
       var tit = ((ed && ed.titulo) || (punt && punt.titulo) || "").toLowerCase();
@@ -3384,7 +3387,7 @@
     }
 
     function obtenerNombreMercadoActual() {
-      var coordKey = yo.zona + ":" + yo.x + "," + yo.y;
+      var coordKey = yo.zona + ":" + Number(yo.x) + "," + Number(yo.y);
       var ed = EDICIONES_MAPA[coordKey];
       var punt = IMAGENES_PUNTUALES[coordKey];
       var tit = (ed && ed.titulo && ed.titulo.trim()) || (punt && punt.titulo && punt.titulo.trim()) || "";
@@ -3393,12 +3396,16 @@
 
     function abrirMercadoModal() {
       var modal = document.getElementById("mercadoModal");
+      if (!modal) return;
+      if (modal.parentElement !== document.body) {
+        document.body.appendChild(modal);
+      }
       var titEl = document.getElementById("mercadoTitulo");
       var msgM = document.getElementById("msgMercadoModal");
       if (titEl) titEl.textContent = obtenerNombreMercadoActual();
       if (msgM) msgM.textContent = "Estás dentro del mercado. El elfo tendero te atiende en el mostrador.";
       pintarTienda();
-      if (modal) modal.classList.remove("hidden");
+      modal.classList.remove("hidden");
     }
 
     function cerrarMercadoModal() {
