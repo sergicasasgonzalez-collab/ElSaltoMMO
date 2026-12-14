@@ -1025,7 +1025,7 @@
         <h1 class="accent">ElSaltoMMO</h1>
         <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
       </div>
-      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.47.2 3D</span>
+      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.47.3 3D</span>
     </div>
 
     <div class="row" style="margin:14px 0;">
@@ -2339,7 +2339,12 @@
         guardarPartida();
         return;
       }
-      var tLlegada = tipoCasilla(yo.zona, yo.x, yo.y);
+      if (esCasillaMercado(yo.zona, yo.x, yo.y)) {
+        pintarTodo();
+        guardarPartida();
+        abrirMercadoModal();
+        return;
+      }
       var huboCombate = comprobarEncuentroAlMoverse(yo.zona, yo.x, yo.y, tLlegada);
       if (!huboCombate) {
         pintarTodo();
@@ -3409,7 +3414,7 @@
         atravesarPortalActual();
         return;
       }
-      if (t === "cantina" && esCasillaMercado(yo.zona, yo.x, yo.y)) {
+      if (esCasillaMercado(yo.zona, yo.x, yo.y)) {
         abrirMercadoModal();
         return;
       }
@@ -4786,7 +4791,7 @@
       if (btnN1Acc) {
         if (casillaActualTipo === "portal") {
           btnN1Acc.textContent = "Atravesar portal";
-        } else if (casillaActualTipo === "cantina" && esCasillaMercado(yo.zona, yo.x, yo.y)) {
+        } else if (esCasillaMercado(yo.zona, yo.x, yo.y)) {
           btnN1Acc.textContent = "Entrar al Mercado";
         } else if (!z.segura) {
           btnN1Acc.textContent = "Explorar";
