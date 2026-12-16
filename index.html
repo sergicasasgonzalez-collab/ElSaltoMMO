@@ -932,11 +932,19 @@
     }
     .n1-n2-row {
       grid-template-columns: 1.55fr 0.85fr;
+      align-items: start;
+    }
+    .top-right-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
     }
     .level2-card {
       padding: 12px;
       min-height: 0;
       gap: 8px;
+      justify-content: flex-start;
     }
     .grid20 {
       max-width: 280px;
@@ -1025,7 +1033,7 @@
         <h1 class="accent">ElSaltoMMO</h1>
         <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
       </div>
-      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.50.1 3D</span>
+      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.50.2 3D</span>
     </div>
 
     <div class="row" style="margin:14px 0;">
@@ -1099,9 +1107,8 @@
       <button class="mini-btn" type="button" onclick="ocultarAvisoSuceso()">OK</button>
     </div>
 
-    <!-- FRANJA 1: Nivel 1 + Crónica/Chat (Izquierda) y Mapa 20x20 (Derecha) -->
+    <!-- FRANJA 1: Vista 3D Nivel 1 (Izquierda) y Mapa 20x20 + Botones Mochila/Bestiario (Derecha) -->
     <div class="n1-n2-row">
-      <div class="top-left-stack">
       <div id="nivel1Box" class="level1-banner">
         <div>
           <div class="row" style="justify-content:space-between;">
@@ -1148,54 +1155,56 @@
         </div>
       </div>
 
-        <div class="subbox chat-top-box">
+      <div class="top-right-stack">
+        <div id="nivel2Box" class="level2-card">
           <div>
             <div class="row" style="justify-content:space-between;">
-              <strong>Chat Multijugador & Crónica</strong>
-              <span id="chatCanalInfo" class="muted" style="font-size:11px; color:#93c5fd;">Canal: Zona (Nivel 2)</span>
+              <span class="muted" style="text-transform:uppercase; font-size:11px; letter-spacing:1px;">Mapa 20x20</span>
+              <span id="n2Resumen" class="muted" style="font-weight:700; color:#93c5fd;">Villa Robledal (10, 10)</span>
             </div>
-            <div class="chat-tabs">
-              <button id="btnCanal-casilla" class="chat-tab-btn" type="button" onclick="seleccionarCanalChat('casilla')">Casilla (x,y)</button>
-              <button id="btnCanal-zona" class="chat-tab-btn active" type="button" onclick="seleccionarCanalChat('zona')">Zona (Nivel 2)</button>
-              <button id="btnCanal-global" class="chat-tab-btn" type="button" onclick="seleccionarCanalChat('global')">Global</button>
-              <button id="btnCanal-todo" class="chat-tab-btn" type="button" onclick="seleccionarCanalChat('todo')">Todo + Crónica</button>
-            </div>
+            <div id="grid20" class="grid20"></div>
+            <div id="n2Detalle" class="muted">Haz clic en una casilla o usa los botones para moverte</div>
+            <div id="n2JugadoresZona" class="muted" style="font-size:12px; color:#7dd3fc; margin-top:4px;">Jugadores en esta zona: solo tú por ahora</div>
           </div>
-          <div id="chatLog" class="log" style="margin-top:8px;"></div>
-          <div class="row">
-            <input id="chatInp" type="text" placeholder="Escribe en Zona (Nivel 2)..." style="flex:1;" onkeydown="if(event.key==='Enter') enviarChat();" />
-            <button class="main" type="button" onclick="enviarChat()">Enviar</button>
+          <div class="quick-drawer-bar" style="margin-top:6px;">
+            <button id="btnDrawer-mochila" class="drawer-toggle-btn" type="button" onclick="toggleDrawerDerecho('mochila')">
+              <span class="drawer-toggle-head">
+                <span>Mochila y Equipo</span>
+                <span id="badgeDrawerMochila" class="pill">3 obj · 0/6</span>
+              </span>
+              <span id="subDrawerMochila" class="drawer-toggle-sub">Abrir ventana central</span>
+            </button>
+
+            <button id="btnDrawer-bestiario" class="drawer-toggle-btn" type="button" onclick="toggleDrawerDerecho('bestiario')">
+              <span class="drawer-toggle-head">
+                <span>Bestiario y Drops</span>
+                <span id="badgeDrawerBestiario" class="pill">0/3</span>
+              </span>
+              <span id="subDrawerBestiario" class="drawer-toggle-sub">Abrir ventana central</span>
+            </button>
           </div>
         </div>
       </div>
+    </div>
 
-      <div id="nivel2Box" class="level2-card">
-        <div>
-          <div class="row" style="justify-content:space-between;">
-            <span class="muted" style="text-transform:uppercase; font-size:11px; letter-spacing:1px;">Mapa 20x20</span>
-            <span id="n2Resumen" class="muted" style="font-weight:700; color:#93c5fd;">Villa Robledal (10, 10)</span>
-          </div>
-          <div id="grid20" class="grid20"></div>
-          <div id="n2Detalle" class="muted">Haz clic en una casilla o usa los botones para moverte</div>
-          <div id="n2JugadoresZona" class="muted" style="font-size:12px; color:#7dd3fc; margin-top:4px;">Jugadores en esta zona: solo tú por ahora</div>
+    <!-- FRANJA 2: Chat Multijugador & Crónica -->
+    <div class="subbox chat-top-box" style="margin-top:0; margin-bottom:14px;">
+      <div>
+        <div class="row" style="justify-content:space-between;">
+          <strong>Chat Multijugador & Crónica</strong>
+          <span id="chatCanalInfo" class="muted" style="font-size:11px; color:#93c5fd;">Canal: Zona (Nivel 2)</span>
         </div>
-        <div class="quick-drawer-bar" style="margin-top:8px;">
-          <button id="btnDrawer-mochila" class="drawer-toggle-btn" type="button" onclick="toggleDrawerDerecho('mochila')">
-            <span class="drawer-toggle-head">
-              <span>Mochila y Equipo</span>
-              <span id="badgeDrawerMochila" class="pill">3 obj · 0/6</span>
-            </span>
-            <span id="subDrawerMochila" class="drawer-toggle-sub">Abrir ventana central</span>
-          </button>
-
-          <button id="btnDrawer-bestiario" class="drawer-toggle-btn" type="button" onclick="toggleDrawerDerecho('bestiario')">
-            <span class="drawer-toggle-head">
-              <span>Bestiario y Drops</span>
-              <span id="badgeDrawerBestiario" class="pill">0/3</span>
-            </span>
-            <span id="subDrawerBestiario" class="drawer-toggle-sub">Abrir ventana central</span>
-          </button>
+        <div class="chat-tabs">
+          <button id="btnCanal-casilla" class="chat-tab-btn" type="button" onclick="seleccionarCanalChat('casilla')">Casilla (x,y)</button>
+          <button id="btnCanal-zona" class="chat-tab-btn active" type="button" onclick="seleccionarCanalChat('zona')">Zona (Nivel 2)</button>
+          <button id="btnCanal-global" class="chat-tab-btn" type="button" onclick="seleccionarCanalChat('global')">Global</button>
+          <button id="btnCanal-todo" class="chat-tab-btn" type="button" onclick="seleccionarCanalChat('todo')">Todo + Crónica</button>
         </div>
+      </div>
+      <div id="chatLog" class="log" style="margin-top:8px;"></div>
+      <div class="row">
+        <input id="chatInp" type="text" placeholder="Escribe en Zona (Nivel 2)..." style="flex:1;" onkeydown="if(event.key==='Enter') enviarChat();" />
+        <button class="main" type="button" onclick="enviarChat()">Enviar</button>
       </div>
     </div>
 
