@@ -1033,7 +1033,7 @@
         <h1 class="accent">ElSaltoMMO</h1>
         <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
       </div>
-      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.50.2 3D</span>
+      <span id="versionBadgeLogin" class="pill" style="border-color:#38bdf8; color:#7dd3fc;">V0.51 3D</span>
     </div>
 
     <div class="row" style="margin:14px 0;">
@@ -1120,6 +1120,7 @@
 
           <div id="vista3dContainer" class="scene-3d-wrap">
             <canvas id="vista3dCanvas" class="scene-3d-canvas"></canvas>
+            <div id="vista3dFadeNiebla" style="position:absolute; inset:0; z-index:6; pointer-events:none; opacity:0; transition:opacity 0.3s ease; background:radial-gradient(circle at center, rgba(203,213,225,0.92) 0%, rgba(15,23,42,0.98) 100%);"></div>
             <div id="vista3dImagenFrente" class="hidden" style="position:absolute; inset:0; z-index:4; background:#090d16; display:flex; align-items:center; justify-content:center;">
               <img id="vista3dImagenFrenteImg" src="" alt="" style="width:100%; height:100%; object-fit:cover; display:block;" />
               <div style="position:absolute; bottom:0; left:0; right:0; background:linear-gradient(to top, rgba(6,10,18,0.92), rgba(6,10,18,0)); padding:10px 12px; display:flex; justify-content:space-between; align-items:flex-end; gap:8px;">
@@ -2337,7 +2338,42 @@
       return { ok: true };
     }
 
+    var transicionPortalEnCurso = false;
+
+    function direccionSalidaPortal(zId, x, y) {
+      var z = ZONAS[zId];
+      if (y === 0 || (z && z.portalNorte && z.portalNorte[0] === x && z.portalNorte[1] === y && y <= 1)) return { dx: 0, dy: -1, borde: "norte" };
+      if (y === 19) return { dx: 0, dy: 1, borde: "sur" };
+      if (x === 19 || (z && z.portal && z.portal[0] === x && z.portal[1] === y && x >= 18)) return { dx: 1, dy: 0, borde: "este" };
+      if (x === 0 || (z && z.portal && z.portal[0] === x && z.portal[1] === y && x <= 1)) return { dx: -1, dy: 0, borde: "oeste" };
+      return null;
+    }
+
+    function rumboEntradaDesdePortal(zId, x, y) {
+      if (y === 0) return 2;
+      if (x === 19) return 3;
+      if (y === 19) return 0;
+      if (x === 0) return 1;
+      return 0;
+    }
+
     function moverA(nx, ny) {
+      if (transicionPortalEnCurso) return;
+
+      var tipoActual = tipoCasilla(yo.zona, yo.x, yo.y);
+      var stepDx = nx - yo.x;
+      var stepDy = ny - yo.y;
+
+      if (tipoActual === "portal") {
+        var sal = direccionSalidaPortal(yo.zona, yo.x, yo.y);
+        var intentaSalirPorBorde = (nx < 0 || nx > 19 || ny < 0 || ny > 19);
+        var avanzaHaciaArco = sal && ((sal.dx !== 0 && stepDx === sal.dx) || (sal.dy !== 0 && stepDy === sal.dy));
+        if (intentaSalirPorBorde || avanzaHaciaArco) {
+          atravesarPortalActual(true);
+          return;
+        }
+      }
+
       var tx = Math.max(0, Math.min(19, nx));
       var ty = Math.max(0, Math.min(19, ny));
       var check = puedeMoverDeA(yo.zona, yo.x, yo.y, tx, ty);
@@ -2353,7 +2389,7 @@
       var tLlegada = tipoCasilla(yo.zona, yo.x, yo.y);
       if (tLlegada === "portal") {
         var destInfo = obtenerDestinoPortalActual(yo.zona, yo.x, yo.y);
-        logMensaje("Portal", "Llegas a " + destInfo.etiqueta + " (" + yo.x + ", " + yo.y + "). Pulsa «Atravesar portal» para cruzar.");
+        logMensaje("Portalada", "Entras bajo el arco de " + destInfo.etiqueta + " (" + yo.x + ", " + yo.y + "). Da un paso más hacia la bruma para cruzar.");
         pintarTodo();
         guardarPartida();
         return;
@@ -3377,18 +3413,51 @@
       };
     }
 
-    function atravesarPortalActual() {
+    function atravesarPortalActual(conTransicionSuave) {
       var t = tipoCasilla(yo.zona, yo.x, yo.y);
       if (t !== "portal") return false;
       var dest = obtenerDestinoPortalActual(yo.zona, yo.x, yo.y);
       if (!ZONAS[dest.destinoZona]) return false;
-      yo.zona = dest.destinoZona;
-      yo.x = dest.destX;
-      yo.y = dest.destY;
-      mostrarNivel(2);
-      pintarTodo();
-      logMensaje("Viaje", dest.mensajeLlegada);
-      guardarPartida();
+
+      var ejecutarCruce = function() {
+        yo.zona = dest.destinoZona;
+        yo.x = dest.destX;
+        yo.y = dest.destY;
+        var nuevoRumbo = rumboEntradaDesdePortal(yo.zona, yo.x, yo.y);
+        if (typeof window.establecerRumboCamara3D === "function") {
+          window.establecerRumboCamara3D(nuevoRumbo);
+        }
+        mostrarNivel(2);
+        pintarTodo();
+        logMensaje("Viaje", dest.mensajeLlegada);
+        guardarPartida();
+      };
+
+      if (!conTransicionSuave) {
+        ejecutarCruce();
+        return true;
+      }
+
+      var fadeEl = document.getElementById("vista3dFadeNiebla");
+      var gridEl = document.getElementById("grid20");
+      transicionPortalEnCurso = true;
+      if (fadeEl) fadeEl.style.opacity = "1";
+      if (gridEl) {
+        gridEl.style.transition = "opacity 0.3s ease";
+        gridEl.style.opacity = "0.25";
+      }
+
+      setTimeout(function() {
+        ejecutarCruce();
+        requestAnimationFrame(function() {
+          if (fadeEl) fadeEl.style.opacity = "0";
+          if (gridEl) gridEl.style.opacity = "1";
+          setTimeout(function() {
+            transicionPortalEnCurso = false;
+          }, 300);
+        });
+      }, 300);
+
       return true;
     }
 
@@ -5020,9 +5089,87 @@
       houseRoof: new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.7 }),
       door: new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0x451a03, roughness: 0.5 }),
       portal: new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x6b21a8, roughness: 0.3 }),
-      me: new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0x78350f, roughness: 0.4 }),
-      other: new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, roughness: 0.4 })
+      portalStone: new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85, metalness: 0.05 }),
+      portalTrim: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.7 }),
+      portalWood: new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.88 })
     };
+
+    function crearTexturaBrumaPortal() {
+      const c = document.createElement("canvas");
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext("2d");
+      const grad = ctx.createRadialGradient(64, 64, 8, 64, 64, 64);
+      grad.addColorStop(0, "rgba(226, 232, 240, 0.94)");
+      grad.addColorStop(0.55, "rgba(148, 163, 184, 0.78)");
+      grad.addColorStop(1, "rgba(15, 23, 42, 0.15)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 128, 128);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const brumaPortalTex = crearTexturaBrumaPortal();
+    const brumaPortalMat = new THREE.MeshBasicMaterial({
+      map: brumaPortalTex,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+
+    function crearPortalada3D(zId, x, y, wx, wz) {
+      const grupo = new THREE.Group();
+      grupo.position.set(wx, 0, wz);
+
+      let rotY = 0;
+      if (x === 0 || x === 19) rotY = Math.PI / 2;
+      grupo.rotation.y = rotY;
+
+      const cod = typeof window.obtenerCodigoEscena === "function" ? window.obtenerCodigoEscena(zId, x, y, "portal") : "";
+      const arte = typeof window.resolverArteCasilla === "function" ? window.resolverArteCasilla(zId, x, y, "portal", cod) : null;
+      const texCustom = (arte && arte.urlImagen) ? obtenerTexturaCasilla3D(arte.urlImagen) : null;
+      const matPiedra = texCustom ? new THREE.MeshStandardMaterial({ map: texCustom, roughness: 0.8 }) : matCache.portalStone;
+
+      const colGeo = new THREE.BoxGeometry(0.22, 1.38, 0.34);
+      const baseGeo = new THREE.BoxGeometry(0.28, 0.18, 0.40);
+      [-0.36, 0.36].forEach((offsetX) => {
+        const col = new THREE.Mesh(colGeo, matPiedra);
+        col.position.set(offsetX, 0.69, 0);
+        const base = new THREE.Mesh(baseGeo, matCache.portalTrim);
+        base.position.set(offsetX, 0.09, 0);
+        const capitel = new THREE.Mesh(baseGeo, matCache.portalTrim);
+        capitel.position.set(offsetX, 1.34, 0);
+        grupo.add(col, base, capitel);
+      });
+
+      const dintel = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.24, 0.36), matPiedra);
+      dintel.position.set(0, 1.48, 0);
+      const arco = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.07, 8, 16, Math.PI), matCache.portalTrim);
+      arco.position.set(0, 1.12, 0);
+      const clave = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.20, 0.40), matCache.portalTrim);
+      clave.position.set(0, 1.44, 0);
+      grupo.add(dintel, arco, clave);
+
+      [-0.36, 0, 0.36].forEach((ax) => {
+        const almena = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.34), matPiedra);
+        almena.position.set(ax, 1.68, 0);
+        grupo.add(almena);
+      });
+
+      const fogPlaneGeo = new THREE.PlaneGeometry(0.58, 1.32);
+      const fogFront = new THREE.Mesh(fogPlaneGeo, brumaPortalMat);
+      fogFront.position.set(0, 0.68, -0.05);
+      fogFront.name = "portalMist";
+
+      const fogBack = new THREE.Mesh(fogPlaneGeo, brumaPortalMat);
+      fogBack.position.set(0, 0.68, 0.08);
+      fogBack.name = "portalMistBack";
+
+      grupo.add(fogFront, fogBack);
+      return grupo;
+    }
 
     const textureLoader3D = new THREE.TextureLoader();
     const textureCache3D = {};
@@ -5183,10 +5330,8 @@
               worldGroup.add(door);
             }
           } else if (t === "portal") {
-            const ring = new THREE.Mesh(geomCache.portal, matCache.portal);
-            ring.position.set(wx, 0.55, wz);
-            ring.name = "portalRing";
-            worldGroup.add(ring);
+            const portalada = crearPortalada3D(zId, x, y, wx, wz);
+            worldGroup.add(portalada);
           }
         }
       }
@@ -5295,10 +5440,12 @@
       if (!box || box.classList.contains("hidden")) return;
 
       if (worldGroup) {
-        const tSec = performance.now() * 0.002;
-        worldGroup.children.forEach((ch) => {
-          if (ch.name === "portalRing") {
-            ch.rotation.y = tSec;
+        const tSec = performance.now() * 0.0018;
+        worldGroup.traverse((obj) => {
+          if (obj.name === "portalMist") {
+            obj.position.x = Math.sin(tSec) * 0.025;
+          } else if (obj.name === "portalMistBack") {
+            obj.position.x = -Math.cos(tSec * 0.85) * 0.025;
           }
         });
       }
@@ -5307,6 +5454,11 @@
 
     window.girarCamara3D = function(delta) {
       rumboIdx = (rumboIdx + delta + DIRS.length) % DIRS.length;
+      reconstruirEscena3D();
+    };
+
+    window.establecerRumboCamara3D = function(nuevoIdx) {
+      rumboIdx = ((parseInt(nuevoIdx, 10) || 0) % DIRS.length + DIRS.length) % DIRS.length;
       reconstruirEscena3D();
     };
 
