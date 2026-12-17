@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { ZONAS } from "./data.js";
 import { state } from "./state.js";
 import {
-  atravesarPortalActual,
   direccionSalidaPortal,
   moverA,
   obtenerDestinoPortalActual,
@@ -10,7 +9,6 @@ import {
   tipoCasilla
 } from "./combat.js";
 import {
-  claveTipoParaImagen,
   nombreTipoCasilla,
   obtenerArteCasilla
 } from "./ui.js";
@@ -21,6 +19,11 @@ const VECTORES_RUMBO = [
   { dx: 0, dy: 1, yaw: Math.PI, nombre: "Sur", codigo: "S" },
   { dx: -1, dy: 0, yaw: Math.PI / 2, nombre: "Oeste", codigo: "O" }
 ];
+
+const ALTURA_OJO_FPV = 1.18;
+const ALTURA_MIRADA_FPV = 1.14;
+const ALTURA_ELEVADA = 2.55;
+const DISTANCIA_ATRAS_ELEVADA = 1.85;
 
 const engine3d = {
   scene: null,
@@ -36,8 +39,8 @@ const engine3d = {
   listo: false,
   rumboIdx: 0,
   modoCamara: "fpv",
-  camPosActual: new THREE.Vector3(10.5, 1.65, 10.5),
-  camLookActual: new THREE.Vector3(10.5, 1.55, 9.5),
+  camPosActual: new THREE.Vector3(10.5, ALTURA_OJO_FPV, 10.5),
+  camLookActual: new THREE.Vector3(10.5, ALTURA_MIRADA_FPV, 9.5),
   inicializadoCamara: false,
   texturasCache: {},
   ultFirmaMundo: ""
@@ -211,9 +214,9 @@ function inicializarThreeSiHaceFalta() {
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x09101d);
-    scene.fog = new THREE.FogExp2(0x09101d, 0.045);
+    scene.fog = new THREE.FogExp2(0x09101d, 0.11);
 
-    const camera = new THREE.PerspectiveCamera(62, width / height, 0.1, 80);
+    const camera = new THREE.PerspectiveCamera(56, width / height, 0.1, 26);
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "default" });
     renderer.setSize(width, height, false);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -357,6 +360,27 @@ function actualizarImagenFrente(zId, x, y, rumboObj) {
   }
 }
 
+function calcularObjetivosCamara(px, pz, rumboObj) {
+  if (engine3d.modoCamara === "elevada") {
+    return {
+      pos: new THREE.Vector3(
+        px - rumboObj.dx * DISTANCIA_ATRAS_ELEVADA,
+        ALTURA_ELEVADA,
+        pz - rumboObj.dy * DISTANCIA_ATRAS_ELEVADA
+      ),
+      look: new THREE.Vector3(
+        px + rumboObj.dx * 1.25,
+        0.55,
+        pz + rumboObj.dy * 1.25
+      )
+    };
+  }
+  return {
+    pos: new THREE.Vector3(px, ALTURA_OJO_FPV, pz),
+    look: new THREE.Vector3(px + rumboObj.dx * 1.5, ALTURA_MIRADA_FPV, pz + rumboObj.dy * 1.5)
+  };
+}
+
 export function actualizarEscena3D() {
   const yo = state.yo;
   const z = ZONAS[yo.zona] || ZONAS.villa;
@@ -367,7 +391,7 @@ export function actualizarEscena3D() {
   const badgeRumbo = document.getElementById("n1RumboBadge");
   if (badgeRumbo) badgeRumbo.textContent = "Rumbo: " + rumboObj.nombre;
   const lblCam = document.getElementById("lblModoCam3D");
-  if (lblCam) lblCam.textContent = engine3d.modoCamara === "fpv" ? "Primera Persona" : "Elevada";
+  if (lblCam) lblCam.textContent = engine3d.modoCamara === "fpv" ? "A ras de calle" : "Elevada";
   const hudCoords = document.getElementById("hud3dCoords");
   if (hudCoords) hudCoords.textContent = "Pos (" + yo.x + ", " + yo.y + ") · " + z.nombre;
 
@@ -406,22 +430,10 @@ export function actualizarEscena3D() {
 
   actualizarPortal3D();
 
-  const px = yo.x + 0.5;
-  const pz = yo.y + 0.5;
-  let targetPos;
-  let targetLook;
-
-  if (engine3d.modoCamara === "elevada") {
-    targetPos = new THREE.Vector3(px - rumboObj.dx * 2.4, 3.6, pz - rumboObj.dy * 2.4);
-    targetLook = new THREE.Vector3(px + rumboObj.dx * 1.4, 0.4, pz + rumboObj.dy * 1.4);
-  } else {
-    targetPos = new THREE.Vector3(px, 1.55, pz);
-    targetLook = new THREE.Vector3(px + rumboObj.dx * 1.5, 1.45, pz + rumboObj.dy * 1.5);
-  }
-
+  const objetivos = calcularObjetivosCamara(yo.x + 0.5, yo.y + 0.5, rumboObj);
   if (!engine3d.inicializadoCamara) {
-    engine3d.camPosActual.copy(targetPos);
-    engine3d.camLookActual.copy(targetLook);
+    engine3d.camPosActual.copy(objetivos.pos);
+    engine3d.camLookActual.copy(objetivos.look);
     engine3d.inicializadoCamara = true;
   }
 }
@@ -446,18 +458,10 @@ function arrancarBucleRender3D() {
 
     const yo = state.yo;
     const rumboObj = VECTORES_RUMBO[engine3d.rumboIdx] || VECTORES_RUMBO[0];
-    const px = yo.x + 0.5;
-    const pz = yo.y + 0.5;
+    const objetivos = calcularObjetivosCamara(yo.x + 0.5, yo.y + 0.5, rumboObj);
 
-    const destPos = engine3d.modoCamara === "elevada"
-      ? new THREE.Vector3(px - rumboObj.dx * 2.4, 3.6, pz - rumboObj.dy * 2.4)
-      : new THREE.Vector3(px, 1.55, pz);
-    const destLook = engine3d.modoCamara === "elevada"
-      ? new THREE.Vector3(px + rumboObj.dx * 1.4, 0.4, pz + rumboObj.dy * 1.4)
-      : new THREE.Vector3(px + rumboObj.dx * 1.5, 1.45, pz + rumboObj.dy * 1.5);
-
-    engine3d.camPosActual.lerp(destPos, 0.18);
-    engine3d.camLookActual.lerp(destLook, 0.22);
+    engine3d.camPosActual.lerp(objetivos.pos, 0.18);
+    engine3d.camLookActual.lerp(objetivos.look, 0.22);
     engine3d.camera.position.copy(engine3d.camPosActual);
     engine3d.camera.lookAt(engine3d.camLookActual);
 
