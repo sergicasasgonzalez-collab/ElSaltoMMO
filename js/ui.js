@@ -1,0 +1,678 @@
+import {
+  CATALOGO_OBJETOS,
+  CLAVES_ATRIBUTOS,
+  CLAVES_RESISTENCIAS,
+  HISTORIA,
+  IMAGENES_GENERICAS,
+  NIVEL_MAX,
+  SLOTS_EQUIPO,
+  TIENDA_STOCK,
+  ZONAS
+} from "./data.js";
+import {
+  calcularBonosEquipo,
+  calcularVidaMaxima,
+  esObjetoAbsorbible,
+  estaEnemigoDescubierto,
+  infoObjeto,
+  nombreSlotLegible,
+  normalizarFichaJugador,
+  obtenerBonosDetalladosEquipo,
+  obtenerOtrosEnZona,
+  state,
+  xpNecesariaParaNivel
+} from "./state.js";
+import {
+  guardarPartida,
+  rutaChatGlobalDb,
+  sincronizarChatDesdeDb
+} from "./db.js";
+import {
+  esCasillaMercado,
+  obtenerDestinoPortalActual,
+  obtenerNombreMercadoActual,
+  puertaDeCasa,
+  tipoCasilla
+} from "./combat.js";
+import { actualizarUiMaster } from "./admin.js";
+
+export function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+export function mostrarAvisoSuceso(htmlMsg, esRespawn) {
+  const b = document.getElementById("avisoSucesoBanner");
+  const t = document.getElementById("avisoSucesoTexto");
+  if (!b || !t) return;
+  t.innerHTML = htmlMsg;
+  b.className = "event-banner" + (esRespawn ? " respawn" : "");
+}
+
+export function ocultarAvisoSuceso() {
+  const b = document.getElementById("avisoSucesoBanner");
+  if (b) b.classList.add("hidden");
+}
+
+export function renderIntro() {
+  const e = HISTORIA[state.introIdx];
+  document.getElementById("introBadge").textContent = "Escena " + (state.introIdx + 1) + " / " + HISTORIA.length;
+  document.getElementById("introTitulo").textContent = e.t;
+  document.getElementById("introTexto").textContent = e.d;
+  document.getElementById("introFrase").textContent = e.f;
+}
+
+export function abrirIntro() {
+  state.introIdx = 0;
+  renderIntro();
+  document.getElementById("introBox").classList.remove("hidden");
+}
+
+export function cerrarIntro() {
+  document.getElementById("introBox").classList.add("hidden");
+}
+
+export function siguienteIntro() {
+  if (state.introIdx < HISTORIA.length - 1) { state.introIdx++; renderIntro(); }
+  else cerrarIntro();
+}
+
+export function anteriorIntro() {
+  if (state.introIdx > 0) { state.introIdx--; renderIntro(); }
+}
+
+export function nombreTipoCasilla(t) {
+  if (t === "path") return "Camino";
+  if (t === "cantina") return "Casa / Cantina";
+  if (t === "wall") return "Muro";
+  if (t === "portal") return "Portal";
+  if (t === "tree") return "Arboleda";
+  if (t === "stone") return "Piedra";
+  if (t === "sand") return "Duna";
+  return "Hierba";
+}
+
+export function claveTipoParaImagen(t) {
+  if (t === "path") return "camino";
+  if (t === "cantina") return "casa";
+  if (t === "wall") return "muro";
+  if (t === "portal") return "portal";
+  if (t === "tree") return "bosque";
+  if (t === "stone") return "piedra";
+  if (t === "sand") return "duna";
+  return "hierba";
+}
+
+export function obtenerArteCasilla(zId, x, y, t) {
+  const coordKey = zId + ":" + x + "," + y;
+  const ed = state.EDICIONES_MAPA[coordKey];
+  const puntual = state.IMAGENES_PUNTUALES[coordKey];
+  if (puntual && (puntual.src || puntual.titulo)) {
+    return {
+      esPuntual: true,
+      clave: coordKey,
+      titulo: puntual.titulo || ("Casilla " + coordKey),
+      src: puntual.src || (ed && ed.src) || IMAGENES_GENERICAS[claveTipoParaImagen(t)] || ""
+    };
+  }
+  const genKey = claveTipoParaImagen(t);
+  return {
+    esPuntual: false,
+    clave: genKey,
+    titulo: nombreTipoCasilla(t),
+    src: (ed && ed.src) || IMAGENES_GENERICAS[genKey] || ""
+  };
+}
+
+export function actualizarBarraXpSuperior() {
+  normalizarFichaJugador();
+  const yo = state.yo;
+  const nv = yo.nivel || 1;
+  const req = xpNecesariaParaNivel(nv);
+  const pct = nv >= NIVEL_MAX ? 100 : Math.max(0, Math.min(100, Math.round(((yo.xp || 0) / req) * 100)));
+  const elNv = document.getElementById("topXpNivelTxt");
+  const elDet = document.getElementById("topXpDetalleTxt");
+  const elFill = document.getElementById("topXpFill");
+  if (elNv) elNv.textContent = "Nivel " + nv + " / " + NIVEL_MAX;
+  if (elDet) elDet.textContent = "XP: " + (yo.xp || 0) + " / " + req + " (" + pct + "%) · Pts libres: " + (yo.puntosStat || 0);
+  if (elFill) elFill.style.width = pct + "%";
+}
+
+export function actualizarResumenBotonesDrawer() {
+  const yo = state.yo;
+  const eqCount = Object.values(yo.equipo || {}).filter(Boolean).length;
+  const bM = document.getElementById("badgeDrawerMochila");
+  if (bM) bM.textContent = (yo.mochila || []).length + " obj · " + eqCount + "/" + SLOTS_EQUIPO.length;
+
+  let totalEn = 0;
+  let descEn = 0;
+  ["bosque", "dunas"].forEach((zId) => {
+    const lista = Array.isArray(state.ENEMIGOS_POR_ZONA[zId]) ? state.ENEMIGOS_POR_ZONA[zId] : [];
+    totalEn += lista.length;
+    lista.forEach((en) => {
+      if (estaEnemigoDescubierto(en.id)) descEn += 1;
+    });
+  });
+  const bB = document.getElementById("badgeDrawerBestiario");
+  if (bB) bB.textContent = descEn + "/" + totalEn;
+}
+
+export function abrirDrawerDerecho(panel) {
+  const modal = document.getElementById("drawerModal");
+  const pM = document.getElementById("panelMochilaDrawer");
+  const pB = document.getElementById("panelBestiario");
+  const tit = document.getElementById("drawerModalTitulo");
+  const badge = document.getElementById("drawerModalBadge");
+  const btnM = document.getElementById("btnDrawer-mochila");
+  const btnB = document.getElementById("btnDrawer-bestiario");
+  if (!modal || !pM || !pB) return;
+
+  state.drawerDerechoActivo = panel;
+  if (!panel) {
+    modal.classList.add("hidden");
+    if (btnM) btnM.classList.remove("active");
+    if (btnB) btnB.classList.remove("active");
+    return;
+  }
+
+  modal.classList.remove("hidden");
+  pM.classList.toggle("hidden", panel !== "mochila");
+  pB.classList.toggle("hidden", panel !== "bestiario");
+  if (btnM) btnM.classList.toggle("active", panel === "mochila");
+  if (btnB) btnB.classList.toggle("active", panel === "bestiario");
+
+  if (panel === "mochila") {
+    if (tit) tit.textContent = "Mochila y Equipo";
+    if (badge) badge.textContent = "Inventario";
+    pintarMochilaYEquipo();
+  } else if (panel === "bestiario") {
+    if (tit) tit.textContent = "Bestiario y Drops";
+    if (badge) badge.textContent = "Enciclopedia";
+    pintarTablaEnemigosDrops();
+  }
+}
+
+export function toggleDrawerDerecho(panel) {
+  if (!panel || state.drawerDerechoActivo === panel) {
+    abrirDrawerDerecho(null);
+  } else {
+    abrirDrawerDerecho(panel);
+  }
+}
+
+export function pintarMochilaYEquipo() {
+  const yo = state.yo;
+  const lista = document.getElementById("listaMochilaDetallada");
+  const mochTxt = document.getElementById("mochilaTxt");
+  if (mochTxt) mochTxt.textContent = "Objetos en bolsa: " + (yo.mochila || []).length;
+
+  if (lista) {
+    if (!yo.mochila || yo.mochila.length === 0) {
+      lista.innerHTML = '<div class="muted">Tu mochila está vacía.</div>';
+    } else {
+      lista.innerHTML = yo.mochila.map((obj, idx) => {
+        const meta = infoObjeto(obj);
+        const abs = esObjetoAbsorbible(obj);
+        return (
+          '<div class="inv-item">' +
+            '<div>' +
+              '<strong>' + escapeHtml(obj) + '</strong>' +
+              '<div class="inv-item-meta">' + escapeHtml(meta.desc || "") + '</div>' +
+            '</div>' +
+            '<div class="row" style="gap:4px;">' +
+              (abs ? '<button class="mini-btn" type="button" onclick="absorberObjetoMochila(' + idx + ')">Absorber</button>' : '') +
+              '<button class="mini-btn main" type="button" onclick="equiparObjeto(' + idx + ')">Equipar</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join("");
+    }
+  }
+
+  SLOTS_EQUIPO.forEach((s) => {
+    const slotEl = document.getElementById("slot-" + s.id);
+    const txtEl = document.getElementById("slotTxt-" + s.id);
+    const item = yo.equipo ? yo.equipo[s.id] : null;
+    if (slotEl) slotEl.classList.toggle("filled", Boolean(item));
+    if (txtEl) txtEl.textContent = item || "Vacío";
+  });
+}
+
+export function equiparObjeto(idx) {
+  const yo = state.yo;
+  if (!yo.mochila || idx < 0 || idx >= yo.mochila.length) return;
+  const obj = yo.mochila[idx];
+  const meta = infoObjeto(obj);
+  const slotId = meta.slot || "mano_izquierda";
+  const prev = yo.equipo[slotId];
+  yo.mochila.splice(idx, 1);
+  if (prev) yo.mochila.push(prev);
+  yo.equipo[slotId] = obj;
+  pintarTodo();
+  guardarPartida();
+}
+
+export function desequiparSlot(slotId) {
+  const yo = state.yo;
+  if (!yo.equipo || !yo.equipo[slotId]) return;
+  yo.mochila.push(yo.equipo[slotId]);
+  yo.equipo[slotId] = null;
+  pintarTodo();
+  guardarPartida();
+}
+
+export function absorberObjetoMochila(idx) {
+  const yo = state.yo;
+  if (!yo.mochila || idx < 0 || idx >= yo.mochila.length) return;
+  const obj = yo.mochila[idx];
+  const meta = state.DROPS_ABSORBIBLES[obj];
+  if (!meta) return;
+  yo.mochila.splice(idx, 1);
+  yo.resistencias[meta.elemento] = (yo.resistencias[meta.elemento] || 0) + (meta.resistenciaBonus || 0);
+  const msg = "Absorbiste «" + obj + "» y ganaste +" + meta.resistenciaBonus + " Resistencia a " + meta.elemento + ".";
+  const mEl = document.getElementById("msgAbsorcion");
+  if (mEl) mEl.textContent = msg;
+  logMensaje("Absorción", msg);
+  pintarTodo();
+  guardarPartida();
+}
+
+export function pintarTablaEnemigosDrops() {
+  const tbody = document.getElementById("tbodyEnemigosDrops");
+  if (!tbody) return;
+  let html = "";
+  ["bosque", "dunas"].forEach((zId) => {
+    const lista = Array.isArray(state.ENEMIGOS_POR_ZONA[zId]) ? state.ENEMIGOS_POR_ZONA[zId] : [];
+    const zNombre = ZONAS[zId] ? ZONAS[zId].nombre : zId;
+    lista.forEach((en) => {
+      const desc = estaEnemigoDescubierto(en.id);
+      if (!desc) {
+        html +=
+          '<tr class="undiscovered-row">' +
+            '<td><div class="enemy-mini-svg">?</div></td>' +
+            '<td class="undiscovered-cell">Enemigo desconocido</td>' +
+            '<td>' + escapeHtml(zNombre) + '</td>' +
+            '<td class="undiscovered-cell">--</td>' +
+            '<td class="undiscovered-cell">Derrota a este enemigo para revelar</td>' +
+            '<td class="undiscovered-cell">--</td>' +
+          '</tr>';
+      } else {
+        const dropName = en.dropGarantizadoOProb || "";
+        const dMeta = state.DROPS_ABSORBIBLES[dropName];
+        html +=
+          '<tr>' +
+            '<td><div class="enemy-mini-svg">' + (en.svgArte || "👾") + '</div></td>' +
+            '<td><strong>' + escapeHtml(en.nombre) + '</strong><br/><span class="muted">Elem: ' + escapeHtml(en.elemento) + '</span></td>' +
+            '<td>' + escapeHtml(zNombre) + '<br/><span class="muted">' + escapeHtml(en.rangoNivel || "") + '</span></td>' +
+            '<td>' + (en.xpBase || 0) + ' XP</td>' +
+            '<td>' + escapeHtml((en.dropsPosibles || [dropName]).join(", ")) + '</td>' +
+            '<td>' + (dMeta ? ('<span class="absorb-badge">+' + dMeta.resistenciaBonus + ' Res. ' + escapeHtml(dMeta.elemento) + '</span>') : '--') + '</td>' +
+          '</tr>';
+      }
+    });
+  });
+  tbody.innerHTML = html || '<tr><td colspan="6" class="muted">No hay enemigos registrados.</td></tr>';
+}
+
+export function pintarItemsCombate() {
+  const cont = document.getElementById("combatItemsList");
+  if (!cont) return;
+  const moch = state.yo.mochila || [];
+  if (moch.length === 0) {
+    cont.innerHTML = '<div class="muted">No llevas objetos en la mochila.</div>';
+    return;
+  }
+  cont.innerHTML = moch.map((obj, idx) =>
+    '<div class="inv-item">' +
+      '<span><strong>' + escapeHtml(obj) + '</strong></span>' +
+      '<button class="mini-btn main" type="button" onclick="combateEjecutarItem(' + idx + ')">Usar / Lanzar</button>' +
+    '</div>'
+  ).join("");
+}
+
+export function pintarFichaStats() {
+  normalizarFichaJugador();
+  const yo = state.yo;
+  const bonos = obtenerBonosDetalladosEquipo();
+  const req = xpNecesariaParaNivel(yo.nivel);
+
+  const resF = document.getElementById("resumenFicha");
+  if (resF) resF.textContent = "Nivel " + yo.nivel + "/" + NIVEL_MAX + " · XP " + yo.xp + "/" + req + " · Puntos de atributo libres: " + yo.puntosStat;
+  const badgeN = document.getElementById("badgeNivelXp");
+  if (badgeN) badgeN.textContent = "Nv. " + yo.nivel + " · " + yo.xp + " / " + req + " XP";
+
+  CLAVES_ATRIBUTOS.forEach((k) => {
+    const el = document.getElementById("stat-" + k);
+    if (!el) return;
+    const base = yo.atributos[k] || 1;
+    const bEq = bonos.atributos[k] || 0;
+    el.textContent = bEq > 0 ? (base + " (+" + bEq + ")") : String(base);
+    el.classList.toggle("equip-boosted", bEq > 0);
+    el.title = bEq > 0 ? ("Equipo: " + bonos.fuentesAtributos[k].join(", ")) : "";
+  });
+
+  CLAVES_RESISTENCIAS.forEach((rk) => {
+    const el = document.getElementById("res-" + rk);
+    if (!el) return;
+    const base = yo.resistencias[rk] || 0;
+    const bEq = bonos.resistencias[rk] || 0;
+    el.textContent = bEq > 0 ? (base + " (+" + bEq + ")") : String(base);
+    el.classList.toggle("equip-boosted", bEq > 0);
+    el.title = bEq > 0 ? ("Equipo: " + bonos.fuentesResistencias[rk].join(", ")) : "";
+  });
+
+  const oroBox = document.getElementById("oroEquipoBonusBox");
+  const oroRes = document.getElementById("oroEquipoBonusResumen");
+  const oroBadge = document.getElementById("oroEquipoBonusBadge");
+  const tieneOro = bonos.extraOroTrato > 0 || bonos.extraOroExplora > 0;
+  if (oroBox) oroBox.classList.toggle("has-bonus", tieneOro);
+  if (oroRes) oroRes.textContent = tieneOro ? bonos.fuentesOro.join(" · ") : "Sin bonus de equipo";
+  if (oroBadge) oroBadge.textContent = "+" + bonos.extraOroTrato + " trato / +" + bonos.extraOroExplora + " botín";
+}
+
+export function gastarPuntoStat(statKey, cant) {
+  normalizarFichaJugador();
+  const yo = state.yo;
+  const n = Math.max(1, parseInt(cant || 1, 10) || 1);
+  if (yo.puntosStat < n) {
+    const msg = document.getElementById("msgFicha");
+    if (msg) msg.textContent = "No te quedan puntos de atributo libres.";
+    return;
+  }
+  yo.atributos[statKey] = (yo.atributos[statKey] || 1) + n;
+  yo.puntosStat -= n;
+  pintarTodo();
+  guardarPartida();
+}
+
+export function seleccionarTabTienda(tab) {
+  state.tabTiendaActiva = tab;
+  ["comprar", "vender", "apuesta"].forEach((t) => {
+    const b = document.getElementById("btnShopTab-" + t);
+    const p = document.getElementById("shopPanel-" + t);
+    if (b) b.classList.toggle("active", t === tab);
+    if (p) p.classList.toggle("hidden", t !== tab);
+  });
+  pintarTienda();
+}
+
+export function pintarTienda() {
+  const yo = state.yo;
+  const lc = document.getElementById("listaTiendaComprar");
+  const lv = document.getElementById("listaTiendaVender");
+  if (lc) {
+    lc.innerHTML = TIENDA_STOCK.map((item, idx) => {
+      const meta = CATALOGO_OBJETOS[item.nombre] || {};
+      return (
+        '<div class="shop-item">' +
+          '<div><strong>' + escapeHtml(item.nombre) + '</strong><div class="muted" style="font-size:11px;">' + escapeHtml(meta.desc || "") + '</div></div>' +
+          '<div class="row"><span class="price-tag">' + item.precio + ' oro</span><button class="mini-btn main" type="button" onclick="comprarObjetoTienda(' + idx + ')">Comprar</button></div>' +
+        '</div>'
+      );
+    }).join("");
+  }
+  if (lv) {
+    if (!yo.mochila || yo.mochila.length === 0) {
+      lv.innerHTML = '<div class="muted">No tienes objetos en la mochila para vender.</div>';
+    } else {
+      lv.innerHTML = yo.mochila.map((obj, idx) => {
+        const meta = CATALOGO_OBJETOS[obj] || {};
+        const pv = meta.precioVenta || 3;
+        return (
+          '<div class="shop-item">' +
+            '<span><strong>' + escapeHtml(obj) + '</strong></span>' +
+            '<div class="row"><span class="price-tag">+' + pv + ' oro</span><button class="mini-btn" type="button" onclick="venderObjetoMochila(' + idx + ')">Vender</button></div>' +
+          '</div>'
+        );
+      }).join("");
+    }
+  }
+}
+
+export function comprarObjetoTienda(idx) {
+  const item = TIENDA_STOCK[idx];
+  const msg = document.getElementById("msgMercadoModal");
+  if (!item) return;
+  if ((state.yo.oro || 0) < item.precio) {
+    if (msg) msg.textContent = "No tienes suficiente oro para comprar " + item.nombre + ".";
+    return;
+  }
+  state.yo.oro -= item.precio;
+  state.yo.mochila.push(item.nombre);
+  if (msg) msg.textContent = "Compraste «" + item.nombre + "» por " + item.precio + " oro.";
+  pintarTodo();
+  pintarTienda();
+  guardarPartida();
+}
+
+export function venderObjetoMochila(idx) {
+  const yo = state.yo;
+  const msg = document.getElementById("msgMercadoModal");
+  if (!yo.mochila || idx < 0 || idx >= yo.mochila.length) return;
+  const obj = yo.mochila[idx];
+  const meta = CATALOGO_OBJETOS[obj] || {};
+  const pv = (meta.precioVenta || 3) + calcularBonosEquipo().extraOroTrato;
+  yo.mochila.splice(idx, 1);
+  yo.oro = (yo.oro || 0) + pv;
+  if (msg) msg.textContent = "Vendiste «" + obj + "» por " + pv + " oro.";
+  pintarTodo();
+  pintarTienda();
+  guardarPartida();
+}
+
+export function regatearObjeto() {
+  const yo = state.yo;
+  const msg = document.getElementById("msgMercadoModal");
+  if ((yo.oro || 0) < 10) {
+    if (msg) msg.textContent = "Necesitas al menos 10 oro para regatear.";
+    return;
+  }
+  yo.oro -= 10;
+  yo.mochila.push("Ticket de regateo ganador");
+  if (msg) msg.textContent = "¡Regateo exitoso! Conseguiste «Ticket de regateo ganador».";
+  pintarTodo();
+  pintarTienda();
+  guardarPartida();
+}
+
+export function comerciarOro() {
+  const inp = document.getElementById("inpOroComercio");
+  const msg = document.getElementById("msgMercadoModal");
+  const cant = Math.max(1, parseInt(inp && inp.value, 10) || 5);
+  if ((state.yo.oro || 0) < cant) {
+    if (msg) msg.textContent = "No tienes suficiente oro para apostar.";
+    return;
+  }
+  const gana = Math.random() < 0.5;
+  if (gana) {
+    const ganancia = cant + calcularBonosEquipo().extraOroTrato;
+    state.yo.oro += ganancia;
+    if (msg) msg.textContent = "¡Ganaste el trato! +" + ganancia + " oro.";
+  } else {
+    state.yo.oro -= cant;
+    if (msg) msg.textContent = "Perdiste el regateo: -" + cant + " oro.";
+  }
+  pintarTodo();
+  guardarPartida();
+}
+
+export function seleccionarCanalChat(canal) {
+  state.canalChatActivo = canal;
+  ["casilla", "zona", "global", "todo"].forEach((c) => {
+    const b = document.getElementById("btnCanal-" + c);
+    if (b) b.classList.toggle("active", c === canal);
+  });
+  const info = document.getElementById("chatCanalInfo");
+  const inp = document.getElementById("chatInp");
+  const labels = {
+    casilla: "Casilla (" + state.yo.x + ", " + state.yo.y + ")",
+    zona: "Zona (Nivel 2)",
+    global: "Global",
+    todo: "Todo + Crónica"
+  };
+  if (info) info.textContent = "Canal: " + (labels[canal] || canal);
+  if (inp) inp.placeholder = "Escribe en " + (labels[canal] || canal) + "...";
+  renderizarChat();
+}
+
+export function logMensaje(etiqueta, textoHtml) {
+  state.mensajesCronicaLocal.push({
+    tipo: "sistema",
+    autor: etiqueta,
+    texto: textoHtml,
+    ts: Date.now()
+  });
+  if (state.mensajesCronicaLocal.length > 80) state.mensajesCronicaLocal.shift();
+  renderizarChat();
+}
+
+export function renderizarChat() {
+  const el = document.getElementById("chatLog");
+  if (!el) return;
+  const canal = state.canalChatActivo;
+  const yo = state.yo;
+  const todos = [];
+
+  state.mensajesChatNube.forEach((m) => {
+    const pasa =
+      canal === "todo" ||
+      canal === "global" ||
+      (canal === "zona" && m.zona === yo.zona) ||
+      (canal === "casilla" && m.zona === yo.zona && Number(m.x) === Number(yo.x) && Number(m.y) === Number(yo.y));
+    if (pasa) todos.push(m);
+  });
+
+  if (canal === "todo" || state.mensajesChatNube.length === 0) {
+    state.mensajesCronicaLocal.forEach((c) => todos.push(c));
+  }
+
+  todos.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  const ult = todos.slice(-60);
+  el.innerHTML = ult.map((m) => {
+    const cls = m.tipo === "sistema" ? "sistema" : (m.canal || "zona");
+    return (
+      '<div class="log-entry">' +
+        '<span class="chat-badge ' + escapeHtml(cls) + '">' + escapeHtml(cls) + '</span>' +
+        '<strong>' + escapeHtml(m.autor) + ':</strong> ' +
+        (m.tipo === "sistema" ? m.texto : escapeHtml(m.texto)) +
+      '</div>'
+    );
+  }).join("");
+  el.scrollTop = el.scrollHeight;
+}
+
+export function enviarChat() {
+  const inp = document.getElementById("chatInp");
+  const txt = inp ? inp.value.trim() : "";
+  if (!txt) return;
+  inp.value = "";
+  const yo = state.yo;
+  const msgObj = {
+    id: Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+    autor: yo.nombre,
+    texto: txt,
+    canal: state.canalChatActivo === "todo" ? "global" : state.canalChatActivo,
+    zona: yo.zona,
+    x: yo.x,
+    y: yo.y,
+    ts: Date.now()
+  };
+  const url = rutaChatGlobalDb();
+  if (url) {
+    fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(msgObj)
+    }).then(() => sincronizarChatDesdeDb()).catch(() => {});
+  } else {
+    state.mensajesChatNube.push(msgObj);
+    renderizarChat();
+  }
+}
+
+export function mostrarNivel(n) {
+  [1, 3, 4].forEach((i) => {
+    const p = document.getElementById("panelN" + i);
+    if (p) p.classList.toggle("hidden", i !== n);
+  });
+}
+
+export function pintarTodo() {
+  normalizarFichaJugador();
+  const yo = state.yo;
+  const z = ZONAS[yo.zona] || ZONAS.villa;
+  const maxHp = calcularVidaMaxima();
+
+  document.getElementById("lblJugador").textContent = yo.nombre + " (" + yo.estilo + ")";
+  const lblZ = document.getElementById("lblZona");
+  lblZ.textContent = z.nombre;
+  lblZ.className = "pill " + (z.segura ? "safe" : "hostile");
+  document.getElementById("lblCoords").textContent = "(" + yo.x + ", " + yo.y + ")";
+  document.getElementById("lblHp").textContent = "HP " + yo.hp + "/" + maxHp;
+  document.getElementById("lblOro").textContent = "Oro " + yo.oro;
+
+  const tActual = tipoCasilla(yo.zona, yo.x, yo.y);
+  const arte = obtenerArteCasilla(yo.zona, yo.x, yo.y, tActual);
+  document.getElementById("n1Codigo").textContent = arte.titulo;
+  document.getElementById("n1Detalle").textContent = z.nombre + " · (" + yo.x + ", " + yo.y + ")";
+  document.getElementById("n2Resumen").textContent = z.nombre + " (" + yo.x + ", " + yo.y + ")";
+
+  const btnAcc = document.getElementById("btnAccionN1");
+  if (btnAcc) {
+    if (tActual === "portal") {
+      btnAcc.textContent = "Atravesar portal";
+    } else if (esCasillaMercado(yo.zona, yo.x, yo.y)) {
+      btnAcc.textContent = "Entrar al Mercado";
+    } else {
+      btnAcc.textContent = z.accionTxt || "Actuar en este punto";
+    }
+  }
+
+  // Cuadrícula 20x20
+  const grid = document.getElementById("grid20");
+  if (grid) {
+    const otros = obtenerOtrosEnZona(yo.zona);
+    let html = "";
+    for (let y = 0; y < 20; y++) {
+      for (let x = 0; x < 20; x++) {
+        const tc = tipoCasilla(yo.zona, x, y);
+        const esYo = (x === yo.x && y === yo.y);
+        const otroAqui = !esYo ? otros.find((o) => Number(o.x) === x && Number(o.y) === y) : null;
+        let cls = "cell " + tc;
+        let sym = "·";
+        if (tc === "cantina") sym = esCasillaMercado(yo.zona, x, y) ? "M" : "C";
+        else if (tc === "portal") sym = "P";
+        else if (tc === "tree") sym = "T";
+        else if (tc === "stone") sym = "R";
+        else if (tc === "wall") sym = "#";
+        else if (tc === "path") sym = "+";
+        if (esYo) { cls += " me"; sym = "@"; }
+        else if (otroAqui) { cls += " other-player"; sym = "J"; }
+        html += '<div class="' + cls + '" title="(' + x + ',' + y + ') ' + nombreTipoCasilla(tc) + '" onclick="irCasilla(' + x + ',' + y + ')">' + sym + '</div>';
+      }
+    }
+    grid.innerHTML = html;
+  }
+
+  const jugZona = obtenerOtrosEnZona(yo.zona);
+  const elJugZ = document.getElementById("n2JugadoresZona");
+  if (elJugZ) {
+    elJugZ.textContent = jugZona.length > 0
+      ? ("Jugadores en esta zona: tú, " + jugZona.map((j) => j.nombre + " (" + j.x + "," + j.y + ")").join(", "))
+      : "Jugadores en esta zona: solo tú por ahora";
+  }
+
+  actualizarBarraXpSuperior();
+  pintarFichaStats();
+  pintarMochilaYEquipo();
+  pintarTablaEnemigosDrops();
+  actualizarResumenBotonesDrawer();
+  actualizarUiMaster();
+
+  if (typeof window.actualizarEscena3D === "function") {
+    window.actualizarEscena3D();
+  }
+}
