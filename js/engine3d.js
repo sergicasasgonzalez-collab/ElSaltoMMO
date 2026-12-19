@@ -108,6 +108,12 @@ export function invalidarCacheFachadas3D(srcConcreto) {
     });
   }
   engine3d.ultFirmaMundo = "";
+  if (engine3d.listo && state.yo && state.yo.zona) {
+    reconstruirMundo3D(state.yo.zona);
+    if (engine3d.renderer && engine3d.scene && engine3d.camera) {
+      engine3d.renderer.render(engine3d.scene, engine3d.camera);
+    }
+  }
 }
 
 function mostrarRespaldo2D(arte, tActual) {
@@ -183,36 +189,45 @@ function obtenerSrcCasilla3D(zId, x, y) {
 
 function crearTexturaFachada(src) {
   if (!src) return null;
-  const cacheKey = "fachada:" + src;
+  const rev = state._mapaRev || 0;
+  const cacheKey = "fachada:" + rev + ":" + src;
   if (engine3d.texturasCache[cacheKey]) return engine3d.texturasCache[cacheKey];
 
   const sep = src.indexOf("?") === -1 ? "?" : "&";
-  const urlCarga = src.startsWith("data:") ? src : (src + sep + "v=" + Date.now());
+  const urlCarga = src.startsWith("data:") ? src : (src + sep + "v=" + rev + "_" + Date.now());
 
-  const loader = new THREE.TextureLoader();
-  if (!src.startsWith("data:") && typeof loader.setCrossOrigin === "function") {
-    loader.setCrossOrigin("anonymous");
+  const tex = new THREE.Texture();
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.flipY = true;
+
+  const img = new Image();
+  if (!src.startsWith("data:")) {
+    img.crossOrigin = "anonymous";
   }
 
-  const tex = loader.load(
-    urlCarga,
-    () => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.needsUpdate = true;
-      const msg = document.getElementById("msgMaster");
-      if (msg) msg.textContent = "Fachada 3D cargada: " + (src.startsWith("data:") ? "imagen local" : src);
-      if (engine3d.renderer && engine3d.scene && engine3d.camera) {
-        engine3d.renderer.render(engine3d.scene, engine3d.camera);
-      }
-    },
-    undefined,
-    () => {
-      delete engine3d.texturasCache[cacheKey];
-      const msg = document.getElementById("msgMaster");
-      if (msg) msg.textContent = "ERROR 3D: no se pudo cargar «" + src + "». Revisa la ruta o el archivo.";
+  let reintentadoSinCors = false;
+  img.onload = () => {
+    tex.image = img;
+    tex.needsUpdate = true;
+    const msg = document.getElementById("msgMaster");
+    if (msg) msg.textContent = "Fachada 3D cargada: " + (src.startsWith("data:") ? "imagen local" : src);
+    if (engine3d.renderer && engine3d.scene && engine3d.camera) {
+      engine3d.renderer.render(engine3d.scene, engine3d.camera);
     }
-  );
-  tex.colorSpace = THREE.SRGBColorSpace;
+  };
+  img.onerror = () => {
+    if (!src.startsWith("data:") && !reintentadoSinCors) {
+      reintentadoSinCors = true;
+      img.crossOrigin = null;
+      img.src = urlCarga;
+      return;
+    }
+    delete engine3d.texturasCache[cacheKey];
+    const msg = document.getElementById("msgMaster");
+    if (msg) msg.textContent = "ERROR 3D: no se pudo cargar «" + src + "». Revisa la ruta o el archivo.";
+  };
+  img.src = urlCarga;
+
   engine3d.texturasCache[cacheKey] = tex;
   return tex;
 }
@@ -373,6 +388,10 @@ function reconstruirMundo3D(zId) {
   while (engine3d.worldGroup.children.length > 0) {
     const child = engine3d.worldGroup.children[0];
     engine3d.worldGroup.remove(child);
+    if (child.material) {
+      if (Array.isArray(child.material)) child.material.forEach((m) => m && m.dispose && m.dispose());
+      else if (child.material.dispose) child.material.dispose();
+    }
   }
 
   const tileGeo = new THREE.BoxGeometry(0.96, 0.14, 0.96);
@@ -600,8 +619,11 @@ export function actualizarEscena3D() {
 
   ocultarRespaldo2D();
 
+  const rev = state._mapaRev || 0;
   const firmaMundo =
     yo.zona +
+    "|" +
+    rev +
     "|" +
     JSON.stringify(state.EDICIONES_MAPA) +
     "|" +

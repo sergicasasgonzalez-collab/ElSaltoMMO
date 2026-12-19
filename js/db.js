@@ -138,6 +138,8 @@ export function guardarEdicionesMapa(forzarAviso) {
 
   const urlMapa = rutaMundoMapaDb();
   if (!urlMapa) return;
+  const tsSubida = Date.now();
+  state._mapaUltSubidaTs = tsSubida;
   if (forzarAviso && msg) msg.textContent = `Subiendo mapa (${kb} KB) a Firebase...`;
 
   fetch(urlMapa, {
@@ -187,6 +189,11 @@ export function sincronizarMundoDesdeDb(onDone) {
     })
     .then((data) => {
       if (data && typeof data === "object") {
+        if (state._mapaUltSubidaTs && (Date.now() - state._mapaUltSubidaTs) < 4000) {
+          if (typeof onDone === "function") onDone();
+          return;
+        }
+        state._mapaRev = (state._mapaRev || 0) + 1;
         state.EDICIONES_MAPA = data;
         try {
           localStorage.setItem(EDICIONES_MAPA_KEY, JSON.stringify(state.EDICIONES_MAPA));

@@ -129,6 +129,7 @@ export function aplicarBrochaCasilla(x, y) {
   const key = state.yo.zona + ":" + x + "," + y;
 
   if (brocha === "auto") {
+    state._mapaRev = (state._mapaRev || 0) + 1;
     delete state.EDICIONES_MAPA[key];
     delete state.IMAGENES_PUNTUALES[key];
     guardarEdicionesMapa(true);
@@ -146,6 +147,7 @@ export function aplicarBrochaCasilla(x, y) {
   if (tituloVal) ed.titulo = tituloVal;
   if (srcVal) ed.src = srcVal;
 
+  state._mapaRev = (state._mapaRev || 0) + 1;
   state.EDICIONES_MAPA[key] = ed;
   if (tituloVal || srcVal) {
     state.IMAGENES_PUNTUALES[key] = {
@@ -226,6 +228,7 @@ export function importarJsonMapaANube() {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       throw new Error("Formato inválido");
     }
+    state._mapaRev = (state._mapaRev || 0) + 1;
     state.EDICIONES_MAPA = parsed;
     guardarEdicionesMapa(true);
     limpiarCacheFachadas();
@@ -245,6 +248,7 @@ export function limpiarEdicionesZonaActual() {
       delete state.IMAGENES_PUNTUALES[k];
     }
   });
+  state._mapaRev = (state._mapaRev || 0) + 1;
   guardarEdicionesMapa(true);
   limpiarCacheFachadas();
   if (typeof window.pintarTodo === "function") window.pintarTodo();
