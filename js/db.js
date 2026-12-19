@@ -16,15 +16,26 @@ import {
 
 export function sincronizarArteDesdeEdiciones() {
   if (!state.EDICIONES_MAPA || typeof state.EDICIONES_MAPA !== "object") return;
+  if (state.IMAGENES_PUNTUALES && typeof state.IMAGENES_PUNTUALES === "object") {
+    Object.keys(state.IMAGENES_PUNTUALES).forEach((key) => {
+      if (!Object.prototype.hasOwnProperty.call(state.EDICIONES_MAPA, key)) {
+        delete state.IMAGENES_PUNTUALES[key];
+      }
+    });
+  }
   Object.keys(state.EDICIONES_MAPA).forEach((key) => {
     const ed = state.EDICIONES_MAPA[key];
-    if (!ed) return;
+    if (!ed) {
+      delete state.IMAGENES_PUNTUALES[key];
+      return;
+    }
     if (ed.titulo || ed.src) {
-      const prev = state.IMAGENES_PUNTUALES[key] || {};
       state.IMAGENES_PUNTUALES[key] = {
-        titulo: ed.titulo || prev.titulo || ("Casilla " + key),
-        src: ed.src || prev.src || ""
+        titulo: ed.titulo || ("Casilla " + key),
+        src: ed.src || ""
       };
+    } else {
+      delete state.IMAGENES_PUNTUALES[key];
     }
   });
 }
@@ -182,8 +193,13 @@ export function sincronizarMundoDesdeDb(onDone) {
         } catch (e) {}
         sincronizarArteDesdeEdiciones();
         const screenJuego = document.getElementById("screenJuego");
-        if (screenJuego && !screenJuego.classList.contains("hidden") && typeof window.pintarTodo === "function") {
-          window.pintarTodo();
+        if (screenJuego && !screenJuego.classList.contains("hidden")) {
+          if (typeof window.invalidarCacheFachadas3D === "function") {
+            window.invalidarCacheFachadas3D();
+          }
+          if (typeof window.pintarTodo === "function") {
+            window.pintarTodo();
+          }
         }
         refrescarEstadoDb("Mundo compartido cargado desde BD");
       }
