@@ -111,27 +111,42 @@ export function cargarEdicionesMapa() {
 }
 
 export function guardarEdicionesMapa(forzarAviso) {
+  const msg = document.getElementById("msgMaster");
+  const jsonStr = JSON.stringify(state.EDICIONES_MAPA || {});
+  const kb = (jsonStr.length / 1024).toFixed(1);
+
+  let guardadoLocalOk = false;
   try {
-    localStorage.setItem(EDICIONES_MAPA_KEY, JSON.stringify(state.EDICIONES_MAPA));
-  } catch (e) {}
+    localStorage.setItem(EDICIONES_MAPA_KEY, jsonStr);
+    guardadoLocalOk = true;
+  } catch (e) {
+    if (msg) {
+      msg.textContent = `Aviso: no cupo en localStorage (${kb} KB). Usa una ruta img/... o comprime la imagen.`;
+    }
+  }
 
   const urlMapa = rutaMundoMapaDb();
   if (!urlMapa) return;
-  const msg = document.getElementById("msgMaster");
-  if (forzarAviso && msg) msg.textContent = "Subiendo mapa compartido a Firebase...";
+  if (forzarAviso && msg) msg.textContent = `Subiendo mapa (${kb} KB) a Firebase...`;
+
   fetch(urlMapa, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(state.EDICIONES_MAPA || {})
+    body: jsonStr
   })
-    .then((res) => {
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      refrescarEstadoDb("Mapa mundial sincronizado en BD");
-      if (forzarAviso && msg) msg.textContent = "Mapa compartido guardado en la nube.";
+    .then(async (res) => {
+      if (!res.ok) {
+        const detalle = await res.text().catch(() => "");
+        throw new Error(`HTTP ${res.status}${detalle ? " - " + detalle.slice(0, 120) : ""}`);
+      }
+      refrescarEstadoDb(`Mapa sincronizado (${kb} KB)`);
+      if (msg && (forzarAviso || !guardadoLocalOk)) {
+        msg.textContent = `Mapa guardado en la nube (${kb} KB)${guardadoLocalOk ? "" : " · solo nube por límite local"}.`;
+      }
     })
     .catch((err) => {
       refrescarEstadoDb("Error al subir mapa a BD");
-      if (msg) msg.textContent = "No se pudo subir el mapa a Firebase (" + err.message + ").";
+      if (msg) msg.textContent = `Error al subir mapa (${kb} KB): ${err.message}`;
     });
 }
 
