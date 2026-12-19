@@ -22,6 +22,8 @@ const VECTORES_RUMBO = [
 
 const ALTURA_OJO_FPV = 0.6;
 const ALTURA_MIRADA_FPV = 0.6;
+const RETROCESO_FPV = 0.28;
+const CAIDA_MIRADA_FPV = 0.14;
 const ALTURA_ELEVADA = 2.55;
 const DISTANCIA_ATRAS_ELEVADA = 1.85;
 
@@ -30,6 +32,7 @@ const engine3d = {
   camera: null,
   renderer: null,
   worldGroup: null,
+  markerGroup: null,
   portalEffectGroup: null,
   portalMesh: null,
   portalRing: null,
@@ -137,9 +140,10 @@ function crearTexturaCasilla(tipo, zId) {
     ctx.fillRect(px, py, 6, 6);
   }
 
-  ctx.strokeStyle = "rgba(15, 23, 42, 0.35)";
-  ctx.lineWidth = 4;
-  ctx.strokeRect(2, 2, 124, 124);
+  // Borde de acera / junta para reforzar la lectura de cada casilla a ras de suelo
+  ctx.strokeStyle = "rgba(226, 232, 240, 0.22)";
+  ctx.lineWidth = 5;
+  ctx.strokeRect(3, 3, 122, 122);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
@@ -202,6 +206,26 @@ function construirEfectoPortal3D() {
   engine3d.scene.add(grupo);
 }
 
+function construirMarcadorSuelo3D() {
+  if (!engine3d.scene || engine3d.markerGroup) return;
+  const grupo = new THREE.Group();
+
+  const aroGeo = new THREE.RingGeometry(0.32, 0.38, 28);
+  const aroMat = new THREE.MeshBasicMaterial({
+    color: 0xfbbf24,
+    transparent: true,
+    opacity: 0.45,
+    side: THREE.DoubleSide
+  });
+  const aro = new THREE.Mesh(aroGeo, aroMat);
+  aro.rotation.x = -Math.PI / 2;
+  aro.position.y = 0.025;
+  grupo.add(aro);
+
+  engine3d.markerGroup = grupo;
+  engine3d.scene.add(grupo);
+}
+
 function inicializarThreeSiHaceFalta() {
   if (engine3d.listo) return true;
   const wrap = document.getElementById("vista3dContainer");
@@ -239,6 +263,7 @@ function inicializarThreeSiHaceFalta() {
     engine3d.listo = true;
 
     construirEfectoPortal3D();
+    construirMarcadorSuelo3D();
     arrancarBucleRender3D();
     return true;
   } catch (e) {
@@ -254,22 +279,33 @@ function reconstruirMundo3D(zId) {
     engine3d.worldGroup.remove(child);
   }
 
-  const tileGeo = new THREE.BoxGeometry(0.98, 0.16, 0.98);
-  const wallGeo = new THREE.BoxGeometry(0.92, 1.35, 0.92);
-  const stoneGeo = new THREE.DodecahedronGeometry(0.42, 0);
-  const trunkGeo = new THREE.CylinderGeometry(0.11, 0.15, 0.65, 7);
-  const crownGeo = new THREE.ConeGeometry(0.46, 1.05, 7);
-  const houseGeo = new THREE.BoxGeometry(0.88, 1.15, 0.88);
-  const roofGeo = new THREE.ConeGeometry(0.72, 0.55, 4);
-  const doorGeo = new THREE.BoxGeometry(0.26, 0.52, 0.08);
+  // Huella recortada respecto a 1.0 para dejar aire/calle y evitar bloques pegados a la cámara
+  const tileGeo = new THREE.BoxGeometry(0.96, 0.14, 0.96);
+  const curbGeo = new THREE.BoxGeometry(0.84, 0.04, 0.84);
+  const wallGeo = new THREE.BoxGeometry(0.68, 1.18, 0.68);
+  const stoneGeo = new THREE.DodecahedronGeometry(0.34, 0);
+  const trunkGeo = new THREE.CylinderGeometry(0.09, 0.13, 0.58, 7);
+  const crownGeo = new THREE.ConeGeometry(0.38, 0.92, 7);
+  const houseGeo = new THREE.BoxGeometry(0.66, 0.96, 0.66);
+  const stepGeo = new THREE.BoxGeometry(0.38, 0.06, 0.18);
+  const roofGeo = new THREE.ConeGeometry(0.56, 0.46, 4);
+  const doorGeo = new THREE.BoxGeometry(0.24, 0.48, 0.08);
+  const frameGeo = new THREE.BoxGeometry(0.31, 0.53, 0.05);
+  const postGeo = new THREE.CylinderGeometry(0.03, 0.035, 0.92, 6);
+  const lampGeo = new THREE.SphereGeometry(0.075, 8, 8);
 
+  const curbMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
   const wallMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
   const stoneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
   const crownMat = new THREE.MeshStandardMaterial({ color: 0x1f6f3b, roughness: 0.8 });
   const houseMat = new THREE.MeshStandardMaterial({ color: 0x9a5b24, roughness: 0.78 });
+  const stepMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.88 });
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.75 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.85 });
   const doorMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0x451a03, roughness: 0.5 });
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6, metalness: 0.4 });
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.85 });
 
   for (let y = 0; y < 20; y++) {
     for (let x = 0; x < 20; x++) {
@@ -277,39 +313,82 @@ function reconstruirMundo3D(zId) {
       const tex = crearTexturaCasilla(t, zId);
       const tileMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
       const tile = new THREE.Mesh(tileGeo, tileMat);
-      tile.position.set(x + 0.5, -0.08, y + 0.5);
+      tile.position.set(x + 0.5, -0.07, y + 0.5);
       engine3d.worldGroup.add(tile);
+
+      if (t === "path" || t === "cantina") {
+        const acera = new THREE.Mesh(curbGeo, curbMat);
+        acera.position.set(x + 0.5, 0.01, y + 0.5);
+        engine3d.worldGroup.add(acera);
+      }
 
       if (t === "wall") {
         const muro = new THREE.Mesh(wallGeo, wallMat);
-        muro.position.set(x + 0.5, 0.67, y + 0.5);
+        muro.position.set(x + 0.5, 0.59, y + 0.5);
         engine3d.worldGroup.add(muro);
       } else if (t === "stone") {
         const piedra = new THREE.Mesh(stoneGeo, stoneMat);
-        piedra.position.set(x + 0.5, 0.34, y + 0.5);
+        piedra.position.set(x + 0.5, 0.28, y + 0.5);
         engine3d.worldGroup.add(piedra);
       } else if (t === "tree") {
         const tronco = new THREE.Mesh(trunkGeo, trunkMat);
-        tronco.position.set(x + 0.5, 0.32, y + 0.5);
+        tronco.position.set(x + 0.5, 0.29, y + 0.5);
         const copa = new THREE.Mesh(crownGeo, crownMat);
-        copa.position.set(x + 0.5, 1.05, y + 0.5);
+        copa.position.set(x + 0.5, 0.94, y + 0.5);
         engine3d.worldGroup.add(tronco);
         engine3d.worldGroup.add(copa);
       } else if (t === "cantina") {
         const casa = new THREE.Mesh(houseGeo, houseMat);
-        casa.position.set(x + 0.5, 0.57, y + 0.5);
+        casa.position.set(x + 0.5, 0.48, y + 0.5);
+
         const tejado = new THREE.Mesh(roofGeo, roofMat);
-        tejado.position.set(x + 0.5, 1.4, y + 0.5);
+        tejado.position.set(x + 0.5, 1.19, y + 0.5);
         tejado.rotation.y = Math.PI / 4;
+
+        const marco = new THREE.Mesh(frameGeo, frameMat);
         const puerta = new THREE.Mesh(doorGeo, doorMat);
+        const escalon = new THREE.Mesh(stepGeo, stepMat);
         const pDir = puertaDeCasa(zId, x, y);
-        if (pDir === "norte") puerta.position.set(x + 0.5, 0.28, y + 0.05);
-        else if (pDir === "este") { puerta.position.set(x + 0.95, 0.28, y + 0.5); puerta.rotation.y = Math.PI / 2; }
-        else if (pDir === "oeste") { puerta.position.set(x + 0.05, 0.28, y + 0.5); puerta.rotation.y = Math.PI / 2; }
-        else puerta.position.set(x + 0.5, 0.28, y + 0.95);
+
+        if (pDir === "norte") {
+          marco.position.set(x + 0.5, 0.27, y + 0.16);
+          puerta.position.set(x + 0.5, 0.26, y + 0.15);
+          escalon.position.set(x + 0.5, 0.04, y + 0.08);
+        } else if (pDir === "este") {
+          marco.position.set(x + 0.84, 0.27, y + 0.5);
+          marco.rotation.y = Math.PI / 2;
+          puerta.position.set(x + 0.85, 0.26, y + 0.5);
+          puerta.rotation.y = Math.PI / 2;
+          escalon.position.set(x + 0.92, 0.04, y + 0.5);
+          escalon.rotation.y = Math.PI / 2;
+        } else if (pDir === "oeste") {
+          marco.position.set(x + 0.16, 0.27, y + 0.5);
+          marco.rotation.y = Math.PI / 2;
+          puerta.position.set(x + 0.15, 0.26, y + 0.5);
+          puerta.rotation.y = Math.PI / 2;
+          escalon.position.set(x + 0.08, 0.04, y + 0.5);
+          escalon.rotation.y = Math.PI / 2;
+        } else {
+          marco.position.set(x + 0.5, 0.27, y + 0.84);
+          puerta.position.set(x + 0.5, 0.26, y + 0.85);
+          escalon.position.set(x + 0.5, 0.04, y + 0.92);
+        }
+
         engine3d.worldGroup.add(casa);
         engine3d.worldGroup.add(tejado);
+        engine3d.worldGroup.add(marco);
         engine3d.worldGroup.add(puerta);
+        engine3d.worldGroup.add(escalon);
+      }
+
+      // Hitos discretos (faroles) en esquinas y cruces del 20x20 para dar escala y orientación
+      if (t === "path" && ((x % 4 === 0 && y % 4 === 2) || (x === 10 && y === 10))) {
+        const poste = new THREE.Mesh(postGeo, postMat);
+        poste.position.set(x + 0.14, 0.46, y + 0.14);
+        const bombilla = new THREE.Mesh(lampGeo, lampMat);
+        bombilla.position.set(x + 0.14, 0.94, y + 0.14);
+        engine3d.worldGroup.add(poste);
+        engine3d.worldGroup.add(bombilla);
       }
     }
   }
@@ -334,6 +413,11 @@ function actualizarPortal3D() {
     else if (sal.dy === 1) engine3d.portalEffectGroup.rotation.y = Math.PI;
     else engine3d.portalEffectGroup.rotation.y = 0;
   }
+}
+
+function actualizarMarcadorSuelo3D(yo) {
+  if (!engine3d.markerGroup) return;
+  engine3d.markerGroup.position.set(yo.x + 0.5, 0, yo.y + 0.5);
 }
 
 function actualizarImagenFrente(zId, x, y, rumboObj) {
@@ -376,8 +460,16 @@ function calcularObjetivosCamara(px, pz, rumboObj) {
     };
   }
   return {
-    pos: new THREE.Vector3(px, ALTURA_OJO_FPV, pz),
-    look: new THREE.Vector3(px + rumboObj.dx * 1.5, ALTURA_MIRADA_FPV, pz + rumboObj.dy * 1.5)
+    pos: new THREE.Vector3(
+      px - rumboObj.dx * RETROCESO_FPV,
+      ALTURA_OJO_FPV,
+      pz - rumboObj.dy * RETROCESO_FPV
+    ),
+    look: new THREE.Vector3(
+      px + rumboObj.dx * 1.55,
+      ALTURA_MIRADA_FPV - CAIDA_MIRADA_FPV,
+      pz + rumboObj.dy * 1.55
+    )
   };
 }
 
@@ -429,6 +521,7 @@ export function actualizarEscena3D() {
   }
 
   actualizarPortal3D();
+  actualizarMarcadorSuelo3D(yo);
 
   const objetivos = calcularObjetivosCamara(yo.x + 0.5, yo.y + 0.5, rumboObj);
   if (!engine3d.inicializadoCamara) {
