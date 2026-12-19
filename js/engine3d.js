@@ -483,28 +483,9 @@ function actualizarMarcadorSuelo3D(yo) {
   engine3d.markerGroup.position.set(yo.x + 0.5, 0, yo.y + 0.5);
 }
 
-function actualizarImagenFrente(zId, x, y, rumboObj) {
+function actualizarImagenFrente() {
   const box = document.getElementById("vista3dImagenFrente");
-  const img = document.getElementById("vista3dImagenFrenteImg");
-  const tit = document.getElementById("vista3dImagenFrenteTitulo");
-  const sub = document.getElementById("vista3dImagenFrenteSub");
-  if (!box || !img) return;
-
-  const fx = x + rumboObj.dx;
-  const fy = y + rumboObj.dy;
-  const keyFrente = zId + ":" + fx + "," + fy;
-  const edFrente = state.EDICIONES_MAPA[keyFrente];
-  const puntFrente = state.IMAGENES_PUNTUALES[keyFrente];
-  const srcFrente = (puntFrente && puntFrente.src) || (edFrente && edFrente.src) || "";
-
-  if (srcFrente) {
-    img.src = srcFrente;
-    if (tit) tit.textContent = (puntFrente && puntFrente.titulo) || (edFrente && edFrente.titulo) || ("Frente (" + fx + ", " + fy + ")");
-    if (sub) sub.textContent = "Mirando al " + rumboObj.nombre + " · Casilla (" + fx + ", " + fy + ")";
-    box.classList.remove("hidden");
-  } else {
-    box.classList.add("hidden");
-  }
+  if (box) box.classList.add("hidden");
 }
 
 function calcularObjetivosCamara(px, pz, rumboObj) {
@@ -568,7 +549,7 @@ export function actualizarEscena3D() {
     }
   }
 
-  actualizarImagenFrente(yo.zona, yo.x, yo.y, rumboObj);
+  actualizarImagenFrente();
 
   if (!inicializarThreeSiHaceFalta()) {
     mostrarRespaldo2D(arte, tActual);
