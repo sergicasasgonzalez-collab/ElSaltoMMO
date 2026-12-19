@@ -7,7 +7,8 @@ import {
 import {
   guardarEdicionesMapa,
   guardarEnemigosMundoDb,
-  guardarPartida
+  guardarPartida,
+  sincronizarArteDesdeEdiciones
 } from "./db.js";
 
 function escapeHtmlAdmin(str) {
@@ -18,14 +19,32 @@ function escapeHtmlAdmin(str) {
     .replace(/"/g, "&quot;");
 }
 
-function limpiarCacheFachadas() {
+function setMsgAdmin(texto) {
+  const msg = document.getElementById("msgMaster");
+  if (msg) msg.textContent = texto;
+}
+
+function forzarRepintadoMundo(srcConcreto) {
+  state._mapaRev = (state._mapaRev || 0) + 1;
+  state._mapaUltSubidaTs = Date.now();
+  sincronizarArteDesdeEdiciones();
+
   if (typeof window.invalidarCacheFachadas3D === "function") {
     try {
-      window.invalidarCacheFachadas3D();
+      window.invalidarCacheFachadas3D(srcConcreto || "");
     } catch (e) {
-      window.invalidarCacheFachadas3D("");
+      window.invalidarCacheFachadas3D();
     }
   }
+  if (typeof window.pintarTodo === "function") {
+    window.pintarTodo();
+  }
+}
+
+function normalizarCoord(val) {
+  const n = parseInt(val, 10);
+  if (Number.isNaN(n)) return 0;
+  return Math.max(0, Math.min(19, n));
 }
 
 export function actualizarUiMaster() {
@@ -33,6 +52,7 @@ export function actualizarUiMaster() {
   const panelM = document.getElementById("panelMaster");
   const lblP = document.getElementById("lblPintarEstado");
   const autorizado = esPerfilAdminAutorizado();
+
   if (!autorizado && state.esMasterActivo) {
     state.esMasterActivo = false;
     state.pintarAlClicActivo = false;
@@ -59,16 +79,14 @@ export function toggleModoMaster() {
   state.esMasterActivo = !state.esMasterActivo;
   if (!state.esMasterActivo) state.pintarAlClicActivo = false;
   actualizarUiMaster();
+
   if (state.esMasterActivo) {
     sincronizarBrocha();
     actualizarListaEnemigosAdmin();
     previsualizarImgAdmin();
-  }
-  const msg = document.getElementById("msgMaster");
-  if (msg) {
-    msg.textContent = state.esMasterActivo
-      ? "Modo Master activado: puedes pintar el mapa 20x20, editar enemigos y moderar la zona."
-      : "";
+    setMsgAdmin("Modo Master activado.");
+  } else {
+    setMsgAdmin("");
   }
 }
 
@@ -76,12 +94,11 @@ export function toggleModoPintar() {
   if (!state.esMasterActivo) return;
   state.pintarAlClicActivo = !state.pintarAlClicActivo;
   actualizarUiMaster();
-  const msg = document.getElementById("msgMaster");
-  if (msg) {
-    msg.textContent = state.pintarAlClicActivo
-      ? "Pintar al clic ACTIVO: pulsa cualquier casilla del mapa 20x20 para aplicar la brocha seleccionada."
-      : "Pintar al clic desactivado.";
-  }
+  setMsgAdmin(
+    state.pintarAlClicActivo
+      ? "Pintar al clic ACTIVO: pulsa una casilla del mapa 20x20."
+      : "Pintar al clic desactivado."
+  );
 }
 
 export function sincronizarBrocha() {
@@ -96,7 +113,7 @@ export function previsualizarImgAdmin() {
   if (!inp || !prev) return;
   const val = inp.value.trim();
   if (!val) {
-    prev.src = "";
+    prev.removeAttribute("src");
     prev.classList.add("hidden");
     return;
   }
@@ -107,47 +124,54 @@ export function previsualizarImgAdmin() {
 export function cargarArchivoFachadaAdmin(input) {
   const file = input && input.files && input.files[0];
   const inp = document.getElementById("inpImgCasilla");
-  const msg = document.getElementById("msgMaster");
   if (!file || !inp) return;
 
   const reader = new FileReader();
   reader.onload = () => {
-    inp.value = String(reader.result || "");
+    const dataUrl = String(reader.result || "");
+    if (dataUrl.length > 350000) {
+      setMsgAdmin("Aviso: la imagen en base64 es muy pesada; mejor usa una ruta img/archivo.jpg.");
+    } else {
+      setMsgAdmin("Imagen cargada («" + file.name + "»). Pulsa «Aplicar en casilla actual».");
+    }
+    inp.value = dataUrl;
     previsualizarImgAdmin();
-    if (msg) msg.textContent = "Imagen cargada en memoria («" + file.name + "»). Pulsa «Aplicar en casilla actual».";
   };
   reader.readAsDataURL(file);
 }
 
 export function aplicarBrochaCasilla(x, y) {
-  const bEl = document.getElementById("selBrocha");
-  const pEl = document.getElementById("selPuertaCasa");
-  const tEl = document.getElementById("inpTituloCasilla");
-  const iEl = document.getElementById("inpImgCasilla");
-  const msg = document.getElementById("msgMaster");
-  const brocha = bEl ? bEl.value : "camino";
-  const key = state.yo.zona + ":" + x + "," + y;
+  const yo = state.yo || { zona: "villa", x: 10, y: 10 };
+  const cx = normalizarCoord(x !== undefined ? x : yo.x);
+  const cy = normalizarCoord(y !== undefined ? y : yo.y);
+  const key = (yo.zona || "villa") + ":" + cx + "," + cy;
+
+  const brocha = (document.getElementById("selBrocha") || {}).value || "camino";
+  const puerta = (document.getElementById("selPuertaCasa") || {}).value || "sur";
+  const tituloVal = ((document.getElementById("inpTituloCasilla") || {}).value || "").trim();
+  const srcVal = ((document.getElementById("inpImgCasilla") || {}).value || "").trim();
+
+  if (!state.EDICIONES_MAPA || typeof state.EDICIONES_MAPA !== "object") {
+    state.EDICIONES_MAPA = {};
+  }
+  if (!state.IMAGENES_PUNTUALES || typeof state.IMAGENES_PUNTUALES !== "object") {
+    state.IMAGENES_PUNTUALES = {};
+  }
 
   if (brocha === "auto") {
-    state._mapaRev = (state._mapaRev || 0) + 1;
     delete state.EDICIONES_MAPA[key];
     delete state.IMAGENES_PUNTUALES[key];
     guardarEdicionesMapa(true);
-    limpiarCacheFachadas();
-    if (typeof window.pintarTodo === "function") window.pintarTodo();
-    if (msg) msg.textContent = "Edición borrada en (" + x + ", " + y + ").";
+    forzarRepintadoMundo("");
+    setMsgAdmin("Edición borrada en (" + cx + ", " + cy + ").");
     return;
   }
 
-  const tituloVal = tEl ? tEl.value.trim() : "";
-  const srcVal = iEl ? iEl.value.trim() : "";
-
   const ed = { tipo: brocha };
-  if (brocha === "casa") ed.puerta = pEl ? pEl.value : "sur";
+  if (brocha === "casa") ed.puerta = puerta;
   if (tituloVal) ed.titulo = tituloVal;
   if (srcVal) ed.src = srcVal;
 
-  state._mapaRev = (state._mapaRev || 0) + 1;
   state.EDICIONES_MAPA[key] = ed;
   if (tituloVal || srcVal) {
     state.IMAGENES_PUNTUALES[key] = {
@@ -159,9 +183,8 @@ export function aplicarBrochaCasilla(x, y) {
   }
 
   guardarEdicionesMapa(true);
-  limpiarCacheFachadas();
-  if (typeof window.pintarTodo === "function") window.pintarTodo();
-  if (msg) msg.textContent = "Casilla (" + x + ", " + y + ") actualizada a «" + brocha + "».";
+  forzarRepintadoMundo(srcVal);
+  setMsgAdmin("Guardado en " + key + " (" + brocha + (tituloVal ? " · " + tituloVal : "") + ").");
 }
 
 export function aplicarImagenFachadaEnCasillaActual(rutaImagen, tituloOpcional) {
@@ -169,12 +192,8 @@ export function aplicarImagenFachadaEnCasillaActual(rutaImagen, tituloOpcional) 
   const tEl = document.getElementById("inpTituloCasilla");
   const iEl = document.getElementById("inpImgCasilla");
   if (bEl) bEl.value = "casa";
-  if (typeof tituloOpcional === "string" && tEl) {
-    tEl.value = tituloOpcional;
-  }
-  if (typeof rutaImagen === "string" && rutaImagen.trim() && iEl) {
-    iEl.value = rutaImagen.trim();
-  }
+  if (typeof tituloOpcional === "string" && tEl) tEl.value = tituloOpcional;
+  if (typeof rutaImagen === "string" && rutaImagen.trim() && iEl) iEl.value = rutaImagen.trim();
   sincronizarBrocha();
   previsualizarImgAdmin();
   aplicarBrochaCasilla(state.yo.x, state.yo.y);
@@ -185,23 +204,18 @@ export function usarRutaCasa001EnCasillaActual() {
 }
 
 export function adminSaltarACoordenadas() {
-  const xEl = document.getElementById("inpAdminX");
-  const yEl = document.getElementById("inpAdminY");
-  const x = Math.max(0, Math.min(19, parseInt(xEl && xEl.value, 10) || 0));
-  const y = Math.max(0, Math.min(19, parseInt(yEl && yEl.value, 10) || 0));
+  const x = normalizarCoord((document.getElementById("inpAdminX") || {}).value);
+  const y = normalizarCoord((document.getElementById("inpAdminY") || {}).value);
   state.yo.x = x;
   state.yo.y = y;
   if (typeof window.pintarTodo === "function") window.pintarTodo();
   guardarPartida();
-  const msg = document.getElementById("msgMaster");
-  if (msg) msg.textContent = "Salto directo a (" + x + ", " + y + ").";
+  setMsgAdmin("Salto directo a (" + x + ", " + y + ").");
 }
 
 export function adminEditarCoordenadasDirecto() {
-  const xEl = document.getElementById("inpAdminX");
-  const yEl = document.getElementById("inpAdminY");
-  const x = Math.max(0, Math.min(19, parseInt(xEl && xEl.value, 10) || 0));
-  const y = Math.max(0, Math.min(19, parseInt(yEl && yEl.value, 10) || 0));
+  const x = normalizarCoord((document.getElementById("inpAdminX") || {}).value);
+  const y = normalizarCoord((document.getElementById("inpAdminY") || {}).value);
   aplicarBrochaCasilla(x, y);
 }
 
@@ -218,9 +232,8 @@ export function exportarEdicionesMapa() {
 
 export function importarJsonMapaANube() {
   const inp = document.getElementById("inpImportarJsonMapa");
-  const msg = document.getElementById("msgMaster");
   if (!inp || !inp.value.trim()) {
-    if (msg) msg.textContent = "Pega primero el JSON del mapa.";
+    setMsgAdmin("Pega primero el JSON del mapa.");
     return;
   }
   try {
@@ -228,32 +241,27 @@ export function importarJsonMapaANube() {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       throw new Error("Formato inválido");
     }
-    state._mapaRev = (state._mapaRev || 0) + 1;
     state.EDICIONES_MAPA = parsed;
     guardarEdicionesMapa(true);
-    limpiarCacheFachadas();
-    if (typeof window.pintarTodo === "function") window.pintarTodo();
+    forzarRepintadoMundo("");
     inp.value = "";
-    if (msg) msg.textContent = "JSON del mapa importado y guardado.";
+    setMsgAdmin("JSON del mapa importado y guardado.");
   } catch (e) {
-    if (msg) msg.textContent = "JSON no válido: " + e.message;
+    setMsgAdmin("JSON no válido: " + e.message);
   }
 }
 
 export function limpiarEdicionesZonaActual() {
   const pref = state.yo.zona + ":";
-  Object.keys(state.EDICIONES_MAPA).forEach((k) => {
+  Object.keys(state.EDICIONES_MAPA || {}).forEach((k) => {
     if (k.indexOf(pref) === 0) {
       delete state.EDICIONES_MAPA[k];
       delete state.IMAGENES_PUNTUALES[k];
     }
   });
-  state._mapaRev = (state._mapaRev || 0) + 1;
   guardarEdicionesMapa(true);
-  limpiarCacheFachadas();
-  if (typeof window.pintarTodo === "function") window.pintarTodo();
-  const msg = document.getElementById("msgMaster");
-  if (msg) msg.textContent = "Ediciones de la zona «" + state.yo.zona + "» eliminadas.";
+  forzarRepintadoMundo("");
+  setMsgAdmin("Ediciones de la zona «" + state.yo.zona + "» eliminadas.");
 }
 
 export function actualizarListaEnemigosAdmin() {
@@ -319,10 +327,9 @@ export function guardarEnemigoDesdeAdmin() {
   const probPct = Math.max(5, Math.min(100, parseInt((document.getElementById("inpEnemigoProb") || {}).value, 10) || 55));
   const drop = ((document.getElementById("inpEnemigoDrop") || {}).value || "").trim();
   const resBonus = Math.max(0, parseInt((document.getElementById("inpEnemigoResBonus") || {}).value, 10) || 0);
-  const msg = document.getElementById("msgMaster");
 
   if (!nombre) {
-    if (msg) msg.textContent = "Escribe un nombre para el enemigo.";
+    setMsgAdmin("Escribe un nombre para el enemigo.");
     return;
   }
 
@@ -360,19 +367,18 @@ export function guardarEnemigoDesdeAdmin() {
   guardarEnemigosMundoDb();
   actualizarListaEnemigosAdmin();
   if (typeof window.pintarTablaEnemigosDrops === "function") window.pintarTablaEnemigosDrops();
-  if (msg) msg.textContent = "Enemigo «" + nombre + "» guardado en " + zId + ".";
+  setMsgAdmin("Enemigo «" + nombre + "» guardado en " + zId + ".");
 }
 
 export function eliminarEnemigoDesdeAdmin() {
   const zId = (document.getElementById("selEnemigoZona") || {}).value || "bosque";
   const idSel = (document.getElementById("selEnemigoExistente") || {}).value || "__nuevo__";
-  const msg = document.getElementById("msgMaster");
   if (idSel === "__nuevo__" || !Array.isArray(state.ENEMIGOS_POR_ZONA[zId])) return;
   state.ENEMIGOS_POR_ZONA[zId] = state.ENEMIGOS_POR_ZONA[zId].filter((x) => x.id !== idSel);
   guardarEnemigosMundoDb();
   actualizarListaEnemigosAdmin();
   if (typeof window.pintarTablaEnemigosDrops === "function") window.pintarTablaEnemigosDrops();
-  if (msg) msg.textContent = "Enemigo eliminado de " + zId + ".";
+  setMsgAdmin("Enemigo eliminado de " + zId + ".");
 }
 
 export function moderarCurarFull() {

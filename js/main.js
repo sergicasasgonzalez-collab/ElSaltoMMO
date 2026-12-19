@@ -196,6 +196,12 @@ export function salirMundo() {
 }
 
 function registrarFuncionesGlobales() {
+  Object.defineProperty(window, "yo", {
+    configurable: true,
+    get() {
+      return state.yo;
+    }
+  });
   Object.assign(window, {
     entrarMundo,
     salirMundo,
