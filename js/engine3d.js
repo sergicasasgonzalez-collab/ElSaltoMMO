@@ -552,10 +552,58 @@ function actualizarMarcadorSuelo3D(yo) {
   engine3d.markerGroup.position.set(yo.x + 0.5, 0, yo.y + 0.5);
 }
 
-function actualizarImagenFrente() {
-  const box = document.getElementById("vista3dImagenFrente");
-  if (box) box.classList.add("hidden");
+
+export function entrarInteriorCasa() {
+  state.enInteriorCasa = true;
+  actualizarEscena3D();
 }
+
+export function salirInteriorCasa() {
+  state.enInteriorCasa = false;
+  engine3d.inicializadoCamara = false;
+  actualizarEscena3D();
+}
+
+function obtenerInteriorCasilla3D(zId, x, y, arte) {
+  const key = zId + ":" + x + "," + y;
+  const ed = (state.EDICIONES_MAPA && state.EDICIONES_MAPA[key]) || null;
+  const punt = (state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[key]) || null;
+  return (ed && ed.interiorSrc) || (punt && punt.interiorSrc) || (arte && arte.interiorSrc) || (arte && arte.src) || "";
+}
+
+function actualizarVistaInterior(z, yo, tActual, arte) {
+  const box = document.getElementById("vista3dImagenFrente");
+  const img = document.getElementById("vista3dImagenFrenteImg");
+  const tit = document.getElementById("vista3dImagenFrenteTitulo");
+  const sub = document.getElementById("vista3dImagenFrenteSub");
+  const btnSalir = document.getElementById("btnSalirInterior");
+
+  const mostrar = Boolean(state.enInteriorCasa && tActual === "cantina");
+  if (btnSalir) btnSalir.classList.toggle("hidden", !mostrar);
+
+  if (!mostrar) {
+    if (box) box.classList.add("hidden");
+    return false;
+  }
+
+  const srcInterior = obtenerInteriorCasilla3D(yo.zona, yo.x, yo.y, arte);
+  ocultarRespaldo2D();
+  if (box) box.classList.remove("hidden");
+  if (img) {
+    if (srcInterior) {
+      img.src = srcInterior;
+      img.alt = arte.titulo || "Interior";
+      img.style.display = "block";
+    } else {
+      img.removeAttribute("src");
+      img.style.display = "none";
+    }
+  }
+  if (tit) tit.textContent = "Interior · " + (arte.titulo || "Casa / Cantina");
+  if (sub) sub.textContent = z.nombre + " · (" + yo.x + ", " + yo.y + ") — Vista interior sin perspectiva exterior";
+  return true;
+}
+
 
 function calcularObjetivosCamara(px, pz, rumboObj) {
   if (engine3d.modoCamara === "elevada") {
@@ -618,7 +666,9 @@ export function actualizarEscena3D() {
     }
   }
 
-  actualizarImagenFrente();
+  if (actualizarVistaInterior(z, yo, tActual, arte)) {
+    return;
+  }
 
   if (!inicializarThreeSiHaceFalta()) {
     mostrarRespaldo2D(arte, tActual);

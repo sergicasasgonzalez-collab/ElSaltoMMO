@@ -86,19 +86,24 @@ export function cargarCasillaActualEnEditor(x, y, forzar) {
   const puertaActual = (ed && ed.puerta) ? ed.puerta : puertaDeCasa(zona, cx, cy);
   const tituloActual = (ed && ed.titulo) || (punt && punt.titulo) || "";
   const srcActual = (ed && ed.src) || (punt && punt.src) || "";
+  const interiorActual = (ed && ed.interiorSrc) || (punt && punt.interiorSrc) || "";
 
   setValorInput("selBrocha", tipoActual);
   setValorInput("selPuertaCasa", puertaActual || "sur");
   setValorInput("inpTituloCasilla", tituloActual);
   setValorInput("inpImgCasilla", srcActual);
+  setValorInput("inpImgInterior", interiorActual);
   setValorInput("inpAdminX", String(cx));
   setValorInput("inpAdminY", String(cy));
 
   const fileInp = document.getElementById("inpArchivoFachada");
   if (fileInp) fileInp.value = "";
+  const fileIntInp = document.getElementById("inpArchivoInterior");
+  if (fileIntInp) fileIntInp.value = "";
 
   sincronizarBrocha();
   previsualizarImgAdmin();
+  previsualizarImgInteriorAdmin();
 }
 
 export function actualizarUiMaster() {
@@ -178,6 +183,40 @@ export function previsualizarImgAdmin() {
   prev.classList.remove("hidden");
 }
 
+
+export function previsualizarImgInteriorAdmin() {
+  const inp = document.getElementById("inpImgInterior");
+  const prev = document.getElementById("prevImgInteriorAdmin");
+  if (!inp || !prev) return;
+  const val = inp.value.trim();
+  if (!val) {
+    prev.removeAttribute("src");
+    prev.classList.add("hidden");
+    return;
+  }
+  prev.src = val;
+  prev.classList.remove("hidden");
+}
+
+export function cargarArchivoInteriorAdmin(input) {
+  const file = input && input.files && input.files[0];
+  const inp = document.getElementById("inpImgInterior");
+  if (!file || !inp) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    const dataUrl = String(reader.result || "");
+    if (dataUrl.length > 350000) {
+      setMsgAdmin("Aviso: la imagen interior en base64 es muy pesada; mejor usa una ruta img/archivo.jpg.");
+    } else {
+      setMsgAdmin("Imagen interior cargada («" + file.name + "»). Pulsa «Aplicar en casilla actual».");
+    }
+    inp.value = dataUrl;
+    previsualizarImgInteriorAdmin();
+  };
+  reader.readAsDataURL(file);
+}
+
 export function cargarArchivoFachadaAdmin(input) {
   const file = input && input.files && input.files[0];
   const inp = document.getElementById("inpImgCasilla");
@@ -207,6 +246,7 @@ export function aplicarBrochaCasilla(x, y) {
   const puerta = (document.getElementById("selPuertaCasa") || {}).value || "sur";
   const tituloVal = ((document.getElementById("inpTituloCasilla") || {}).value || "").trim();
   const srcVal = ((document.getElementById("inpImgCasilla") || {}).value || "").trim();
+  const interiorVal = ((document.getElementById("inpImgInterior") || {}).value || "").trim();
 
   if (!state.EDICIONES_MAPA || typeof state.EDICIONES_MAPA !== "object") {
     state.EDICIONES_MAPA = {};
@@ -229,12 +269,14 @@ export function aplicarBrochaCasilla(x, y) {
   if (brocha === "casa") ed.puerta = puerta;
   if (tituloVal) ed.titulo = tituloVal;
   if (srcVal) ed.src = srcVal;
+  if (interiorVal) ed.interiorSrc = interiorVal;
 
   state.EDICIONES_MAPA[key] = ed;
-  if (tituloVal || srcVal) {
+  if (tituloVal || srcVal || interiorVal) {
     state.IMAGENES_PUNTUALES[key] = {
       titulo: tituloVal || ("Casilla " + key),
-      src: srcVal
+      src: srcVal,
+      interiorSrc: interiorVal
     };
   } else {
     delete state.IMAGENES_PUNTUALES[key];
@@ -243,7 +285,7 @@ export function aplicarBrochaCasilla(x, y) {
   guardarEdicionesMapa(true);
   _ultimoKeyCargadoAdmin = key;
   forzarRepintadoMundo(srcVal);
-  setMsgAdmin("Guardado en " + key + " (" + brocha + (tituloVal ? " · " + tituloVal : "") + ").");
+  setMsgAdmin("Guardado en " + key + " (" + brocha + (tituloVal ? " · " + tituloVal : "") + (interiorVal ? " · con interior" : "") + ").");
 }
 
 export function aplicarImagenFachadaEnCasillaActual(rutaImagen, tituloOpcional) {
@@ -255,6 +297,7 @@ export function aplicarImagenFachadaEnCasillaActual(rutaImagen, tituloOpcional) 
   if (typeof rutaImagen === "string" && rutaImagen.trim() && iEl) iEl.value = rutaImagen.trim();
   sincronizarBrocha();
   previsualizarImgAdmin();
+  previsualizarImgInteriorAdmin();
   aplicarBrochaCasilla(state.yo.x, state.yo.y);
 }
 
