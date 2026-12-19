@@ -176,9 +176,9 @@ function crearTexturaCasilla(tipo, zId) {
 
 function obtenerSrcCasilla3D(zId, x, y) {
   const key = zId + ":" + x + "," + y;
-  const punt = state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[key];
   const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[key];
-  return (punt && punt.src) || (ed && ed.src) || "";
+  const punt = state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[key];
+  return (ed && ed.src) || (punt && punt.src) || "";
 }
 
 function crearTexturaFachada(src) {
@@ -335,6 +335,7 @@ function colocarFachadaCasa(x, y, pDir, src) {
   const mat = new THREE.MeshStandardMaterial({
     map: tex,
     roughness: 0.82,
+    side: THREE.DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: -1
   });
