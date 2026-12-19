@@ -221,6 +221,19 @@ export function atravesarPortalActual(conTransicionSuave) {
   return true;
 }
 
+export function esCasillaInterior(zId, x, y, tipoConcreto) {
+  const t = tipoConcreto || tipoCasilla(zId, x, y);
+  if (t === "cantina") return true;
+  const key = zId + ":" + x + "," + y;
+  const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[key];
+  const punt = state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[key];
+  if (ed && (ed.interiorSrc || ed.esInterior || ed.tipo === "interior" || ed.tipo === "posada" || ed.tipo === "taberna" || ed.tipo === "tienda" || ed.tipo === "mercado")) {
+    return true;
+  }
+  if (punt && punt.interiorSrc) return true;
+  return false;
+}
+
 export function esCasillaMercado(zId, x, y) {
   const nx = Number(x);
   const ny = Number(y);
@@ -722,7 +735,7 @@ export function accionCasilla() {
     const bonusSab = Math.floor(((yo.atributos.sabiduria || 1) - 1) * 1.5);
     const curacion = (yo.estilo === "Parroquiano" ? 100 : 85) + bonusSab + bonosEq.extraHpDescanso;
     yo.hp = Math.min(maxHp, yo.hp + curacion);
-    if (t === "cantina") {
+    if (esCasillaInterior(yo.zona, yo.x, yo.y, t)) {
       state.enInteriorCasa = true;
       if (typeof window.entrarInteriorCasa === "function") {
         window.entrarInteriorCasa();

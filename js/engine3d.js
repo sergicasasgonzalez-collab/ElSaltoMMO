@@ -5,6 +5,7 @@ import {
   direccionSalidaPortal,
   moverA,
   obtenerDestinoPortalActual,
+  esCasillaInterior,
   puertaDeCasa,
   tipoCasilla
 } from "./combat.js";
@@ -571,6 +572,16 @@ function obtenerInteriorCasilla3D(zId, x, y, arte) {
   return (ed && ed.interiorSrc) || (punt && punt.interiorSrc) || (arte && arte.interiorSrc) || (arte && arte.src) || "";
 }
 
+function setVisibilidadExterior3D(visible) {
+  if (engine3d.worldGroup) engine3d.worldGroup.visible = visible;
+  if (engine3d.markerGroup) engine3d.markerGroup.visible = visible;
+  if (engine3d.portalEffectGroup && visible) {
+    actualizarPortal3D();
+  } else if (engine3d.portalEffectGroup) {
+    engine3d.portalEffectGroup.visible = false;
+  }
+}
+
 function actualizarVistaInterior(z, yo, tActual, arte) {
   const box = document.getElementById("vista3dImagenFrente");
   const img = document.getElementById("vista3dImagenFrenteImg");
@@ -578,24 +589,28 @@ function actualizarVistaInterior(z, yo, tActual, arte) {
   const sub = document.getElementById("vista3dImagenFrenteSub");
   const btnSalir = document.getElementById("btnSalirInterior");
 
-  const mostrar = Boolean(state.enInteriorCasa && tActual === "cantina");
+  const mostrar = Boolean(state.enInteriorCasa && esCasillaInterior(yo.zona, yo.x, yo.y, tActual));
   if (btnSalir) btnSalir.classList.toggle("hidden", !mostrar);
 
   if (!mostrar) {
+    setVisibilidadExterior3D(true);
     const canvas = document.getElementById("vista3dCanvas");
     if (canvas) canvas.style.visibility = "visible";
     if (box) {
       box.classList.add("hidden");
       box.style.display = "none";
+      box.style.zIndex = "4";
     }
     return false;
   }
 
+  setVisibilidadExterior3D(false);
   const srcInterior = obtenerInteriorCasilla3D(yo.zona, yo.x, yo.y, arte);
   ocultarRespaldo2D();
   if (box) {
     box.classList.remove("hidden");
     box.style.display = "flex";
+    box.style.zIndex = "12";
   }
   if (img) {
     if (srcInterior) {
@@ -731,6 +746,10 @@ function arrancarBucleRender3D() {
     }
 
     const yo = state.yo;
+    const tActualTick = tipoCasilla(yo.zona, yo.x, yo.y);
+    const enIntTick = Boolean(state.enInteriorCasa && esCasillaInterior(yo.zona, yo.x, yo.y, tActualTick));
+    if (engine3d.worldGroup) engine3d.worldGroup.visible = !enIntTick;
+    if (engine3d.markerGroup) engine3d.markerGroup.visible = !enIntTick;
     const rumboObj = VECTORES_RUMBO[engine3d.rumboIdx] || VECTORES_RUMBO[0];
     const objetivos = calcularObjetivosCamara(yo.x + 0.5, yo.y + 0.5, rumboObj);
 
