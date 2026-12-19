@@ -41,6 +41,7 @@ import {
   adminEditarCoordenadasDirecto,
   adminSaltarACoordenadas,
   aplicarBrochaCasilla,
+  cargarArchivoFachadaAdmin,
   cargarEnemigoEnEditor,
   eliminarEnemigoDesdeAdmin,
   enviarAvisoMaster,
@@ -52,6 +53,7 @@ import {
   moderarDarOro,
   moderarLimpiarChat,
   moderarVolverSpawn,
+  previsualizarImgAdmin,
   sincronizarBrocha,
   subirMapaLocalANube,
   toggleModoMaster,
@@ -91,6 +93,7 @@ import {
   centrarCamara3D,
   establecerRumboCamara3D,
   girarCamara3D,
+  invalidarCacheFachadas3D,
   moverRelativoCamara3D
 } from "./engine3d.js";
 
@@ -232,6 +235,8 @@ function registrarFuncionesGlobales() {
     toggleModoMaster,
     toggleModoPintar,
     sincronizarBrocha,
+    previsualizarImgAdmin,
+    cargarArchivoFachadaAdmin,
     aplicarBrochaCasilla,
     usarRutaCasa001EnCasillaActual,
     adminSaltarACoordenadas,
@@ -254,6 +259,7 @@ function registrarFuncionesGlobales() {
     logMensaje,
     pintarTodo,
     actualizarEscena3D,
+    invalidarCacheFachadas3D,
     girarCamara3D,
     alternarModoCamara3D,
     centrarCamara3D,

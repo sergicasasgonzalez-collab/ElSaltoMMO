@@ -90,6 +90,26 @@ export function moverRelativoCamara3D(pasoAdelante, pasoLateral) {
   moverA(nx, ny);
 }
 
+export function invalidarCacheFachadas3D(srcConcreto) {
+  if (srcConcreto) {
+    const key = "fachada:" + srcConcreto;
+    if (engine3d.texturasCache[key] && engine3d.texturasCache[key].dispose) {
+      engine3d.texturasCache[key].dispose();
+    }
+    delete engine3d.texturasCache[key];
+  } else {
+    Object.keys(engine3d.texturasCache).forEach((k) => {
+      if (k.indexOf("fachada:") === 0) {
+        if (engine3d.texturasCache[k] && engine3d.texturasCache[k].dispose) {
+          engine3d.texturasCache[k].dispose();
+        }
+        delete engine3d.texturasCache[k];
+      }
+    });
+  }
+  engine3d.ultFirmaMundo = "";
+}
+
 function mostrarRespaldo2D(arte, tActual) {
   const fb = document.getElementById("vista3dFallback");
   const prev = document.getElementById("n1ArtPreview");
@@ -166,11 +186,23 @@ function crearTexturaFachada(src) {
   const cacheKey = "fachada:" + src;
   if (engine3d.texturasCache[cacheKey]) return engine3d.texturasCache[cacheKey];
 
-  const tex = new THREE.TextureLoader().load(src, () => {
-    if (engine3d.renderer && engine3d.scene && engine3d.camera) {
-      engine3d.renderer.render(engine3d.scene, engine3d.camera);
+  const sep = src.indexOf("?") === -1 ? "?" : "&";
+  const urlCarga = src.startsWith("data:") ? src : (src + sep + "v=" + Date.now());
+
+  const tex = new THREE.TextureLoader().load(
+    urlCarga,
+    () => {
+      tex.needsUpdate = true;
+      if (engine3d.renderer && engine3d.scene && engine3d.camera) {
+        engine3d.renderer.render(engine3d.scene, engine3d.camera);
+      }
+    },
+    undefined,
+    () => {
+      const msg = document.getElementById("msgMaster");
+      if (msg) msg.textContent = "No se pudo cargar la imagen 3D: " + src;
     }
-  });
+  );
   tex.colorSpace = THREE.SRGBColorSpace;
   engine3d.texturasCache[cacheKey] = tex;
   return tex;

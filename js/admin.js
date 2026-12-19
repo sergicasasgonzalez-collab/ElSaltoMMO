@@ -44,6 +44,7 @@ export function toggleModoMaster() {
   if (state.esMasterActivo) {
     sincronizarBrocha();
     actualizarListaEnemigosAdmin();
+    previsualizarImgAdmin();
   }
   const msg = document.getElementById("msgMaster");
   if (msg) {
@@ -71,6 +72,35 @@ export function sincronizarBrocha() {
   if (p && b) p.disabled = b.value !== "casa";
 }
 
+export function previsualizarImgAdmin() {
+  const inp = document.getElementById("inpImgCasilla");
+  const prev = document.getElementById("prevImgAdmin");
+  if (!inp || !prev) return;
+  const val = inp.value.trim();
+  if (!val) {
+    prev.src = "";
+    prev.classList.add("hidden");
+    return;
+  }
+  prev.src = val;
+  prev.classList.remove("hidden");
+}
+
+export function cargarArchivoFachadaAdmin(input) {
+  const file = input && input.files && input.files[0];
+  const inp = document.getElementById("inpImgCasilla");
+  const msg = document.getElementById("msgMaster");
+  if (!file || !inp) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    inp.value = String(reader.result || "");
+    previsualizarImgAdmin();
+    if (msg) msg.textContent = "Imagen cargada en memoria («" + file.name + "»). Pulsa «Aplicar en casilla actual».";
+  };
+  reader.readAsDataURL(file);
+}
+
 export function aplicarBrochaCasilla(x, y) {
   const bEl = document.getElementById("selBrocha");
   const pEl = document.getElementById("selPuertaCasa");
@@ -81,9 +111,15 @@ export function aplicarBrochaCasilla(x, y) {
   const key = state.yo.zona + ":" + x + "," + y;
 
   if (brocha === "auto") {
+    const prevEd = state.EDICIONES_MAPA[key];
+    const prevPunt = state.IMAGENES_PUNTUALES[key];
+    const prevSrc = (prevPunt && prevPunt.src) || (prevEd && prevEd.src) || "";
     delete state.EDICIONES_MAPA[key];
     delete state.IMAGENES_PUNTUALES[key];
     guardarEdicionesMapa();
+    if (typeof window.invalidarCacheFachadas3D === "function") {
+      window.invalidarCacheFachadas3D(prevSrc);
+    }
     if (typeof window.pintarTodo === "function") window.pintarTodo();
     if (msg) msg.textContent = "Edición borrada en (" + x + ", " + y + ").";
     return;
@@ -104,6 +140,9 @@ export function aplicarBrochaCasilla(x, y) {
   }
 
   guardarEdicionesMapa();
+  if (typeof window.invalidarCacheFachadas3D === "function") {
+    window.invalidarCacheFachadas3D(ed.src || "");
+  }
   if (typeof window.pintarTodo === "function") window.pintarTodo();
   if (msg) msg.textContent = "Casilla (" + x + ", " + y + ") actualizada a «" + brocha + "».";
 }
@@ -116,6 +155,7 @@ export function usarRutaCasa001EnCasillaActual() {
   if (tEl) tEl.value = "Cantina del elfito (casa001)";
   if (iEl) iEl.value = "img/casa001.jpg";
   sincronizarBrocha();
+  previsualizarImgAdmin();
   aplicarBrochaCasilla(state.yo.x, state.yo.y);
 }
 
@@ -163,6 +203,9 @@ export function importarJsonMapaANube() {
     if (!parsed || typeof parsed !== "object") throw new Error("Formato inválido");
     state.EDICIONES_MAPA = parsed;
     guardarEdicionesMapa(true);
+    if (typeof window.invalidarCacheFachadas3D === "function") {
+      window.invalidarCacheFachadas3D("");
+    }
     if (typeof window.pintarTodo === "function") window.pintarTodo();
     inp.value = "";
   } catch (e) {
@@ -179,6 +222,9 @@ export function limpiarEdicionesZonaActual() {
     }
   });
   guardarEdicionesMapa(true);
+  if (typeof window.invalidarCacheFachadas3D === "function") {
+    window.invalidarCacheFachadas3D("");
+  }
   if (typeof window.pintarTodo === "function") window.pintarTodo();
 }
 
