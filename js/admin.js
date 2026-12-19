@@ -162,16 +162,24 @@ export function aplicarBrochaCasilla(x, y) {
   if (msg) msg.textContent = "Casilla (" + x + ", " + y + ") actualizada a «" + brocha + "».";
 }
 
-export function usarRutaCasa001EnCasillaActual() {
+export function aplicarImagenFachadaEnCasillaActual(rutaImagen, tituloOpcional) {
   const bEl = document.getElementById("selBrocha");
   const tEl = document.getElementById("inpTituloCasilla");
   const iEl = document.getElementById("inpImgCasilla");
   if (bEl) bEl.value = "casa";
-  if (tEl) tEl.value = "Cantina del elfito (casa001)";
-  if (iEl) iEl.value = "img/casa001.jpg";
+  if (typeof tituloOpcional === "string" && tEl) {
+    tEl.value = tituloOpcional;
+  }
+  if (typeof rutaImagen === "string" && rutaImagen.trim() && iEl) {
+    iEl.value = rutaImagen.trim();
+  }
   sincronizarBrocha();
   previsualizarImgAdmin();
   aplicarBrochaCasilla(state.yo.x, state.yo.y);
+}
+
+export function usarRutaCasa001EnCasillaActual() {
+  aplicarImagenFachadaEnCasillaActual("img/casa001.jpg", "Cantina del elfito (casa001)");
 }
 
 export function adminSaltarACoordenadas() {
