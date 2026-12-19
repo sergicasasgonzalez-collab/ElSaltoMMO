@@ -189,18 +189,27 @@ function crearTexturaFachada(src) {
   const sep = src.indexOf("?") === -1 ? "?" : "&";
   const urlCarga = src.startsWith("data:") ? src : (src + sep + "v=" + Date.now());
 
-  const tex = new THREE.TextureLoader().load(
+  const loader = new THREE.TextureLoader();
+  if (!src.startsWith("data:") && typeof loader.setCrossOrigin === "function") {
+    loader.setCrossOrigin("anonymous");
+  }
+
+  const tex = loader.load(
     urlCarga,
     () => {
+      tex.colorSpace = THREE.SRGBColorSpace;
       tex.needsUpdate = true;
+      const msg = document.getElementById("msgMaster");
+      if (msg) msg.textContent = "Fachada 3D cargada: " + (src.startsWith("data:") ? "imagen local" : src);
       if (engine3d.renderer && engine3d.scene && engine3d.camera) {
         engine3d.renderer.render(engine3d.scene, engine3d.camera);
       }
     },
     undefined,
     () => {
+      delete engine3d.texturasCache[cacheKey];
       const msg = document.getElementById("msgMaster");
-      if (msg) msg.textContent = "No se pudo cargar la imagen 3D: " + src;
+      if (msg) msg.textContent = "ERROR 3D: no se pudo cargar «" + src + "». Revisa la ruta o el archivo.";
     }
   );
   tex.colorSpace = THREE.SRGBColorSpace;
