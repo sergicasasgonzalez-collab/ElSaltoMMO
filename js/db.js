@@ -29,10 +29,11 @@ export function sincronizarArteDesdeEdiciones() {
       delete state.IMAGENES_PUNTUALES[key];
       return;
     }
-    if (ed.titulo || ed.src) {
+    if (ed.titulo || ed.src || ed.interiorSrc) {
       state.IMAGENES_PUNTUALES[key] = {
         titulo: ed.titulo || ("Casilla " + key),
-        src: ed.src || ""
+        src: ed.src || "",
+        interiorSrc: ed.interiorSrc || ""
       };
     } else {
       delete state.IMAGENES_PUNTUALES[key];

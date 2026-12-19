@@ -582,13 +582,19 @@ function actualizarVistaInterior(z, yo, tActual, arte) {
   if (btnSalir) btnSalir.classList.toggle("hidden", !mostrar);
 
   if (!mostrar) {
-    if (box) box.classList.add("hidden");
+    if (box) {
+      box.classList.add("hidden");
+      box.style.display = "none";
+    }
     return false;
   }
 
   const srcInterior = obtenerInteriorCasilla3D(yo.zona, yo.x, yo.y, arte);
   ocultarRespaldo2D();
-  if (box) box.classList.remove("hidden");
+  if (box) {
+    box.classList.remove("hidden");
+    box.style.display = "flex";
+  }
   if (img) {
     if (srcInterior) {
       img.src = srcInterior;
