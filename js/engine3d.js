@@ -27,6 +27,9 @@ const CAIDA_MIRADA_FPV = 0.14;
 const ALTURA_ELEVADA = 2.55;
 const DISTANCIA_ATRAS_ELEVADA = 1.85;
 
+const ANCHO_CASA = 0.66;
+const ALTO_CASA = 0.96;
+
 const engine3d = {
   scene: null,
   camera: null,
@@ -140,7 +143,6 @@ function crearTexturaCasilla(tipo, zId) {
     ctx.fillRect(px, py, 6, 6);
   }
 
-  // Borde de acera / junta para reforzar la lectura de cada casilla a ras de suelo
   ctx.strokeStyle = "rgba(226, 232, 240, 0.22)";
   ctx.lineWidth = 5;
   ctx.strokeRect(3, 3, 122, 122);
@@ -148,6 +150,28 @@ function crearTexturaCasilla(tipo, zId) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
+  engine3d.texturasCache[cacheKey] = tex;
+  return tex;
+}
+
+function obtenerSrcCasilla3D(zId, x, y) {
+  const key = zId + ":" + x + "," + y;
+  const punt = state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[key];
+  const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[key];
+  return (punt && punt.src) || (ed && ed.src) || "";
+}
+
+function crearTexturaFachada(src) {
+  if (!src) return null;
+  const cacheKey = "fachada:" + src;
+  if (engine3d.texturasCache[cacheKey]) return engine3d.texturasCache[cacheKey];
+
+  const tex = new THREE.TextureLoader().load(src, () => {
+    if (engine3d.renderer && engine3d.scene && engine3d.camera) {
+      engine3d.renderer.render(engine3d.scene, engine3d.camera);
+    }
+  });
+  tex.colorSpace = THREE.SRGBColorSpace;
   engine3d.texturasCache[cacheKey] = tex;
   return tex;
 }
@@ -272,6 +296,36 @@ function inicializarThreeSiHaceFalta() {
   }
 }
 
+function colocarFachadaCasa(x, y, pDir, src) {
+  const tex = crearTexturaFachada(src);
+  if (!tex) return;
+
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex,
+    roughness: 0.82,
+    polygonOffset: true,
+    polygonOffsetFactor: -1
+  });
+  const facadeGeo = new THREE.PlaneGeometry(ANCHO_CASA, ALTO_CASA);
+  const plano = new THREE.Mesh(facadeGeo, mat);
+  const offset = ANCHO_CASA * 0.5 + 0.005;
+
+  if (pDir === "norte") {
+    plano.position.set(x + 0.5, ALTO_CASA * 0.5, y + 0.5 - offset);
+    plano.rotation.y = Math.PI;
+  } else if (pDir === "este") {
+    plano.position.set(x + 0.5 + offset, ALTO_CASA * 0.5, y + 0.5);
+    plano.rotation.y = Math.PI / 2;
+  } else if (pDir === "oeste") {
+    plano.position.set(x + 0.5 - offset, ALTO_CASA * 0.5, y + 0.5);
+    plano.rotation.y = -Math.PI / 2;
+  } else {
+    plano.position.set(x + 0.5, ALTO_CASA * 0.5, y + 0.5 + offset);
+  }
+
+  engine3d.worldGroup.add(plano);
+}
+
 function reconstruirMundo3D(zId) {
   if (!engine3d.worldGroup) return;
   while (engine3d.worldGroup.children.length > 0) {
@@ -279,14 +333,13 @@ function reconstruirMundo3D(zId) {
     engine3d.worldGroup.remove(child);
   }
 
-  // Huella recortada respecto a 1.0 para dejar aire/calle y evitar bloques pegados a la cámara
   const tileGeo = new THREE.BoxGeometry(0.96, 0.14, 0.96);
   const curbGeo = new THREE.BoxGeometry(0.84, 0.04, 0.84);
   const wallGeo = new THREE.BoxGeometry(0.68, 1.18, 0.68);
   const stoneGeo = new THREE.DodecahedronGeometry(0.34, 0);
   const trunkGeo = new THREE.CylinderGeometry(0.09, 0.13, 0.58, 7);
   const crownGeo = new THREE.ConeGeometry(0.38, 0.92, 7);
-  const houseGeo = new THREE.BoxGeometry(0.66, 0.96, 0.66);
+  const houseGeo = new THREE.BoxGeometry(ANCHO_CASA, ALTO_CASA, ANCHO_CASA);
   const stepGeo = new THREE.BoxGeometry(0.38, 0.06, 0.18);
   const roofGeo = new THREE.ConeGeometry(0.56, 0.46, 4);
   const doorGeo = new THREE.BoxGeometry(0.24, 0.48, 0.08);
@@ -338,50 +391,60 @@ function reconstruirMundo3D(zId) {
         engine3d.worldGroup.add(tronco);
         engine3d.worldGroup.add(copa);
       } else if (t === "cantina") {
-        const casa = new THREE.Mesh(houseGeo, houseMat);
-        casa.position.set(x + 0.5, 0.48, y + 0.5);
-
-        const tejado = new THREE.Mesh(roofGeo, roofMat);
-        tejado.position.set(x + 0.5, 1.19, y + 0.5);
-        tejado.rotation.y = Math.PI / 4;
-
-        const marco = new THREE.Mesh(frameGeo, frameMat);
-        const puerta = new THREE.Mesh(doorGeo, doorMat);
-        const escalon = new THREE.Mesh(stepGeo, stepMat);
+        const srcFachada = obtenerSrcCasilla3D(zId, x, y);
         const pDir = puertaDeCasa(zId, x, y);
 
+        const casa = new THREE.Mesh(houseGeo, houseMat);
+        casa.position.set(x + 0.5, ALTO_CASA * 0.5, y + 0.5);
+
+        const tejado = new THREE.Mesh(roofGeo, roofMat);
+        tejado.position.set(x + 0.5, ALTO_CASA + 0.23, y + 0.5);
+        tejado.rotation.y = Math.PI / 4;
+
+        const escalon = new THREE.Mesh(stepGeo, stepMat);
         if (pDir === "norte") {
-          marco.position.set(x + 0.5, 0.27, y + 0.16);
-          puerta.position.set(x + 0.5, 0.26, y + 0.15);
           escalon.position.set(x + 0.5, 0.04, y + 0.08);
         } else if (pDir === "este") {
-          marco.position.set(x + 0.84, 0.27, y + 0.5);
-          marco.rotation.y = Math.PI / 2;
-          puerta.position.set(x + 0.85, 0.26, y + 0.5);
-          puerta.rotation.y = Math.PI / 2;
           escalon.position.set(x + 0.92, 0.04, y + 0.5);
           escalon.rotation.y = Math.PI / 2;
         } else if (pDir === "oeste") {
-          marco.position.set(x + 0.16, 0.27, y + 0.5);
-          marco.rotation.y = Math.PI / 2;
-          puerta.position.set(x + 0.15, 0.26, y + 0.5);
-          puerta.rotation.y = Math.PI / 2;
           escalon.position.set(x + 0.08, 0.04, y + 0.5);
           escalon.rotation.y = Math.PI / 2;
         } else {
-          marco.position.set(x + 0.5, 0.27, y + 0.84);
-          puerta.position.set(x + 0.5, 0.26, y + 0.85);
           escalon.position.set(x + 0.5, 0.04, y + 0.92);
         }
 
         engine3d.worldGroup.add(casa);
         engine3d.worldGroup.add(tejado);
-        engine3d.worldGroup.add(marco);
-        engine3d.worldGroup.add(puerta);
         engine3d.worldGroup.add(escalon);
+
+        if (srcFachada) {
+          colocarFachadaCasa(x, y, pDir, srcFachada);
+        } else {
+          const marco = new THREE.Mesh(frameGeo, frameMat);
+          const puerta = new THREE.Mesh(doorGeo, doorMat);
+          if (pDir === "norte") {
+            marco.position.set(x + 0.5, 0.27, y + 0.16);
+            puerta.position.set(x + 0.5, 0.26, y + 0.15);
+          } else if (pDir === "este") {
+            marco.position.set(x + 0.84, 0.27, y + 0.5);
+            marco.rotation.y = Math.PI / 2;
+            puerta.position.set(x + 0.85, 0.26, y + 0.5);
+            puerta.rotation.y = Math.PI / 2;
+          } else if (pDir === "oeste") {
+            marco.position.set(x + 0.16, 0.27, y + 0.5);
+            marco.rotation.y = Math.PI / 2;
+            puerta.position.set(x + 0.15, 0.26, y + 0.5);
+            puerta.rotation.y = Math.PI / 2;
+          } else {
+            marco.position.set(x + 0.5, 0.27, y + 0.84);
+            puerta.position.set(x + 0.5, 0.26, y + 0.85);
+          }
+          engine3d.worldGroup.add(marco);
+          engine3d.worldGroup.add(puerta);
+        }
       }
 
-      // Hitos discretos (faroles) en esquinas y cruces del 20x20 para dar escala y orientación
       if (t === "path" && ((x % 4 === 0 && y % 4 === 2) || (x === 10 && y === 10))) {
         const poste = new THREE.Mesh(postGeo, postMat);
         poste.position.set(x + 0.14, 0.46, y + 0.14);
@@ -514,7 +577,12 @@ export function actualizarEscena3D() {
 
   ocultarRespaldo2D();
 
-  const firmaMundo = yo.zona + "|" + JSON.stringify(state.EDICIONES_MAPA);
+  const firmaMundo =
+    yo.zona +
+    "|" +
+    JSON.stringify(state.EDICIONES_MAPA) +
+    "|" +
+    JSON.stringify(state.IMAGENES_PUNTUALES || {});
   if (firmaMundo !== engine3d.ultFirmaMundo) {
     engine3d.ultFirmaMundo = firmaMundo;
     reconstruirMundo3D(yo.zona);
