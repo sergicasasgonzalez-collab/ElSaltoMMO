@@ -187,11 +187,15 @@ function obtenerSrcCasilla3D(zId, x, y) {
   return (ed && ed.src) || (punt && punt.src) || "";
 }
 
-function crearTexturaFachada(src) {
+function crearTexturaFachada(src, onLoadedMat) {
   if (!src) return null;
   const rev = state._mapaRev || 0;
   const cacheKey = "fachada:" + rev + ":" + src;
-  if (engine3d.texturasCache[cacheKey]) return engine3d.texturasCache[cacheKey];
+  if (engine3d.texturasCache[cacheKey]) {
+    const cached = engine3d.texturasCache[cacheKey];
+    if (cached.image && typeof onLoadedMat === "function") onLoadedMat(cached);
+    return cached;
+  }
 
   const sep = src.indexOf("?") === -1 ? "?" : "&";
   const urlCarga = src.startsWith("data:") ? src : (src + sep + "v=" + rev + "_" + Date.now());
@@ -199,6 +203,9 @@ function crearTexturaFachada(src) {
   const tex = new THREE.Texture();
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.flipY = true;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
 
   const img = new Image();
   if (!src.startsWith("data:")) {
@@ -209,6 +216,7 @@ function crearTexturaFachada(src) {
   img.onload = () => {
     tex.image = img;
     tex.needsUpdate = true;
+    if (typeof onLoadedMat === "function") onLoadedMat(tex);
     const msg = document.getElementById("msgMaster");
     if (msg) msg.textContent = "Fachada 3D cargada: " + (src.startsWith("data:") ? "imagen local" : src);
     if (engine3d.renderer && engine3d.scene && engine3d.camera) {
@@ -224,7 +232,7 @@ function crearTexturaFachada(src) {
     }
     delete engine3d.texturasCache[cacheKey];
     const msg = document.getElementById("msgMaster");
-    if (msg) msg.textContent = "ERROR 3D: no se pudo cargar «" + src + "». Revisa la ruta o el archivo.";
+    if (msg) msg.textContent = "ERROR 3D: no se pudo cargar «" + (src.slice(0, 80)) + "».";
   };
   img.src = urlCarga;
 
@@ -353,17 +361,21 @@ function inicializarThreeSiHaceFalta() {
 }
 
 function colocarFachadaCasa(x, y, pDir, src) {
-  const tex = crearTexturaFachada(src);
-  if (!tex) return;
-
-  const mat = new THREE.MeshStandardMaterial({
-    map: tex,
-    roughness: 0.82,
+  const facadeGeo = new THREE.PlaneGeometry(ANCHO_CASA, ALTO_CASA);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
     side: THREE.DoubleSide,
     polygonOffset: true,
-    polygonOffsetFactor: -1
+    polygonOffsetFactor: -2
   });
-  const facadeGeo = new THREE.PlaneGeometry(ANCHO_CASA, ALTO_CASA);
+  const tex = crearTexturaFachada(src, (loadedTex) => {
+    mat.map = loadedTex;
+    mat.needsUpdate = true;
+  });
+  if (tex && tex.image) {
+    mat.map = tex;
+    mat.needsUpdate = true;
+  }
   const plano = new THREE.Mesh(facadeGeo, mat);
   const offset = ANCHO_CASA * 0.5 + 0.005;
 
