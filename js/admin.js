@@ -10,6 +10,12 @@ import {
   guardarPartida,
   sincronizarArteDesdeEdiciones
 } from "./db.js";
+import {
+  puertaDeCasa,
+  tipoCasilla
+} from "./combat.js";
+
+let _ultimoKeyCargadoAdmin = "";
 
 function escapeHtmlAdmin(str) {
   return String(str || "")
@@ -22,6 +28,28 @@ function escapeHtmlAdmin(str) {
 function setMsgAdmin(texto) {
   const msg = document.getElementById("msgMaster");
   if (msg) msg.textContent = texto;
+}
+
+function setValorInput(id, valor) {
+  const el = document.getElementById(id);
+  if (el) el.value = valor;
+}
+
+function tipoInternoABrocha(t) {
+  if (t === "path") return "camino";
+  if (t === "cantina") return "casa";
+  if (t === "wall") return "muro";
+  if (t === "portal") return "portal";
+  if (t === "tree") return "bosque";
+  if (t === "stone") return "piedra";
+  if (t === "sand") return "duna";
+  return "hierba";
+}
+
+function normalizarCoord(val) {
+  const n = parseInt(val, 10);
+  if (Number.isNaN(n)) return 0;
+  return Math.max(0, Math.min(19, n));
 }
 
 function forzarRepintadoMundo(srcConcreto) {
@@ -41,10 +69,36 @@ function forzarRepintadoMundo(srcConcreto) {
   }
 }
 
-function normalizarCoord(val) {
-  const n = parseInt(val, 10);
-  if (Number.isNaN(n)) return 0;
-  return Math.max(0, Math.min(19, n));
+export function cargarCasillaActualEnEditor(x, y, forzar) {
+  const yo = state.yo || { zona: "villa", x: 10, y: 10 };
+  const zona = yo.zona || "villa";
+  const cx = normalizarCoord(x !== undefined ? x : yo.x);
+  const cy = normalizarCoord(y !== undefined ? y : yo.y);
+  const key = zona + ":" + cx + "," + cy;
+
+  if (!forzar && key === _ultimoKeyCargadoAdmin) return;
+  _ultimoKeyCargadoAdmin = key;
+
+  const ed = (state.EDICIONES_MAPA && state.EDICIONES_MAPA[key]) || null;
+  const punt = (state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[key]) || null;
+
+  const tipoActual = (ed && ed.tipo) ? ed.tipo : tipoInternoABrocha(tipoCasilla(zona, cx, cy));
+  const puertaActual = (ed && ed.puerta) ? ed.puerta : puertaDeCasa(zona, cx, cy);
+  const tituloActual = (ed && ed.titulo) || (punt && punt.titulo) || "";
+  const srcActual = (ed && ed.src) || (punt && punt.src) || "";
+
+  setValorInput("selBrocha", tipoActual);
+  setValorInput("selPuertaCasa", puertaActual || "sur");
+  setValorInput("inpTituloCasilla", tituloActual);
+  setValorInput("inpImgCasilla", srcActual);
+  setValorInput("inpAdminX", String(cx));
+  setValorInput("inpAdminY", String(cy));
+
+  const fileInp = document.getElementById("inpArchivoFachada");
+  if (fileInp) fileInp.value = "";
+
+  sincronizarBrocha();
+  previsualizarImgAdmin();
 }
 
 export function actualizarUiMaster() {
@@ -64,6 +118,10 @@ export function actualizarUiMaster() {
   }
   if (panelM) panelM.classList.toggle("hidden", !autorizado || !state.esMasterActivo);
   if (lblP) lblP.textContent = state.pintarAlClicActivo ? "ON" : "OFF";
+
+  if (autorizado && state.esMasterActivo && state.yo) {
+    cargarCasillaActualEnEditor(state.yo.x, state.yo.y, false);
+  }
 }
 
 export function toggleModoMaster() {
@@ -81,10 +139,9 @@ export function toggleModoMaster() {
   actualizarUiMaster();
 
   if (state.esMasterActivo) {
-    sincronizarBrocha();
+    cargarCasillaActualEnEditor(state.yo.x, state.yo.y, true);
     actualizarListaEnemigosAdmin();
-    previsualizarImgAdmin();
-    setMsgAdmin("Modo Master activado.");
+    setMsgAdmin("Modo Master activado: campos cargados con la casilla actual.");
   } else {
     setMsgAdmin("");
   }
@@ -162,6 +219,7 @@ export function aplicarBrochaCasilla(x, y) {
     delete state.EDICIONES_MAPA[key];
     delete state.IMAGENES_PUNTUALES[key];
     guardarEdicionesMapa(true);
+    _ultimoKeyCargadoAdmin = "";
     forzarRepintadoMundo("");
     setMsgAdmin("Edición borrada en (" + cx + ", " + cy + ").");
     return;
@@ -183,6 +241,7 @@ export function aplicarBrochaCasilla(x, y) {
   }
 
   guardarEdicionesMapa(true);
+  _ultimoKeyCargadoAdmin = key;
   forzarRepintadoMundo(srcVal);
   setMsgAdmin("Guardado en " + key + " (" + brocha + (tituloVal ? " · " + tituloVal : "") + ").");
 }
@@ -208,7 +267,9 @@ export function adminSaltarACoordenadas() {
   const y = normalizarCoord((document.getElementById("inpAdminY") || {}).value);
   state.yo.x = x;
   state.yo.y = y;
+  _ultimoKeyCargadoAdmin = "";
   if (typeof window.pintarTodo === "function") window.pintarTodo();
+  cargarCasillaActualEnEditor(x, y, true);
   guardarPartida();
   setMsgAdmin("Salto directo a (" + x + ", " + y + ").");
 }
@@ -243,6 +304,7 @@ export function importarJsonMapaANube() {
     }
     state.EDICIONES_MAPA = parsed;
     guardarEdicionesMapa(true);
+    _ultimoKeyCargadoAdmin = "";
     forzarRepintadoMundo("");
     inp.value = "";
     setMsgAdmin("JSON del mapa importado y guardado.");
@@ -260,6 +322,7 @@ export function limpiarEdicionesZonaActual() {
     }
   });
   guardarEdicionesMapa(true);
+  _ultimoKeyCargadoAdmin = "";
   forzarRepintadoMundo("");
   setMsgAdmin("Ediciones de la zona «" + state.yo.zona + "» eliminadas.");
 }
@@ -275,11 +338,6 @@ export function actualizarListaEnemigosAdmin() {
     html += '<option value="' + escapeHtmlAdmin(en.id) + '">' + escapeHtmlAdmin(en.nombre) + ' (' + escapeHtmlAdmin(en.elemento) + ')</option>';
   });
   sel.innerHTML = html;
-}
-
-function setValorInput(id, valor) {
-  const el = document.getElementById(id);
-  if (el) el.value = valor;
 }
 
 export function cargarEnemigoEnEditor() {
