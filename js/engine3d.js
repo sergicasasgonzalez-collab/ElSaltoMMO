@@ -91,22 +91,16 @@ export function moverRelativoCamara3D(pasoAdelante, pasoLateral) {
 }
 
 export function invalidarCacheFachadas3D(srcConcreto) {
-  if (srcConcreto) {
-    const key = "fachada:" + srcConcreto;
-    if (engine3d.texturasCache[key] && engine3d.texturasCache[key].dispose) {
-      engine3d.texturasCache[key].dispose();
-    }
-    delete engine3d.texturasCache[key];
-  } else {
-    Object.keys(engine3d.texturasCache).forEach((k) => {
-      if (k.indexOf("fachada:") === 0) {
+  Object.keys(engine3d.texturasCache).forEach((k) => {
+    if (k.indexOf("fachada:") === 0) {
+      if (!srcConcreto || k.endsWith(":" + srcConcreto)) {
         if (engine3d.texturasCache[k] && engine3d.texturasCache[k].dispose) {
           engine3d.texturasCache[k].dispose();
         }
         delete engine3d.texturasCache[k];
       }
-    });
-  }
+    }
+  });
   engine3d.ultFirmaMundo = "";
   if (engine3d.listo && state.yo && state.yo.zona) {
     reconstruirMundo3D(state.yo.zona);
@@ -363,16 +357,18 @@ function inicializarThreeSiHaceFalta() {
 function colocarFachadaCasa(x, y, pDir, src) {
   const facadeGeo = new THREE.PlaneGeometry(ANCHO_CASA, ALTO_CASA);
   const mat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
+    color: 0x9a5b24,
     side: THREE.DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: -2
   });
   const tex = crearTexturaFachada(src, (loadedTex) => {
+    mat.color.setHex(0xffffff);
     mat.map = loadedTex;
     mat.needsUpdate = true;
   });
   if (tex && tex.image) {
+    mat.color.setHex(0xffffff);
     mat.map = tex;
     mat.needsUpdate = true;
   }
