@@ -622,6 +622,9 @@ export function comprobarEncuentroAlMoverse(zId, x, y, t) {
 export function moverA(nx, ny) {
   if (state.transicionPortalEnCurso) return;
   const yo = state.yo;
+  if (yo.x !== nx || yo.y !== ny) {
+    state.enInteriorCasa = false;
+  }
   const tipoActual = tipoCasilla(yo.zona, yo.x, yo.y);
   const stepDx = nx - yo.x;
   const stepDy = ny - yo.y;
@@ -688,6 +691,7 @@ export function irCasilla(tx, ty) {
 
 export function cambiarZona(zId) {
   if (!ZONAS[zId]) return;
+  state.enInteriorCasa = false;
   state.yo.zona = zId;
   state.yo.x = ZONAS[zId].spawn[0];
   state.yo.y = ZONAS[zId].spawn[1];
@@ -718,6 +722,12 @@ export function accionCasilla() {
     const bonusSab = Math.floor(((yo.atributos.sabiduria || 1) - 1) * 1.5);
     const curacion = (yo.estilo === "Parroquiano" ? 100 : 85) + bonusSab + bonosEq.extraHpDescanso;
     yo.hp = Math.min(maxHp, yo.hp + curacion);
+    if (t === "cantina") {
+      state.enInteriorCasa = true;
+      if (typeof window.entrarInteriorCasa === "function") {
+        window.entrarInteriorCasa();
+      }
+    }
     if (typeof window.pintarTodo === "function") window.pintarTodo();
     if (typeof window.logMensaje === "function") {
       window.logMensaje("Cantina", yo.nombre + " descansa en " + z.nombre + " y recupera vida (" + yo.hp + "/" + maxHp + " HP).");
