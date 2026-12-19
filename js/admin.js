@@ -10,6 +10,24 @@ import {
   guardarPartida
 } from "./db.js";
 
+function escapeHtmlAdmin(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function limpiarCacheFachadas() {
+  if (typeof window.invalidarCacheFachadas3D === "function") {
+    try {
+      window.invalidarCacheFachadas3D();
+    } catch (e) {
+      window.invalidarCacheFachadas3D("");
+    }
+  }
+}
+
 export function actualizarUiMaster() {
   const btnM = document.getElementById("btnModoMaster");
   const panelM = document.getElementById("panelMaster");
@@ -111,38 +129,35 @@ export function aplicarBrochaCasilla(x, y) {
   const key = state.yo.zona + ":" + x + "," + y;
 
   if (brocha === "auto") {
-    const prevEd = state.EDICIONES_MAPA[key];
-    const prevPunt = state.IMAGENES_PUNTUALES[key];
-    const prevSrc = (prevPunt && prevPunt.src) || (prevEd && prevEd.src) || "";
     delete state.EDICIONES_MAPA[key];
     delete state.IMAGENES_PUNTUALES[key];
-    guardarEdicionesMapa();
-    if (typeof window.invalidarCacheFachadas3D === "function") {
-      window.invalidarCacheFachadas3D(prevSrc);
-    }
+    guardarEdicionesMapa(true);
+    limpiarCacheFachadas();
     if (typeof window.pintarTodo === "function") window.pintarTodo();
     if (msg) msg.textContent = "Edición borrada en (" + x + ", " + y + ").";
     return;
   }
 
+  const tituloVal = tEl ? tEl.value.trim() : "";
+  const srcVal = iEl ? iEl.value.trim() : "";
+
   const ed = { tipo: brocha };
   if (brocha === "casa") ed.puerta = pEl ? pEl.value : "sur";
-  if (tEl && tEl.value.trim()) ed.titulo = tEl.value.trim();
-  if (iEl && iEl.value.trim()) ed.src = iEl.value.trim();
+  if (tituloVal) ed.titulo = tituloVal;
+  if (srcVal) ed.src = srcVal;
 
   state.EDICIONES_MAPA[key] = ed;
-  if (ed.titulo || ed.src) {
-    const prev = state.IMAGENES_PUNTUALES[key] || {};
+  if (tituloVal || srcVal) {
     state.IMAGENES_PUNTUALES[key] = {
-      titulo: ed.titulo || prev.titulo || ("Casilla " + key),
-      src: ed.src || prev.src || ""
+      titulo: tituloVal || ("Casilla " + key),
+      src: srcVal
     };
+  } else {
+    delete state.IMAGENES_PUNTUALES[key];
   }
 
-  guardarEdicionesMapa();
-  if (typeof window.invalidarCacheFachadas3D === "function") {
-    window.invalidarCacheFachadas3D(ed.src || "");
-  }
+  guardarEdicionesMapa(true);
+  limpiarCacheFachadas();
   if (typeof window.pintarTodo === "function") window.pintarTodo();
   if (msg) msg.textContent = "Casilla (" + x + ", " + y + ") actualizada a «" + brocha + "».";
 }
@@ -200,14 +215,15 @@ export function importarJsonMapaANube() {
   }
   try {
     const parsed = JSON.parse(inp.value.trim());
-    if (!parsed || typeof parsed !== "object") throw new Error("Formato inválido");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("Formato inválido");
+    }
     state.EDICIONES_MAPA = parsed;
     guardarEdicionesMapa(true);
-    if (typeof window.invalidarCacheFachadas3D === "function") {
-      window.invalidarCacheFachadas3D("");
-    }
+    limpiarCacheFachadas();
     if (typeof window.pintarTodo === "function") window.pintarTodo();
     inp.value = "";
+    if (msg) msg.textContent = "JSON del mapa importado y guardado.";
   } catch (e) {
     if (msg) msg.textContent = "JSON no válido: " + e.message;
   }
@@ -222,10 +238,10 @@ export function limpiarEdicionesZonaActual() {
     }
   });
   guardarEdicionesMapa(true);
-  if (typeof window.invalidarCacheFachadas3D === "function") {
-    window.invalidarCacheFachadas3D("");
-  }
+  limpiarCacheFachadas();
   if (typeof window.pintarTodo === "function") window.pintarTodo();
+  const msg = document.getElementById("msgMaster");
+  if (msg) msg.textContent = "Ediciones de la zona «" + state.yo.zona + "» eliminadas.";
 }
 
 export function actualizarListaEnemigosAdmin() {
@@ -236,9 +252,14 @@ export function actualizarListaEnemigosAdmin() {
   const lista = Array.isArray(state.ENEMIGOS_POR_ZONA[zId]) ? state.ENEMIGOS_POR_ZONA[zId] : [];
   let html = '<option value="__nuevo__">+ Nuevo enemigo...</option>';
   lista.forEach((en) => {
-    html += '<option value="' + en.id + '">' + en.nombre + ' (' + en.elemento + ')</option>';
+    html += '<option value="' + escapeHtmlAdmin(en.id) + '">' + escapeHtmlAdmin(en.nombre) + ' (' + escapeHtmlAdmin(en.elemento) + ')</option>';
   });
   sel.innerHTML = html;
+}
+
+function setValorInput(id, valor) {
+  const el = document.getElementById(id);
+  if (el) el.value = valor;
 }
 
 export function cargarEnemigoEnEditor() {
@@ -249,29 +270,29 @@ export function cargarEnemigoEnEditor() {
   const idSel = sel.value;
   if (idSel === "__nuevo__") {
     actualizarListaEnemigosAdmin();
-    document.getElementById("inpEnemigoNombre").value = "";
-    document.getElementById("inpEnemigoHp").value = "16";
-    document.getElementById("inpEnemigoAtq").value = "6";
-    document.getElementById("inpEnemigoXp").value = "14";
-    document.getElementById("inpEnemigoOro").value = "5";
-    document.getElementById("inpEnemigoProb").value = "55";
-    document.getElementById("inpEnemigoDrop").value = "";
-    document.getElementById("inpEnemigoResBonus").value = "2";
+    setValorInput("inpEnemigoNombre", "");
+    setValorInput("inpEnemigoHp", "16");
+    setValorInput("inpEnemigoAtq", "6");
+    setValorInput("inpEnemigoXp", "14");
+    setValorInput("inpEnemigoOro", "5");
+    setValorInput("inpEnemigoProb", "55");
+    setValorInput("inpEnemigoDrop", "");
+    setValorInput("inpEnemigoResBonus", "2");
     return;
   }
   const lista = Array.isArray(state.ENEMIGOS_POR_ZONA[zId]) ? state.ENEMIGOS_POR_ZONA[zId] : [];
   const en = lista.find((x) => x.id === idSel);
   if (!en) return;
-  document.getElementById("inpEnemigoNombre").value = en.nombre || "";
-  document.getElementById("selEnemigoElemento").value = en.elemento || "fuego";
-  document.getElementById("inpEnemigoHp").value = String(en.hpBase || 16);
-  document.getElementById("inpEnemigoAtq").value = String(en.ataqueBase || 6);
-  document.getElementById("inpEnemigoXp").value = String(en.xpBase || 14);
-  document.getElementById("inpEnemigoOro").value = String(en.oroBase || 5);
-  document.getElementById("inpEnemigoProb").value = String(Math.round((en.probBase || 0.55) * 100));
-  document.getElementById("inpEnemigoDrop").value = en.dropGarantizadoOProb || "";
+  setValorInput("inpEnemigoNombre", en.nombre || "");
+  setValorInput("selEnemigoElemento", en.elemento || "fuego");
+  setValorInput("inpEnemigoHp", String(en.hpBase || 16));
+  setValorInput("inpEnemigoAtq", String(en.ataqueBase || 6));
+  setValorInput("inpEnemigoXp", String(en.xpBase || 14));
+  setValorInput("inpEnemigoOro", String(en.oroBase || 5));
+  setValorInput("inpEnemigoProb", String(Math.round((en.probBase || 0.55) * 100)));
+  setValorInput("inpEnemigoDrop", en.dropGarantizadoOProb || "");
   const dMeta = en.dropGarantizadoOProb ? state.DROPS_ABSORBIBLES[en.dropGarantizadoOProb] : null;
-  document.getElementById("inpEnemigoResBonus").value = String((dMeta && dMeta.resistenciaBonus) || 2);
+  setValorInput("inpEnemigoResBonus", String((dMeta && dMeta.resistenciaBonus) || 2));
 }
 
 export function guardarEnemigoDesdeAdmin() {
