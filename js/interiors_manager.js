@@ -1,6 +1,7 @@
 (function () {
   if (window.__interioresManagerInstalled) return;
   window.__interioresManagerInstalled = true;
+  window.GAME_VERSION = "V0.51.1";
 
   const TIPOS_INTERIOR = new Set([
     "cantina",
@@ -98,7 +99,16 @@
     }
   }
 
+  function aplicarVersionBadge() {
+    const badge = document.getElementById("versionBadgeLogin");
+    if (badge) badge.textContent = "V0.51.1 3D";
+    if (document.title && document.title.indexOf("V0.51.1") === -1) {
+      document.title = document.title.replace(/ElSaltoMMO(\s+V[0-9.]+)?/, "ElSaltoMMO V0.51.1");
+    }
+  }
+
   function aplicarVistaInterior() {
+    aplicarVersionBadge();
     const st = window.state;
     const yo = st && st.yo;
     if (!yo) return;
