@@ -582,6 +582,8 @@ function actualizarVistaInterior(z, yo, tActual, arte) {
   if (btnSalir) btnSalir.classList.toggle("hidden", !mostrar);
 
   if (!mostrar) {
+    const canvas = document.getElementById("vista3dCanvas");
+    if (canvas) canvas.style.visibility = "visible";
     if (box) {
       box.classList.add("hidden");
       box.style.display = "none";
@@ -605,6 +607,8 @@ function actualizarVistaInterior(z, yo, tActual, arte) {
       img.style.display = "none";
     }
   }
+  const canvas = document.getElementById("vista3dCanvas");
+  if (canvas) canvas.style.visibility = "hidden";
   if (tit) tit.textContent = "Interior · " + (arte.titulo || "Casa / Cantina");
   if (sub) sub.textContent = z.nombre + " · (" + yo.x + ", " + yo.y + ") — Vista interior sin perspectiva exterior";
   return true;
