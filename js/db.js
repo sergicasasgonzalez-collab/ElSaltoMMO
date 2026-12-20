@@ -69,24 +69,30 @@ function refrescarEscenaTrasCambioMapa() {
   }
 }
 
-export function cargarConfigDb() {
-  let limpia = (DB_URL_POR_DEFECTO || "").trim().replace(/\/+$/, "");
+function normalizarUrlDb(raw) {
+  let limpia = (raw || "").trim().replace(/\/+$/, "");
   if (limpia && !/^https?:\/\//i.test(limpia)) {
     limpia = "https://" + limpia;
   }
-  state.dbUrlActiva = limpia;
-  refrescarEstadoDb("BD configurada: " + state.dbUrlActiva);
+  return limpia;
+}
+
+export function cargarConfigDb() {
+  let override = "";
+  try {
+    override = localStorage.getItem(DB_CONFIG_KEY) || "";
+  } catch (e) {}
+  state.dbUrlActiva = normalizarUrlDb(override || DB_URL_POR_DEFECTO);
+  refrescarEstadoDb(state.dbUrlActiva ? ("BD configurada: " + state.dbUrlActiva) : "Modo local activo");
 }
 
 export function guardarConfigDb() {
   const inp = document.getElementById("inpDbUrl");
-  let val = (inp && inp.value ? inp.value.trim() : "").replace(/\/+$/, "");
-  if (val && !/^https?:\/\//i.test(val)) {
-    val = "https://" + val;
-  }
+  const val = normalizarUrlDb(inp && inp.value ? inp.value : "");
   state.dbUrlActiva = val;
   try {
-    localStorage.setItem(DB_CONFIG_KEY, state.dbUrlActiva);
+    if (val) localStorage.setItem(DB_CONFIG_KEY, val);
+    else localStorage.removeItem(DB_CONFIG_KEY);
   } catch (e) {}
   refrescarEstadoDb();
 }
@@ -107,6 +113,7 @@ export function refrescarEstadoDb(textoExtra) {
 }
 
 export function rutaJugadorDb(nombre, pass) {
+  if (!state.dbUrlActiva) return "";
   const segNombre = encodeURIComponent((nombre || "viajero").trim().toLowerCase());
   const segPass = encodeURIComponent(pass || "nopass");
   return state.dbUrlActiva + "/jugadores/" + segNombre + "_" + segPass + ".json";
@@ -267,7 +274,10 @@ export function sincronizarMundoDesdeDb(onDone) {
 
 export function construirPayloadPartida() {
   const yo = state.yo;
-  const logEl = document.getElementById("chatLog");
+  if (!yo) return null;
+  const cronica = Array.isArray(state.mensajesCronicaLocal)
+    ? state.mensajesCronicaLocal.slice(-100)
+    : [];
   return {
     nombre: yo.nombre,
     estilo: yo.estilo,
@@ -284,14 +294,14 @@ export function construirPayloadPartida() {
     xp: typeof yo.xp === "number" ? yo.xp : 0,
     puntosStat: typeof yo.puntosStat === "number" ? yo.puntosStat : 0,
     enemigosDescubiertos: Array.isArray(yo.enemigosDescubiertos) ? yo.enemigosDescubiertos : [],
-    historialCronica: state.mensajesCronicaLocal,
-    historialLog: logEl ? logEl.innerHTML : "",
+    historialCronica: cronica,
     actualizadoEn: new Date().toISOString()
   };
 }
 
 export function aplicarPayloadPartida(guardada, nombreFallback, estiloFallback) {
   const yo = state.yo;
+  if (!yo || !guardada || typeof guardada !== "object") return;
   yo.nombre = guardada.nombre || nombreFallback;
   yo.estilo = guardada.estilo || estiloFallback;
   yo.zona = ZONAS[guardada.zona] ? guardada.zona : "villa";
@@ -308,21 +318,22 @@ export function aplicarPayloadPartida(guardada, nombreFallback, estiloFallback) 
   yo.puntosStat = typeof guardada.puntosStat === "number" ? guardada.puntosStat : 0;
   yo.enemigosDescubiertos = Array.isArray(guardada.enemigosDescubiertos) ? guardada.enemigosDescubiertos : [];
   normalizarFichaJugador();
-  state.mensajesCronicaLocal = Array.isArray(guardada.historialCronica) ? guardada.historialCronica : [];
+  state.mensajesCronicaLocal = Array.isArray(guardada.historialCronica) ? guardada.historialCronica.slice(-100) : [];
   if (typeof window.renderizarChat === "function") window.renderizarChat();
 }
 
 export function sincronizarDesdeDb() {
-  if (!state.dbUrlActiva || !state.cuentaNombreActual) return;
+  const url = rutaJugadorDb(state.cuentaNombreActual, state.cuentaPassActual);
+  if (!url || !state.cuentaNombreActual) return;
   refrescarEstadoDb("Leyendo de BD...");
-  fetch(rutaJugadorDb(state.cuentaNombreActual, state.cuentaPassActual))
+  fetch(url)
     .then((res) => {
       if (!res.ok) throw new Error("HTTP " + res.status);
       return res.json();
     })
     .then((data) => {
-      if (data && typeof data === "object") {
-        aplicarPayloadPartida(data, state.cuentaNombreActual, state.yo.estilo);
+      if (data && typeof data === "object" && !state.estadoCombate) {
+        aplicarPayloadPartida(data, state.cuentaNombreActual, state.yo && state.yo.estilo);
         if (typeof window.pintarTodo === "function") window.pintarTodo();
         try {
           if (state.claveCuentaActiva) localStorage.setItem(state.claveCuentaActiva, JSON.stringify(data));
@@ -341,7 +352,7 @@ export function sincronizarDesdeDb() {
 export function publicarPresenciaPropia() {
   const url = rutaPresenciaPropiaDb();
   const screenJuego = document.getElementById("screenJuego");
-  if (!url || !screenJuego || screenJuego.classList.contains("hidden")) return;
+  if (!url || !state.yo || !screenJuego || screenJuego.classList.contains("hidden")) return;
   const yo = state.yo;
   const payload = {
     nombre: yo.nombre,
@@ -364,7 +375,7 @@ export function publicarPresenciaPropia() {
 export function borrarPresenciaPropia() {
   const url = rutaPresenciaPropiaDb();
   if (!url) return;
-  fetch(url, { method: "DELETE" }).catch(() => {});
+  fetch(url, { method: "DELETE", keepalive: true }).catch(() => {});
 }
 
 export function refrescarPresenciaOtrosJugadores() {
@@ -417,16 +428,20 @@ export function detenerBuclePresencia() {
 export function guardarPartida(forzarAviso) {
   if (!state.claveCuentaActiva) return;
   const payload = construirPayloadPartida();
+  if (!payload) return;
+  const jsonStr = JSON.stringify(payload);
   try {
-    localStorage.setItem(state.claveCuentaActiva, JSON.stringify(payload));
+    localStorage.setItem(state.claveCuentaActiva, jsonStr);
   } catch (e) {}
 
-  if (state.dbUrlActiva && state.cuentaNombreActual) {
+  const urlJugador = rutaJugadorDb(state.cuentaNombreActual, state.cuentaPassActual);
+  if (urlJugador && state.cuentaNombreActual) {
     if (forzarAviso) refrescarEstadoDb("Guardando en BD...");
-    fetch(rutaJugadorDb(state.cuentaNombreActual, state.cuentaPassActual), {
+    fetch(urlJugador, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
+      body: jsonStr,
+      keepalive: Boolean(forzarAviso)
     })
       .then((res) => {
         if (!res.ok) throw new Error("HTTP " + res.status);

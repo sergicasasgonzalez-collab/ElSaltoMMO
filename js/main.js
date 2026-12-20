@@ -1,4 +1,3 @@
-import { ZONAS } from "./data.js";
 import {
   atributosPorDefecto,
   claveDeCuenta,
@@ -128,15 +127,15 @@ function completarEntradaConPartida(guardada, nombre, estilo) {
     state.mensajesCronicaLocal = [];
   }
 
-  document.getElementById("screenLogin").classList.add("hidden");
-  document.getElementById("screenJuego").classList.remove("hidden");
+  document.getElementById("screenLogin")?.classList.add("hidden");
+  document.getElementById("screenJuego")?.classList.remove("hidden");
   abrirDrawerDerecho(null);
   mostrarNivel(2);
   pintarTodo();
   iniciarBuclePresencia();
   iniciarBucleChat();
 
-  if (state.mensajesCronicaLocal.length === 0) {
+  if (!Array.isArray(state.mensajesCronicaLocal) || state.mensajesCronicaLocal.length === 0) {
     logMensaje("Elfito", "«¡Deseo a medias concedido, " + state.yo.nombre + "! Nunca morirás: si caes en el bosque o las dunas, vuelves a Villa Robledal.»");
     logMensaje("Sistema", "Estás en <strong>Villa Robledal</strong> (" + state.yo.x + ", " + state.yo.y + "). Tu partida queda vinculada a tu nombre y pass.");
   }
@@ -144,42 +143,44 @@ function completarEntradaConPartida(guardada, nombre, estilo) {
 }
 
 export function entrarMundo() {
-  const nombre = (document.getElementById("inpNombre").value || "").trim() || "TuristaAladin";
-  const pass = (document.getElementById("inpPass").value || "").trim();
-  const estilo = document.getElementById("selEstilo").value;
+  const nombre = (document.getElementById("inpNombre")?.value || "").trim() || "TuristaAladin";
+  const pass = (document.getElementById("inpPass")?.value || "").trim();
+  const estilo = document.getElementById("selEstilo")?.value || "Regateador";
   const msg = document.getElementById("loginMsg");
 
   if (!pass) {
-    msg.textContent = "Escribe una pass para crear o abrir tu partida.";
+    if (msg) msg.textContent = "Escribe una pass para crear o abrir tu partida.";
     return;
   }
 
+  const claveObjetivo = claveDeCuenta(nombre, pass);
   state.cuentaNombreActual = nombre;
   state.cuentaPassActual = pass;
-  state.claveCuentaActiva = claveDeCuenta(nombre, pass);
+  state.claveCuentaActiva = claveObjetivo;
   state.esMasterActivo = false;
   state.pintarAlClicActivo = false;
 
   let localGuardada = null;
   try {
-    const raw = localStorage.getItem(state.claveCuentaActiva);
+    const raw = localStorage.getItem(claveObjetivo);
     if (raw) localGuardada = JSON.parse(raw);
   } catch (e) {}
 
   completarEntradaConPartida(localGuardada, nombre, estilo);
 
   sincronizarMundoDesdeDb(() => {
-    if (!state.dbUrlActiva) return;
+    if (!state.dbUrlActiva || state.claveCuentaActiva !== claveObjetivo) return;
     fetch(rutaJugadorDb(nombre, pass))
       .then((res) => {
         if (!res.ok) throw new Error("HTTP " + res.status);
         return res.json();
       })
       .then((dataDb) => {
-        if (dataDb && typeof dataDb === "object") {
+        if (state.claveCuentaActiva !== claveObjetivo) return;
+        if (dataDb && typeof dataDb === "object" && !state.estadoCombate) {
           aplicarPayloadPartida(dataDb, nombre, estilo);
           try {
-            localStorage.setItem(state.claveCuentaActiva, JSON.stringify(dataDb));
+            localStorage.setItem(claveObjetivo, JSON.stringify(dataDb));
           } catch (e) {}
           if (typeof window.pintarTodo === "function") window.pintarTodo();
         }
@@ -196,10 +197,14 @@ export function salirMundo() {
   state.otrosJugadoresOnline = {};
   state.esMasterActivo = false;
   state.pintarAlClicActivo = false;
+  state.claveCuentaActiva = "";
   abrirDrawerDerecho(null);
-  document.getElementById("screenJuego").classList.add("hidden");
-  document.getElementById("screenLogin").classList.remove("hidden");
-  document.getElementById("loginMsg").textContent = "Partida guardada. Introduce nombre y pass para continuar.";
+  cerrarResumenCombate();
+  cerrarMercadoModal();
+  document.getElementById("screenJuego")?.classList.add("hidden");
+  document.getElementById("screenLogin")?.classList.remove("hidden");
+  const msg = document.getElementById("loginMsg");
+  if (msg) msg.textContent = "Partida guardada. Introduce nombre y pass para continuar.";
 }
 
 function registrarFuncionesGlobales() {
@@ -292,6 +297,11 @@ function registrarFuncionesGlobales() {
 
 document.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape") {
+    const mSum = document.getElementById("combatSummaryModal");
+    if (mSum && !mSum.classList.contains("hidden")) {
+      cerrarResumenCombate();
+      return;
+    }
     if (state.drawerDerechoActivo) {
       abrirDrawerDerecho(null);
       return;
@@ -332,7 +342,7 @@ document.addEventListener("keydown", (ev) => {
 });
 
 window.addEventListener("beforeunload", () => {
-  if (state.claveCuentaActiva) guardarPartida();
+  if (state.claveCuentaActiva) guardarPartida(true);
   borrarPresenciaPropia();
 });
 

@@ -81,7 +81,7 @@ export function centrarCamara3D() {
 }
 
 export function moverRelativoCamara3D(pasoAdelante, pasoLateral) {
-  if (state.transicionPortalEnCurso) return;
+  if (!state.yo || state.transicionPortalEnCurso) return;
   const r = VECTORES_RUMBO[engine3d.rumboIdx] || VECTORES_RUMBO[0];
   const fwdX = r.dx;
   const fwdY = r.dy;
@@ -352,14 +352,15 @@ function inicializarThreeSiHaceFalta() {
   }
 }
 
-function colocarFachadaCasa(x, y, pDir, src) {
-  const facadeGeo = new THREE.PlaneGeometry(ANCHO_CASA, ALTO_CASA);
+function colocarFachadaCasa(x, y, pDir, src, facadeGeo, sharedMaterials) {
   const mat = new THREE.MeshBasicMaterial({
     color: 0x9a5b24,
     side: THREE.DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: -2
   });
+  sharedMaterials.push(mat);
+
   const tex = crearTexturaFachada(src, (loadedTex) => {
     mat.color.setHex(0xffffff);
     mat.map = loadedTex;
@@ -389,16 +390,36 @@ function colocarFachadaCasa(x, y, pDir, src) {
   engine3d.worldGroup.add(plano);
 }
 
+function liberarGrupo3D(group) {
+  if (!group) return;
+  const geos = new Set();
+  const mats = new Set();
+
+  group.traverse((obj) => {
+    if (obj.geometry) geos.add(obj.geometry);
+    if (obj.material) {
+      if (Array.isArray(obj.material)) obj.material.forEach((m) => m && mats.add(m));
+      else mats.add(obj.material);
+    }
+  });
+
+  while (group.children.length > 0) {
+    group.remove(group.children[0]);
+  }
+
+  geos.forEach((g) => {
+    if (g && typeof g.dispose === "function") g.dispose();
+  });
+  mats.forEach((m) => {
+    if (m && typeof m.dispose === "function") m.dispose();
+  });
+}
+
 function reconstruirMundo3D(zId) {
   if (!engine3d.worldGroup) return;
-  while (engine3d.worldGroup.children.length > 0) {
-    const child = engine3d.worldGroup.children[0];
-    engine3d.worldGroup.remove(child);
-    if (child.material) {
-      if (Array.isArray(child.material)) child.material.forEach((m) => m && m.dispose && m.dispose());
-      else if (child.material.dispose) child.material.dispose();
-    }
-  }
+  liberarGrupo3D(engine3d.worldGroup);
+
+  const sharedMaterials = [];
 
   const tileGeo = new THREE.BoxGeometry(0.96, 0.14, 0.96);
   const curbGeo = new THREE.BoxGeometry(0.84, 0.04, 0.84);
@@ -407,6 +428,7 @@ function reconstruirMundo3D(zId) {
   const trunkGeo = new THREE.CylinderGeometry(0.09, 0.13, 0.58, 7);
   const crownGeo = new THREE.ConeGeometry(0.38, 0.92, 7);
   const houseGeo = new THREE.BoxGeometry(ANCHO_CASA, ALTO_CASA, ANCHO_CASA);
+  const facadeGeo = new THREE.PlaneGeometry(ANCHO_CASA, ALTO_CASA);
   const stepGeo = new THREE.BoxGeometry(0.38, 0.06, 0.18);
   const roofGeo = new THREE.ConeGeometry(0.56, 0.46, 4);
   const doorGeo = new THREE.BoxGeometry(0.24, 0.48, 0.08);
@@ -427,12 +449,17 @@ function reconstruirMundo3D(zId) {
   const postMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6, metalness: 0.4 });
   const lampMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.85 });
 
+  const tileMatPorTipo = {};
+
   for (let y = 0; y < 20; y++) {
     for (let x = 0; x < 20; x++) {
       const t = tipoCasilla(zId, x, y);
-      const tex = crearTexturaCasilla(t, zId);
-      const tileMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
-      const tile = new THREE.Mesh(tileGeo, tileMat);
+      if (!tileMatPorTipo[t]) {
+        const tex = crearTexturaCasilla(t, zId);
+        tileMatPorTipo[t] = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
+        sharedMaterials.push(tileMatPorTipo[t]);
+      }
+      const tile = new THREE.Mesh(tileGeo, tileMatPorTipo[t]);
       tile.position.set(x + 0.5, -0.07, y + 0.5);
       engine3d.worldGroup.add(tile);
 
@@ -486,7 +513,7 @@ function reconstruirMundo3D(zId) {
         engine3d.worldGroup.add(escalon);
 
         if (srcFachada) {
-          colocarFachadaCasa(x, y, pDir, srcFachada);
+          colocarFachadaCasa(x, y, pDir, srcFachada, facadeGeo, sharedMaterials);
         } else {
           const marco = new THREE.Mesh(frameGeo, frameMat);
           const puerta = new THREE.Mesh(doorGeo, doorMat);
@@ -525,7 +552,7 @@ function reconstruirMundo3D(zId) {
 }
 
 function actualizarPortal3D() {
-  if (!engine3d.portalEffectGroup) return;
+  if (!engine3d.portalEffectGroup || !state.yo) return;
   const yo = state.yo;
   const t = tipoCasilla(yo.zona, yo.x, yo.y);
   if (t !== "portal") {
@@ -546,7 +573,7 @@ function actualizarPortal3D() {
 }
 
 function actualizarMarcadorSuelo3D(yo) {
-  if (!engine3d.markerGroup) return;
+  if (!engine3d.markerGroup || !yo) return;
   engine3d.markerGroup.position.set(yo.x + 0.5, 0, yo.y + 0.5);
 }
 
@@ -593,7 +620,7 @@ function actualizarVistaInterior(z, yo, tActual, arte) {
     if (canvas) canvas.style.visibility = "visible";
     if (box) {
       box.classList.add("hidden");
-      box.style.display = "none";
+      box.style.display = "";
       box.style.pointerEvents = "none";
       box.style.zIndex = "4";
     }
@@ -657,6 +684,7 @@ function calcularObjetivosCamara(px, pz, rumboObj) {
 
 export function actualizarEscena3D() {
   const yo = state.yo;
+  if (!yo) return;
   const z = ZONAS[yo.zona] || ZONAS.villa;
   const tActual = tipoCasilla(yo.zona, yo.x, yo.y);
   const arte = obtenerArteCasilla(yo.zona, yo.x, yo.y, tActual);
@@ -729,23 +757,31 @@ function arrancarBucleRender3D() {
     engine3d.animFrameId = requestAnimationFrame(tick);
     if (!engine3d.listo || !engine3d.renderer || !engine3d.scene || !engine3d.camera) return;
 
+    const screenJuego = document.getElementById("screenJuego");
+    if (!screenJuego || screenJuego.classList.contains("hidden")) return;
+
+    const yo = state.yo;
+    if (!yo) return;
+
+    const tActualTick = tipoCasilla(yo.zona, yo.x, yo.y);
+    const enIntTick = Boolean(state.enInteriorCasa && esCasillaInterior(yo.zona, yo.x, yo.y, tActualTick));
+    if (engine3d.worldGroup) engine3d.worldGroup.visible = !enIntTick;
+    if (engine3d.markerGroup) engine3d.markerGroup.visible = !enIntTick;
+    if (enIntTick) return;
+
     const wrap = document.getElementById("vista3dContainer");
     const canvas = document.getElementById("vista3dCanvas");
     if (wrap && canvas) {
       const w = Math.max(260, wrap.clientWidth || 520);
       const h = Math.max(180, wrap.clientHeight || 270);
-      if (canvas.width !== Math.floor(w * Math.min(window.devicePixelRatio || 1, 2)) || canvas.height !== Math.floor(h * Math.min(window.devicePixelRatio || 1, 2))) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
         engine3d.renderer.setSize(w, h, false);
         engine3d.camera.aspect = w / h;
         engine3d.camera.updateProjectionMatrix();
       }
     }
 
-    const yo = state.yo;
-    const tActualTick = tipoCasilla(yo.zona, yo.x, yo.y);
-    const enIntTick = Boolean(state.enInteriorCasa && esCasillaInterior(yo.zona, yo.x, yo.y, tActualTick));
-    if (engine3d.worldGroup) engine3d.worldGroup.visible = !enIntTick;
-    if (engine3d.markerGroup) engine3d.markerGroup.visible = !enIntTick;
     const rumboObj = VECTORES_RUMBO[engine3d.rumboIdx] || VECTORES_RUMBO[0];
     const objetivos = calcularObjetivosCamara(yo.x + 0.5, yo.y + 0.5, rumboObj);
 
