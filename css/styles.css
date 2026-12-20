@@ -652,3 +652,27 @@ button.main:hover { background: #fbbf24; }
   background: #0b111c;
 }
 .enemy-editor-box { border-top: 1px solid #2b3954; margin-top: 10px; padding-top: 10px; }
+.scene-3d-fog {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  background: radial-gradient(circle at center, rgba(203, 213, 225, 0.92) 0%, rgba(15, 23, 42, 0.98) 100%);
+}
+.scene-3d-interior {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  background: #090d16;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.scene-3d-interior img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
