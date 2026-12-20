@@ -59,6 +59,19 @@ export function vectorPuerta(dir) {
   return [0, 1];
 }
 
+export function esCasaEntrable(zId, x, y) {
+  const coordKey = zId + ":" + Number(x) + "," + Number(y);
+  const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[coordKey];
+  const punt = state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[coordKey];
+  if (ed && ed.entrable === false) return false;
+  if (ed && (ed.entrable === true || ed.abierta === true)) return true;
+  const interiorSrc =
+    (ed && (ed.interiorSrc || ed.imagenInterior || ed.interior)) ||
+    (punt && (punt.interiorSrc || punt.imagenInterior || punt.interior)) ||
+    "";
+  return Boolean(interiorSrc);
+}
+
 export function puedeMoverDeA(zId, ox, oy, dx, dy) {
   if (dx < 0 || dx > 19 || dy < 0 || dy > 19) {
     return { ok: false, motivo: "Límite del mapa." };
@@ -97,6 +110,13 @@ export function puedeMoverDeA(zId, ox, oy, dx, dy) {
       return {
         ok: false,
         motivo: "Casa cerrada por ese lado. Solo puedes entrar por su puerta (cara " + puertaDest.toUpperCase() + ")."
+      };
+    }
+    if (!esCasaEntrable(zId, dx, dy)) {
+      return {
+        ok: false,
+        motivo: "Puerta cerrada, no puedes pasar.",
+        puertaCerrada: true
       };
     }
   }
@@ -239,7 +259,8 @@ export function resolverCasilla(zId, x, y) {
     (punt && (punt.interiorSrc || punt.imagenInterior || punt.interior)) ||
     "";
   const esMercado = esCasillaMercado(zId, nx, ny);
-  const esInteriorizable = esCasillaInterior(zId, nx, ny, t) || esMercado;
+  const entrable = esCasaEntrable(zId, nx, ny);
+  const esInteriorizable = (t === "cantina" && entrable) || Boolean(interiorSrc) || esMercado;
   return {
     zona: zId,
     x: nx,
@@ -250,6 +271,7 @@ export function resolverCasilla(zId, x, y) {
     titulo,
     fachadaSrc,
     interiorSrc,
+    entrable,
     esMercado,
     esInteriorizable
   };
@@ -257,11 +279,15 @@ export function resolverCasilla(zId, x, y) {
 
 export function esCasillaInterior(zId, x, y, tipoConcreto) {
   const t = tipoConcreto || tipoCasilla(zId, x, y);
-  if (t === "cantina") return true;
   const key = zId + ":" + x + "," + y;
   const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[key];
   const punt = state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[key];
-  if (ed && (ed.interiorSrc || ed.esInterior || ed.tipo === "interior" || ed.tipo === "posada" || ed.tipo === "taberna" || ed.tipo === "tienda" || ed.tipo === "mercado")) {
+  const interiorSrc =
+    (ed && (ed.interiorSrc || ed.imagenInterior || ed.interior)) ||
+    (punt && (punt.interiorSrc || punt.imagenInterior || punt.interior)) ||
+    "";
+  if (t === "cantina") return esCasaEntrable(zId, x, y) || Boolean(interiorSrc);
+  if (ed && (interiorSrc || ed.esInterior || ed.tipo === "interior" || ed.tipo === "posada" || ed.tipo === "taberna" || ed.tipo === "tienda" || ed.tipo === "mercado")) {
     return true;
   }
   if (punt && punt.interiorSrc) return true;
@@ -669,10 +695,7 @@ export function comprobarEncuentroAlMoverse(zId, x, y, t) {
 export function moverA(nx, ny) {
   if (state.transicionPortalEnCurso) return;
   const yo = state.yo;
-  if (yo.x !== nx || yo.y !== ny) {
-    state.enInteriorCasa = false;
-    cerrarMercadoModal();
-  }
+  const estabaEnInterior = Boolean(state.enInteriorCasa);
   const tipoActual = tipoCasilla(yo.zona, yo.x, yo.y);
   const stepDx = nx - yo.x;
   const stepDy = ny - yo.y;
@@ -682,6 +705,7 @@ export function moverA(nx, ny) {
     const intentaSalirPorBorde = (nx < 0 || nx > 19 || ny < 0 || ny > 19);
     const avanzaHaciaArco = sal && ((sal.dx !== 0 && stepDx === sal.dx) || (sal.dy !== 0 && stepDy === sal.dy));
     if (intentaSalirPorBorde || avanzaHaciaArco) {
+      state.enInteriorCasa = false;
       atravesarPortalActual(true);
       return;
     }
@@ -692,13 +716,23 @@ export function moverA(nx, ny) {
   const check = puedeMoverDeA(yo.zona, yo.x, yo.y, tx, ty);
   if (!check.ok) {
     const infoEl = document.getElementById("lblCasillaInfo");
-    if (infoEl) infoEl.textContent = "Paso bloqueado: " + check.motivo;
-    if (typeof window.logMensaje === "function") window.logMensaje("Movimiento", check.motivo);
+    if (infoEl) infoEl.textContent = check.puertaCerrada ? check.motivo : ("Paso bloqueado: " + check.motivo);
+    if (typeof window.logMensaje === "function") {
+      window.logMensaje(check.puertaCerrada ? "Puerta" : "Movimiento", check.motivo);
+    }
     return;
   }
+
+  if (estabaEnInterior && (yo.x !== tx || yo.y !== ty)) {
+    state.enInteriorCasa = false;
+    cerrarMercadoModal();
+  }
+
   yo.x = tx;
   yo.y = ty;
   const tLlegada = tipoCasilla(yo.zona, yo.x, yo.y);
+  const infoLlegada = resolverCasilla(yo.zona, yo.x, yo.y);
+
   if (tLlegada === "portal") {
     const destInfo = obtenerDestinoPortalActual(yo.zona, yo.x, yo.y);
     if (typeof window.logMensaje === "function") {
@@ -708,6 +742,23 @@ export function moverA(nx, ny) {
     guardarPartida();
     return;
   }
+
+  if (tLlegada === "cantina" && infoLlegada.entrable) {
+    state.enInteriorCasa = true;
+    if (typeof window.entrarInteriorCasa === "function") {
+      window.entrarInteriorCasa();
+    }
+    if (typeof window.pintarTodo === "function") window.pintarTodo();
+    if (typeof window.logMensaje === "function") {
+      window.logMensaje("Interior", "Entras en " + (infoLlegada.titulo || "el interior") + " (" + yo.x + ", " + yo.y + ").");
+    }
+    if (infoLlegada.esMercado) {
+      abrirMercadoModal();
+    }
+    guardarPartida();
+    return;
+  }
+
   if (esCasillaMercado(yo.zona, yo.x, yo.y)) {
     if (typeof window.pintarTodo === "function") window.pintarTodo();
     guardarPartida();
