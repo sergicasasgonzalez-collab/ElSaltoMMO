@@ -13,19 +13,61 @@
     "interior"
   ]);
 
+  let ultimaCoord = "";
+  let enInteriorFallback = false;
+
+  function getState() {
+    return window.state || window.__GAME_STATE__ || null;
+  }
+
+  function leerCoordsDesdeDOM() {
+    const hud = document.getElementById("hud3dCoords");
+    const lbl = document.getElementById("lblCoords");
+    const txt = (hud && hud.textContent) || (lbl && lbl.textContent) || "";
+    const m = txt.match(/(\d+)\s*,\s*(\d+)/);
+    if (!m) return null;
+    const zonaEl = document.getElementById("lblZona");
+    const zonaTxt = (zonaEl && zonaEl.textContent) || "";
+    let zona = "villa";
+    if (/bosque/i.test(zonaTxt)) zona = "bosque";
+    else if (/duna/i.test(zonaTxt)) zona = "dunas";
+    return { zona, x: Number(m[1]), y: Number(m[2]) };
+  }
+
+  function getYo() {
+    const st = getState();
+    if (st && st.yo && typeof st.yo.x === "number" && typeof st.yo.y === "number") {
+      return st.yo;
+    }
+    return leerCoordsDesdeDOM();
+  }
+
+  function getEnInterior() {
+    const st = getState();
+    if (st && typeof st.enInteriorCasa === "boolean") return st.enInteriorCasa;
+    return enInteriorFallback;
+  }
+
+  function setEnInterior(val) {
+    const st = getState();
+    const boolVal = Boolean(val);
+    enInteriorFallback = boolVal;
+    if (st) st.enInteriorCasa = boolVal;
+  }
+
   function getCoordKey(zona, x, y) {
     return `${zona || "villa"}:${Number(x)},${Number(y)}`;
   }
 
   function getEdicion(zona, x, y) {
-    const st = window.state;
+    const st = getState();
     const map = st && st.EDICIONES_MAPA;
     if (!map || typeof map !== "object") return null;
     return map[getCoordKey(zona, x, y)] || null;
   }
 
   function getPuntual(zona, x, y) {
-    const st = window.state;
+    const st = getState();
     const map = st && st.IMAGENES_PUNTUALES;
     if (!map || typeof map !== "object") return null;
     return map[getCoordKey(zona, x, y)] || null;
@@ -41,6 +83,23 @@
     return (ed && ed.tipo) || "";
   }
 
+  function esMercadoEnCasilla(zona, x, y) {
+    if (typeof window.esCasillaMercado === "function") {
+      try {
+        if (window.esCasillaMercado(zona, x, y)) return true;
+      } catch (_) {}
+    }
+    const ed = getEdicion(zona, x, y);
+    const punt = getPuntual(zona, x, y);
+    const tipo = String(getTipoActual(zona, x, y) || "").toLowerCase();
+    const titulo = String(((ed && ed.titulo) || (punt && punt.titulo) || "")).toLowerCase();
+    if (tipo === "mercado" || tipo === "tienda") return true;
+    if (/(mercado|tienda|bazar|zoco)/.test(titulo)) return true;
+    // Casilla clásica del Mercado de Villarobledal
+    if (zona === "villa" && Number(x) === 11 && Number(y) === 8) return true;
+    return false;
+  }
+
   function esEdificioInteriorizable(zona, x, y) {
     const ed = getEdicion(zona, x, y);
     const punt = getPuntual(zona, x, y);
@@ -49,6 +108,7 @@
     const titulo = String(((ed && ed.titulo) || (punt && punt.titulo) || "")).toLowerCase();
 
     if (TIPOS_INTERIOR.has(tipo) || TIPOS_INTERIOR.has(tipoEd)) return true;
+    if (esMercadoEnCasilla(zona, x, y)) return true;
     if (ed && (ed.interiorSrc || ed.esInterior)) return true;
     if (punt && (punt.interiorSrc || punt.esInterior)) return true;
     if (/(cantina|casa|mercado|posada|taberna|tienda|mes[oó]n|forja|herrero|almac[eé]n|interior)/.test(titulo)) {
@@ -69,33 +129,97 @@
     );
   }
 
-  function asegurarBotonSalirEnOverlay(box) {
+  function cerrarMercadoSiAbierto() {
+    if (typeof window.cerrarMercadoModal === "function") {
+      try {
+        window.cerrarMercadoModal();
+        return;
+      } catch (_) {}
+    }
+    const modal = document.getElementById("mercadoModal");
+    if (modal) modal.classList.add("hidden");
+  }
+
+  function abrirMercadoDesdeInterior() {
+    if (!getEnInterior()) return false;
+    if (typeof window.abrirMercadoModal === "function") {
+      try {
+        window.abrirMercadoModal();
+        return true;
+      } catch (_) {}
+    }
+    const modal = document.getElementById("mercadoModal");
+    if (modal) {
+      modal.classList.remove("hidden");
+      return true;
+    }
+    return false;
+  }
+
+  function asegurarControlesOverlay(box, esMercado) {
     if (!box) return;
-    let btn = document.getElementById("interioresOverlaySalirBtn");
-    if (!btn) {
-      btn = document.createElement("button");
-      btn.id = "interioresOverlaySalirBtn";
-      btn.type = "button";
-      btn.textContent = "Salir al exterior";
-      btn.style.cssText = [
+
+    let wrap = document.getElementById("interioresOverlayControls");
+    if (!wrap) {
+      wrap = document.createElement("div");
+      wrap.id = "interioresOverlayControls";
+      wrap.style.cssText = [
         "position:absolute",
         "top:10px",
         "right:10px",
         "z-index:20",
+        "display:flex",
+        "gap:8px",
+        "align-items:center"
+      ].join(";");
+      box.appendChild(wrap);
+    }
+
+    let btnMercado = document.getElementById("interioresOverlayMercadoBtn");
+    if (!btnMercado) {
+      btnMercado = document.createElement("button");
+      btnMercado.id = "interioresOverlayMercadoBtn";
+      btnMercado.type = "button";
+      btnMercado.textContent = "Abrir Mercado";
+      btnMercado.style.cssText = [
+        "padding:6px 12px",
+        "border-radius:8px",
+        "border:1px solid #38bdf8",
+        "background:rgba(15,23,42,0.92)",
+        "color:#bae6fd",
+        "font-weight:700",
+        "font-size:12px",
+        "cursor:pointer"
+      ].join(";");
+      btnMercado.addEventListener("click", (e) => {
+        e.stopPropagation();
+        abrirMercadoDesdeInterior();
+      });
+      wrap.appendChild(btnMercado);
+    }
+    btnMercado.style.display = esMercado ? "inline-flex" : "none";
+
+    let btnSalir = document.getElementById("interioresOverlaySalirBtn");
+    if (!btnSalir) {
+      btnSalir = document.createElement("button");
+      btnSalir.id = "interioresOverlaySalirBtn";
+      btnSalir.type = "button";
+      btnSalir.textContent = "Salir al exterior";
+      btnSalir.style.cssText = [
         "padding:6px 12px",
         "border-radius:8px",
         "border:1px solid #f59e0b",
-        "background:rgba(15,23,42,0.9)",
+        "background:rgba(15,23,42,0.92)",
         "color:#fde68a",
         "font-weight:700",
         "font-size:12px",
         "cursor:pointer"
       ].join(";");
-      btn.addEventListener("click", (e) => {
+      btnSalir.addEventListener("click", (e) => {
         e.stopPropagation();
         salirInterior();
       });
-      box.appendChild(btn);
+      wrap.appendChild(btnSalir);
     }
   }
 
@@ -109,8 +233,7 @@
 
   function aplicarVistaInterior() {
     aplicarVersionBadge();
-    const st = window.state;
-    const yo = st && st.yo;
+    const yo = getYo();
     if (!yo) return;
 
     const box = document.getElementById("vista3dImagenFrente");
@@ -120,11 +243,20 @@
     const canvas = document.getElementById("vista3dCanvas");
     const fallback = document.getElementById("vista3dFallback");
     const btnSalir = document.getElementById("btnSalirInterior");
+    const btnAccion = document.getElementById("btnAccionN1");
 
     const puedeEntrar = esEdificioInteriorizable(yo.zona, yo.x, yo.y);
-    const activo = Boolean(st.enInteriorCasa && puedeEntrar);
+    const esMercado = esMercadoEnCasilla(yo.zona, yo.x, yo.y);
+    const activo = Boolean(getEnInterior() && puedeEntrar);
 
     if (btnSalir) btnSalir.classList.toggle("hidden", !activo);
+    if (btnAccion && puedeEntrar) {
+      if (!activo) {
+        btnAccion.textContent = esMercado ? "Entrar al Mercado" : "Entrar al interior";
+      } else if (esMercado) {
+        btnAccion.textContent = "Abrir mostrador";
+      }
+    }
 
     if (!activo) {
       if (canvas) canvas.style.visibility = "visible";
@@ -135,13 +267,16 @@
       return;
     }
 
-    asegurarBotonSalirEnOverlay(box);
+    asegurarControlesOverlay(box, esMercado);
     if (fallback) fallback.classList.add("hidden");
     if (canvas) canvas.style.visibility = "hidden";
 
     const ed = getEdicion(yo.zona, yo.x, yo.y);
     const punt = getPuntual(yo.zona, yo.x, yo.y);
-    const nombreEdificio = (ed && ed.titulo) || (punt && punt.titulo) || "Edificio";
+    const nombreEdificio =
+      (ed && ed.titulo) ||
+      (punt && punt.titulo) ||
+      (esMercado ? "Mercado de Villarobledal" : "Edificio");
     const src = resolverImagenInterior(yo.zona, yo.x, yo.y);
 
     if (box) {
@@ -161,44 +296,37 @@
     }
     if (tit) tit.textContent = `Interior · ${nombreEdificio}`;
     if (sub) {
-      sub.textContent = src
-        ? `${yo.zona} (${yo.x}, ${yo.y}) — Pulsa «Salir al exterior» para volver a la calle`
-        : `${yo.zona} (${yo.x}, ${yo.y}) — Sin imagen interior configurada en Admin`;
+      if (esMercado) {
+        sub.textContent = `${yo.zona} (${yo.x}, ${yo.y}) — Estás dentro: pulsa «Abrir Mercado» para comerciar o «Salir al exterior»`;
+      } else {
+        sub.textContent = src
+          ? `${yo.zona} (${yo.x}, ${yo.y}) — Pulsa «Salir al exterior» para volver a la calle`
+          : `${yo.zona} (${yo.x}, ${yo.y}) — Sin imagen interior configurada en Admin`;
+      }
     }
   }
 
   function entrarInterior() {
-    const st = window.state;
-    const yo = st && st.yo;
-    if (!st || !yo) return false;
+    const yo = getYo();
+    if (!yo) return false;
     if (!esEdificioInteriorizable(yo.zona, yo.x, yo.y)) return false;
-    st.enInteriorCasa = true;
+    setEnInterior(true);
     aplicarVistaInterior();
     return true;
   }
 
   function salirInterior() {
-    const st = window.state;
-    if (!st) return;
-    st.enInteriorCasa = false;
+    setEnInterior(false);
+    cerrarMercadoSiAbierto();
     aplicarVistaInterior();
     if (typeof window.actualizarEscena3D === "function") {
-      try { window.actualizarEscena3D(); } catch (_) {}
+      try {
+        window.actualizarEscena3D();
+      } catch (_) {}
     }
   }
 
-  // Exponer API única de interiores
-  window.InterioresManager = {
-    entrar: entrarInterior,
-    salir: salirInterior,
-    refrescar: aplicarVistaInterior,
-    esInteriorizable: esEdificioInteriorizable,
-    resolverImagen: resolverImagenInterior
-  };
-  window.entrarInteriorCasa = entrarInterior;
-  window.salirInteriorCasa = salirInterior;
-
-  // Envolver actualizarEscena3D si existe para garantizar que el interior nunca quede tapado
+  // Envolver funciones externas si están disponibles en window
   function instalarHooks() {
     if (typeof window.actualizarEscena3D === "function" && !window.actualizarEscena3D.__interioresWrapped) {
       const orig = window.actualizarEscena3D;
@@ -210,50 +338,100 @@
       wrapped.__interioresWrapped = true;
       window.actualizarEscena3D = wrapped;
     }
+
+    if (typeof window.accionCasilla === "function" && !window.accionCasilla.__interioresWrapped) {
+      const origAccion = window.accionCasilla;
+      const wrappedAccion = function (...args) {
+        const yo = getYo();
+        if (yo && esEdificioInteriorizable(yo.zona, yo.x, yo.y)) {
+          if (!getEnInterior()) {
+            entrarInterior();
+            return;
+          }
+          if (esMercadoEnCasilla(yo.zona, yo.x, yo.y)) {
+            abrirMercadoDesdeInterior();
+            return;
+          }
+        }
+        return origAccion.apply(this, args);
+      };
+      wrappedAccion.__interioresWrapped = true;
+      window.accionCasilla = wrappedAccion;
+    }
   }
 
-  // Interceptar clics en "Actuar en este punto" para edificios interiorizables
-  document.addEventListener("click", (ev) => {
-    const btn = ev.target && ev.target.closest ? ev.target.closest("#btnAccionN1") : null;
-    if (!btn) return;
-    const st = window.state;
-    const yo = st && st.yo;
-    if (!st || !yo) return;
-    if (esEdificioInteriorizable(yo.zona, yo.x, yo.y) && !st.enInteriorCasa) {
-      setTimeout(() => {
-        entrarInterior();
-      }, 0);
-    }
-  }, true);
-
-  // Vigilar cambios de posición o zona de forma ligera
-  let ultPos = "";
-  setInterval(() => {
-    instalarHooks();
-    const st = window.state;
-    const yo = st && st.yo;
+  function comprobarCambioPosicion() {
+    const yo = getYo();
     if (!yo) return;
-    const posActual = `${yo.zona}:${yo.x},${yo.y}:${Boolean(st.enInteriorCasa)}`;
-    if (posActual !== ultPos) {
-      if (ultPos && !posActual.endsWith(":true")) {
-        const prevCoords = ultPos.split(":").slice(0, 2).join(":");
-        const currCoords = `${yo.zona}:${yo.x},${yo.y}`;
-        if (prevCoords !== currCoords && st.enInteriorCasa) {
-          st.enInteriorCasa = false;
-        }
-      }
-      ultPos = `${yo.zona}:${yo.x},${yo.y}:${Boolean(st.enInteriorCasa)}`;
-      aplicarVistaInterior();
+    const coord = getCoordKey(yo.zona, yo.x, yo.y);
+    if (ultimaCoord && coord !== ultimaCoord && getEnInterior()) {
+      setEnInterior(false);
+      cerrarMercadoSiAbierto();
     }
-  }, 150);
+    ultimaCoord = coord;
+    aplicarVistaInterior();
+  }
+
+  // Interceptar clic directo en #btnAccionN1 por si accionCasilla no está envuelta todavía
+  document.addEventListener(
+    "click",
+    (ev) => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest("#btnAccionN1") : null;
+      if (!btn) return;
+      const yo = getYo();
+      if (!yo || !esEdificioInteriorizable(yo.zona, yo.x, yo.y)) return;
+
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+
+      if (!getEnInterior()) {
+        entrarInterior();
+        return;
+      }
+      if (esMercadoEnCasilla(yo.zona, yo.x, yo.y)) {
+        abrirMercadoDesdeInterior();
+      }
+    },
+    true
+  );
+
+  // Observar cambios en el DOM de coordenadas en lugar de usar setInterval agresivo
+  function iniciarObserverCoords() {
+    const obs = new MutationObserver(() => {
+      instalarHooks();
+      comprobarCambioPosicion();
+    });
+    const hud = document.getElementById("hud3dCoords");
+    const lbl = document.getElementById("lblCoords");
+    if (hud) obs.observe(hud, { childList: true, characterData: true, subtree: true });
+    if (lbl) obs.observe(lbl, { childList: true, characterData: true, subtree: true });
+  }
+
+  // API pública única
+  window.InterioresManager = {
+    entrar: entrarInterior,
+    salir: salirInterior,
+    abrirMercado: abrirMercadoDesdeInterior,
+    refrescar: aplicarVistaInterior,
+    esInteriorizable: esEdificioInteriorizable,
+    esMercado: esMercadoEnCasilla,
+    resolverImagen: resolverImagenInterior,
+    estaDentro: getEnInterior
+  };
+  window.entrarInteriorCasa = entrarInterior;
+  window.salirInteriorCasa = salirInterior;
+
+  function arrancar() {
+    instalarHooks();
+    const yo = getYo();
+    if (yo) ultimaCoord = getCoordKey(yo.zona, yo.x, yo.y);
+    iniciarObserverCoords();
+    aplicarVistaInterior();
+  }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => {
-      instalarHooks();
-      aplicarVistaInterior();
-    });
+    document.addEventListener("DOMContentLoaded", arrancar);
   } else {
-    instalarHooks();
-    aplicarVistaInterior();
+    arrancar();
   }
 })();

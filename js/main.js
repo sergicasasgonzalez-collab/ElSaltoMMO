@@ -33,6 +33,7 @@ import {
   combateGolpePesado,
   combateIntentarHuir,
   combateUsarMagia,
+  esCasillaMercado,
   irCasilla,
   moverA,
   toggleSubpanelCombate
@@ -200,6 +201,7 @@ export function salirMundo() {
 }
 
 function registrarFuncionesGlobales() {
+  window.__GAME_STATE__ = state;
   Object.defineProperty(window, "yo", {
     configurable: true,
     get() {
@@ -207,6 +209,8 @@ function registrarFuncionesGlobales() {
     }
   });
   Object.assign(window, {
+    state,
+    esCasillaMercado,
     entrarMundo,
     salirMundo,
     abrirIntro,
@@ -246,9 +250,9 @@ function registrarFuncionesGlobales() {
     toggleModoPintar,
     sincronizarBrocha,
     previsualizarImgAdmin,
-  previsualizarImgInteriorAdmin,
+    previsualizarImgInteriorAdmin,
     cargarArchivoFachadaAdmin,
-  cargarArchivoInteriorAdmin,
+    cargarArchivoInteriorAdmin,
     aplicarBrochaCasilla,
     usarRutaCasa001EnCasillaActual,
     adminSaltarACoordenadas,
@@ -272,8 +276,8 @@ function registrarFuncionesGlobales() {
     pintarTodo,
     actualizarEscena3D,
     entrarInteriorCasa,
-  invalidarCacheFachadas3D,
-  salirInteriorCasa,
+    invalidarCacheFachadas3D,
+    salirInteriorCasa,
     girarCamara3D,
     alternarModoCamara3D,
     centrarCamara3D,
