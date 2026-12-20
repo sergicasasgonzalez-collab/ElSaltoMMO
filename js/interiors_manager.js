@@ -126,7 +126,7 @@
 
     if (TIPOS_INTERIOR.has(tipo) || TIPOS_INTERIOR.has(tipoEd)) return true;
     if (esMercadoEnCasilla(zona, x, y)) return true;
-    if (ed && (ed.interiorSrc || ed.imagenInterior || ed.interior || ed.esInterior)) return true;
+    if (ed && (ed.interiorSrc || ed.imagenInterior || ed.interior || ed.esInterior || ed.entrable)) return true;
     if (punt && (punt.interiorSrc || punt.imagenInterior || punt.interior || punt.esInterior)) return true;
     if (/(cantina|casa|mercado|posada|taberna|tienda|mes[oó]n|forja|herrero|almac[eé]n|interior)/.test(titulo)) {
       return true;
@@ -267,7 +267,7 @@
 
       const puedeEntrar = esEdificioInteriorizable(yo.zona, yo.x, yo.y);
       const esMercado = esMercadoEnCasilla(yo.zona, yo.x, yo.y);
-      const activo = Boolean(getEnInterior() && puedeEntrar);
+      const activo = Boolean(getEnInterior() && puedeEntrar && !hayCombateActivo());
 
       if (btnSalir) btnSalir.classList.toggle("hidden", !activo);
       if (btnAccion && puedeEntrar && !hayCombateActivo()) {
@@ -282,8 +282,9 @@
         if (canvas) canvas.style.visibility = "visible";
         if (box) {
           box.classList.add("hidden");
-          box.style.display = "none";
+          box.style.display = "";
           box.style.pointerEvents = "none";
+          box.style.zIndex = "4";
         }
         return;
       }
@@ -297,7 +298,7 @@
       const nombreEdificio =
         (ed && ed.titulo) ||
         (punt && punt.titulo) ||
-        (esMercado ? "Mercado de Villarobledal" : "Edificio");
+        (esMercado ? "Mercado de Villa Robledal" : "Edificio");
       const src = resolverImagenInterior(yo.zona, yo.x, yo.y);
 
       if (box) {
@@ -306,8 +307,15 @@
         box.style.pointerEvents = "auto";
         box.style.zIndex = "15";
       }
+
       if (img) {
         if (src) {
+          img.onerror = () => {
+            img.style.display = "none";
+            if (sub) {
+              sub.textContent = `${yo.zona} (${yo.x}, ${yo.y}) — No se pudo cargar la imagen interior («${src.slice(0, 60)}»)`;
+            }
+          };
           if (img.getAttribute("src") !== src) img.src = src;
           img.alt = `Interior de ${nombreEdificio}`;
           img.style.display = "block";
@@ -316,6 +324,7 @@
           img.style.display = "none";
         }
       }
+
       if (tit) tit.textContent = `Interior · ${nombreEdificio}`;
       if (sub) {
         if (esMercado) {
@@ -336,6 +345,11 @@
     if (!yo) return false;
     if (!esEdificioInteriorizable(yo.zona, yo.x, yo.y)) return false;
     setEnInterior(true);
+    if (typeof window.mostrarNivel === "function") {
+      try {
+        window.mostrarNivel(1);
+      } catch (_) {}
+    }
     aplicarVistaInterior();
     return true;
   }
@@ -376,7 +390,6 @@
     aplicarVistaInterior();
   }
 
-  // Solo interceptar #btnAccionN1 cuando estemos en un edificio interiorizable y NO en combate
   document.addEventListener(
     "click",
     (ev) => {
