@@ -1,7 +1,8 @@
 (function () {
   if (window.__interioresManagerInstalled) return;
   window.__interioresManagerInstalled = true;
-  window.GAME_VERSION = "V0.51.1";
+  window.GAME_VERSION = "V0.52";
+  window.GAME_RELEASE_TAG = "Interiores";
 
   const TIPOS_INTERIOR = new Set([
     "cantina",
@@ -263,10 +264,8 @@
 
   function aplicarVersionBadge() {
     const badge = document.getElementById("versionBadgeLogin");
-    if (badge) badge.textContent = "V0.51.1 3D";
-    if (document.title && document.title.indexOf("V0.51.1") === -1) {
-      document.title = document.title.replace(/ElSaltoMMO(\s+V[0-9.]+)?/, "ElSaltoMMO V0.51.1");
-    }
+    if (badge) badge.textContent = "V0.52 · Interiores";
+    document.title = "ElSaltoMMO V0.52 — Interiores";
   }
 
   function aplicarVistaInterior() {
@@ -291,7 +290,6 @@
       const esMercado = esMercadoEnCasilla(yo.zona, yo.x, yo.y);
       const src = puedeEntrar ? resolverImagenInterior(yo.zona, yo.x, yo.y) : "";
 
-      // Cláusula automática: si la casilla tiene interior y el usuario no salió manualmente de esta casilla, sustituye el 3D
       const bloqueadoPorSalidaManual = salidaManualCoord === coordKey;
       const activo = Boolean(
         puedeEntrar &&
@@ -460,6 +458,8 @@
   }
 
   window.InterioresManager = {
+    version: "V0.52",
+    releaseTag: "Interiores",
     entrar: entrarInterior,
     salir: salirInterior,
     abrirMercado: abrirMercadoDesdeInterior,
