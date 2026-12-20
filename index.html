@@ -6,49 +6,451 @@
   <title>ElSaltoMMO V0.52 — Interiores</title>
   <link rel="stylesheet" href="./styles.css" />
   <style>
+    /* Base visual guardrails so the landing/login screen never falls back to white/left-aligned */
+    :root {
+      --bg-dark: #070c16;
+      --bg-panel: #101827;
+      --bg-card: #152033;
+      --border-subtle: rgba(148, 163, 184, 0.22);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --sky: #38bdf8;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: radial-gradient(circle at 20% 0%, #1e293b 0%, var(--bg-dark) 60%);
+      color: var(--text-main);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Skippable Intro Overlay */
+    .intro-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background:
+        linear-gradient(180deg, rgba(7, 12, 22, 0.72) 0%, rgba(7, 12, 22, 0.94) 100%),
+        radial-gradient(circle at 50% 35%, rgba(245, 158, 11, 0.22), transparent 60%);
+      backdrop-filter: blur(6px);
+      transition: opacity 0.35s ease;
+    }
+    .intro-overlay.is-leaving {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .intro-box {
+      width: min(760px, 100%);
+      background: rgba(16, 24, 39, 0.92);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 20px;
+      padding: 32px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      text-align: center;
+    }
+    .intro-kicker {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #fbbf24;
+      background: var(--amber-soft);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .intro-title {
+      margin: 0 0 10px;
+      font-size: clamp(2rem, 5vw, 3rem);
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      color: #fffbeb;
+    }
+    .intro-crawl {
+      margin: 0 auto 24px;
+      max-width: 580px;
+      color: #cbd5e1;
+      font-size: 1.02rem;
+      line-height: 1.65;
+      animation: introFadeUp 0.8s ease both;
+    }
+    @keyframes introFadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .intro-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+    }
+    .btn-primary-amber {
+      padding: 12px 22px;
+      border-radius: 12px;
+      border: 1px solid #fbbf24;
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #0b1120;
+      font-weight: 800;
+      font-size: 0.96rem;
+      cursor: pointer;
+    }
+    .btn-ghost {
+      padding: 12px 18px;
+      border-radius: 12px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(30, 41, 59, 0.7);
+      color: var(--text-main);
+      font-weight: 600;
+      font-size: 0.94rem;
+      cursor: pointer;
+    }
+
+    /* Portada / Login Layout */
+    .login-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 18px;
+    }
+    .portada-grid {
+      width: min(1080px, 100%);
+      display: grid;
+      grid-template-columns: 1.25fr 0.85fr;
+      gap: 24px;
+      align-items: stretch;
+    }
+    @media (max-width: 860px) {
+      .portada-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .hero-showcase {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .hero-title {
+      margin: 0;
+      font-size: 2rem;
+      font-weight: 900;
+      color: #fffbeb;
+    }
+    .hero-sub {
+      margin: 6px 0 0;
+      color: var(--text-muted);
+      font-size: 0.98rem;
+    }
     .version-badge-link {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 4px 10px;
+      padding: 6px 12px;
       border-radius: 999px;
-      border: 1px solid #f59e0b;
-      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid var(--amber);
+      background: var(--amber-soft);
       color: #fde68a;
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 800;
       text-decoration: none;
-      cursor: pointer;
+      white-space: nowrap;
     }
     .version-badge-link:hover {
-      background: rgba(245, 158, 11, 0.25);
+      background: rgba(245, 158, 11, 0.28);
+    }
+    .gallery-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 600px) {
+      .gallery-strip {
+        grid-template-columns: 1fr;
+      }
+    }
+    .scene-card {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-card);
+      aspect-ratio: 16 / 9;
+    }
+    .scene-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .scene-caption {
+      position: absolute;
+      inset: auto 0 0 0;
+      padding: 8px 10px;
+      background: linear-gradient(transparent, rgba(7, 12, 22, 0.92));
+      font-size: 12px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    .hero-features {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chip {
+      font-size: 12px;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border-subtle);
+      padding: 6px 10px;
+      border-radius: 999px;
+    }
+
+    .login-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .login-card h2 {
+      margin: 0 0 6px;
+      font-size: 1.4rem;
+    }
+    .login-card .subtitle {
+      margin: 0 0 20px;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+    .login-card form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .login-card label {
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+    .login-card input {
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: #0b1120;
+      color: var(--text-main);
+      font-size: 0.96rem;
+    }
+    .login-card button[type="submit"] {
+      margin-top: 6px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid #fbbf24;
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #0b1120;
+      font-weight: 800;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    .status-msg {
+      margin-top: 12px;
+      font-size: 0.88rem;
+      color: #fde68a;
+      min-height: 20px;
+    }
+
+    /* Game App Topbar & Layout */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      background: rgba(16, 24, 39, 0.95);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+    }
+    .hud-group {
+      display: flex;
+      gap: 12px;
+      font-size: 0.9rem;
+      color: #cbd5e1;
+    }
+    .layout {
+      max-width: 960px;
+      margin: 24px auto;
+      padding: 0 16px;
+    }
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .vista3d-container {
+      position: relative;
+      width: 100%;
+      height: 270px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #050811;
+    }
+    .vista3d-interior {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+    }
+    .vista3d-interior img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .vista3d-interior-meta {
+      position: relative;
+      z-index: 5;
+      padding: 12px 16px;
+      background: linear-gradient(transparent, rgba(7, 12, 22, 0.92));
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .controls-n1 {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .controls-n1 button {
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-weight: 700;
+      cursor: pointer;
     }
   </style>
 </head>
 <body>
-  <div id="loginScreen" class="login-screen">
-    <div class="login-card">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
-        <h1 style="margin:0;">ElSaltoMMO</h1>
-        <a id="versionBadgeLogin"
-           href="./changelog.html"
-           class="version-badge-link"
-           title="Ver detalle de V0.52 y el historial de versiones">
-          V0.52 · Interiores
-        </a>
+  <!-- Intro siempre activa al cargar, pero saltable en cualquier momento -->
+  <div id="introOverlay" class="intro-overlay" role="dialog" aria-modal="true" aria-label="Introducción de ElSaltoMMO">
+    <div class="intro-box">
+      <span class="intro-kicker">Versión V0.52 · Interiores</span>
+      <h1 class="intro-title">ElSaltoMMO</h1>
+      <p class="intro-crawl">
+        Cruza las calles de Villa Robledal, adéntrate en el interior de la cantina y el mercado,
+        comercia con tus hallazgos y forja tu progreso persistente en un mundo vivo.
+      </p>
+      <div class="intro-actions">
+        <button id="btnSaltarIntro" type="button" class="btn-primary-amber">Saltar intro e ir a portada</button>
+        <button id="btnVerChangelogIntro" type="button" class="btn-ghost" onclick="window.location.href='./changelog.html'">
+          Ver Changelog V0.52
+        </button>
       </div>
-      <p class="subtitle">Acceso al mundo persistente</p>
-      <form id="loginForm">
-        <label for="txtUsuario">Usuario</label>
-        <input id="txtUsuario" type="text" autocomplete="username" required />
-        <label for="txtPassword">Contraseña</label>
-        <input id="txtPassword" type="password" autocomplete="current-password" required />
-        <button type="submit">Entrar</button>
-      </form>
-      <div id="loginStatus" class="status-msg"></div>
     </div>
   </div>
 
+  <!-- Portada + Acceso -->
+  <div id="loginScreen" class="login-screen">
+    <div class="portada-grid">
+      <section class="hero-showcase">
+        <div>
+          <div class="hero-top">
+            <div>
+              <h1 class="hero-title">ElSaltoMMO</h1>
+              <p class="hero-sub">Exploración 3D, interiores jugables y progresión persistente.</p>
+            </div>
+            <a id="versionBadgeLogin"
+               href="./changelog.html"
+               class="version-badge-link"
+               title="Ver detalle de V0.52 y el historial de versiones">
+              V0.52 · Interiores
+            </a>
+          </div>
+        </div>
+
+        <div class="gallery-strip">
+          <figure class="scene-card" style="margin:0;">
+            <img src="./img/mercado_interior.jpg"
+                 alt="Interior del mercado"
+                 onerror="this.style.display='none';" />
+            <figcaption class="scene-caption">Mercado</figcaption>
+          </figure>
+          <figure class="scene-card" style="margin:0;">
+            <img src="./img/cantina_interior.jpg"
+                 alt="Interior de la cantina"
+                 onerror="this.style.display='none';" />
+            <figcaption class="scene-caption">Cantina</figcaption>
+          </figure>
+          <figure class="scene-card" style="margin:0;">
+            <img src="./img/casa_interior.jpg"
+                 alt="Interior de casa"
+                 onerror="this.style.display='none';" />
+            <figcaption class="scene-caption">Interiores 3D</figcaption>
+          </figure>
+        </div>
+
+        <div class="hero-features">
+          <span class="chip">Cláusula de interiores automática</span>
+          <span class="chip">Visor Nivel 1 (21:9 / 16:9)</span>
+          <span class="chip">Registro en changelog.html</span>
+          <button id="btnRepetirIntro" type="button" class="chip" style="cursor:pointer;color:#fde68a;border-color:rgba(245,158,11,0.45);">
+            Repetir intro
+          </button>
+        </div>
+      </section>
+
+      <section class="login-card">
+        <h2>Iniciar sesión</h2>
+        <p class="subtitle">Entra con tu cuenta para continuar tu partida.</p>
+        <form id="loginForm">
+          <label for="txtUsuario">Usuario</label>
+          <input id="txtUsuario" type="text" autocomplete="username" required />
+          <label for="txtPassword">Contraseña</label>
+          <input id="txtPassword" type="password" autocomplete="current-password" required />
+          <button type="submit">Entrar al mundo</button>
+        </form>
+        <div id="loginStatus" class="status-msg"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Aplicación principal -->
   <div id="gameApp" class="game-app hidden">
     <header class="topbar">
       <div class="brand">
@@ -90,6 +492,34 @@
     <div id="mercadoModal" class="modal hidden"></div>
     <div id="combatModal" class="modal hidden"></div>
   </div>
+
+  <script>
+    (function () {
+      const overlay = document.getElementById("introOverlay");
+      const btnSaltar = document.getElementById("btnSaltarIntro");
+      const btnRepetir = document.getElementById("btnRepetirIntro");
+
+      function cerrarIntro() {
+        if (!overlay) return;
+        overlay.classList.add("is-leaving");
+        setTimeout(() => overlay.classList.add("hidden"), 260);
+      }
+
+      function abrirIntro() {
+        if (!overlay) return;
+        overlay.classList.remove("hidden", "is-leaving");
+      }
+
+      if (btnSaltar) btnSaltar.addEventListener("click", cerrarIntro);
+      if (btnRepetir) btnRepetir.addEventListener("click", abrirIntro);
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && overlay && !overlay.classList.contains("hidden")) {
+          cerrarIntro();
+        }
+      });
+    })();
+  </script>
 
   <script src="./js/main.js"></script>
   <script src="./js/interiors_manager.js"></script>
