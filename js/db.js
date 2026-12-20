@@ -18,10 +18,10 @@ export function normalizarRutaImg(ruta) {
   if (!ruta || typeof ruta !== "string") return "";
   const limpia = ruta.trim();
   if (!limpia) return "";
-  if (limpia.startsWith("data:") || /^https?:\/\//i.test(limpia) || limpia.startsWith("/")) {
+  if (limpia.startsWith("data:") || /^https?:\/\//i.test(limpia)) {
     return limpia;
   }
-  return "/" + limpia.replace(/^\.?\//, "");
+  return limpia.replace(/^\/+/, "");
 }
 
 export function sincronizarArteDesdeEdiciones() {
