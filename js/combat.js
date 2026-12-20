@@ -749,6 +749,7 @@ export function moverA(nx, ny) {
       window.entrarInteriorCasa();
     }
     if (typeof window.pintarTodo === "function") window.pintarTodo();
+    if (typeof window.mostrarNivel === "function") window.mostrarNivel(1);
     if (typeof window.logMensaje === "function") {
       window.logMensaje("Interior", "Entras en " + (infoLlegada.titulo || "el interior") + " (" + yo.x + ", " + yo.y + ").");
     }
@@ -819,6 +820,7 @@ export function accionCasilla() {
     } else if (typeof window.pintarTodo === "function") {
       window.pintarTodo();
     }
+    if (typeof window.mostrarNivel === "function") window.mostrarNivel(1);
     if (typeof window.logMensaje === "function") {
       window.logMensaje("Interior", yo.nombre + " entra en " + (info.titulo || "el edificio") + " (" + yo.x + ", " + yo.y + ").");
     }
