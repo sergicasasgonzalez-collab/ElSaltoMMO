@@ -50,7 +50,8 @@ const engine3d = {
   camLookActual: new THREE.Vector3(10.5, ALTURA_MIRADA_FPV, 9.5),
   inicializadoCamara: false,
   texturasCache: {},
-  ultFirmaMundo: ""
+  ultFirmaMundo: "",
+  sincronizandoInterior: false
 };
 
 function normalizarRumbo(idx) {
@@ -553,7 +554,6 @@ function actualizarMarcadorSuelo3D(yo) {
   engine3d.markerGroup.position.set(yo.x + 0.5, 0, yo.y + 0.5);
 }
 
-
 export function entrarInteriorCasa() {
   state.enInteriorCasa = true;
   actualizarEscena3D();
@@ -599,6 +599,7 @@ function actualizarVistaInterior(z, yo, tActual, arte) {
     if (box) {
       box.classList.add("hidden");
       box.style.display = "none";
+      box.style.pointerEvents = "none";
       box.style.zIndex = "4";
     }
     return false;
@@ -610,15 +611,15 @@ function actualizarVistaInterior(z, yo, tActual, arte) {
   if (box) {
     box.classList.remove("hidden");
     box.style.display = "flex";
-    box.style.zIndex = "12";
+    box.style.pointerEvents = "auto";
+    box.style.zIndex = "15";
   }
   if (img) {
     if (srcInterior) {
-      img.src = srcInterior;
+      if (img.getAttribute("src") !== srcInterior) img.src = srcInterior;
       img.alt = arte.titulo || "Interior";
       img.style.display = "block";
-    } else {
-      img.removeAttribute("src");
+    } else if (!img.getAttribute("src")) {
       img.style.display = "none";
     }
   }
@@ -628,7 +629,6 @@ function actualizarVistaInterior(z, yo, tActual, arte) {
   if (sub) sub.textContent = z.nombre + " · (" + yo.x + ", " + yo.y + ") — Vista interior sin perspectiva exterior";
   return true;
 }
-
 
 function calcularObjetivosCamara(px, pz, rumboObj) {
   if (engine3d.modoCamara === "elevada") {
@@ -692,6 +692,10 @@ export function actualizarEscena3D() {
   }
 
   if (actualizarVistaInterior(z, yo, tActual, arte)) {
+    if (!engine3d.sincronizandoInterior && window.InterioresManager && typeof window.InterioresManager.refrescar === "function") {
+      engine3d.sincronizandoInterior = true;
+      try { window.InterioresManager.refrescar(); } finally { engine3d.sincronizandoInterior = false; }
+    }
     return;
   }
 
