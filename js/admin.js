@@ -11,6 +11,7 @@ import {
   sincronizarArteDesdeEdiciones
 } from "./db.js";
 import {
+  esCasaEntrable,
   puertaDeCasa,
   tipoCasilla
 } from "./combat.js";
@@ -33,6 +34,42 @@ function setMsgAdmin(texto) {
 function setValorInput(id, valor) {
   const el = document.getElementById(id);
   if (el) el.value = valor;
+}
+
+function asegurarControlCasaEntrable() {
+  let chk = document.getElementById("chkCasaEntrable");
+  if (chk) return chk;
+  const puertaEl = document.getElementById("selPuertaCasa");
+  const panel = document.getElementById("panelMaster");
+  const host = (puertaEl && puertaEl.parentElement) || panel;
+  if (!host) return null;
+
+  const lbl = document.createElement("label");
+  lbl.className = "inline-check";
+  lbl.style.display = "inline-flex";
+  lbl.style.alignItems = "center";
+  lbl.style.gap = "6px";
+  lbl.style.marginLeft = "8px";
+
+  chk = document.createElement("input");
+  chk.type = "checkbox";
+  chk.id = "chkCasaEntrable";
+  chk.checked = true;
+
+  lbl.appendChild(chk);
+  lbl.appendChild(document.createTextNode("Casa abierta (entrable)"));
+
+  if (puertaEl && puertaEl.parentElement === host && puertaEl.nextSibling) {
+    host.insertBefore(lbl, puertaEl.nextSibling);
+  } else {
+    host.appendChild(lbl);
+  }
+  return chk;
+}
+
+function setCheckedInput(id, checked) {
+  const el = id === "chkCasaEntrable" ? asegurarControlCasaEntrable() : document.getElementById(id);
+  if (el) el.checked = Boolean(checked);
 }
 
 function tipoInternoABrocha(t) {
@@ -82,14 +119,19 @@ export function cargarCasillaActualEnEditor(x, y, forzar) {
   const ed = (state.EDICIONES_MAPA && state.EDICIONES_MAPA[key]) || null;
   const punt = (state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[key]) || null;
 
-  const tipoActual = (ed && ed.tipo) ? ed.tipo : tipoInternoABrocha(tipoCasilla(zona, cx, cy));
+  const tipoInterno = tipoCasilla(zona, cx, cy);
+  const tipoActual = (ed && ed.tipo) ? ed.tipo : tipoInternoABrocha(tipoInterno);
   const puertaActual = (ed && ed.puerta) ? ed.puerta : puertaDeCasa(zona, cx, cy);
   const tituloActual = (ed && ed.titulo) || (punt && punt.titulo) || "";
   const srcActual = (ed && ed.src) || (punt && punt.src) || "";
   const interiorActual = (ed && ed.interiorSrc) || (punt && punt.interiorSrc) || "";
+  const entrableActual = ed && typeof ed.entrable === "boolean"
+    ? ed.entrable
+    : (tipoInterno === "cantina" ? esCasaEntrable(zona, cx, cy) : Boolean(interiorActual));
 
   setValorInput("selBrocha", tipoActual);
   setValorInput("selPuertaCasa", puertaActual || "sur");
+  setCheckedInput("chkCasaEntrable", entrableActual);
   setValorInput("inpTituloCasilla", tituloActual);
   setValorInput("inpImgCasilla", srcActual);
   setValorInput("inpImgInterior", interiorActual);
@@ -125,6 +167,7 @@ export function actualizarUiMaster() {
   if (lblP) lblP.textContent = state.pintarAlClicActivo ? "ON" : "OFF";
 
   if (autorizado && state.esMasterActivo && state.yo) {
+    asegurarControlCasaEntrable();
     cargarCasillaActualEnEditor(state.yo.x, state.yo.y, false);
   }
 }
@@ -144,6 +187,7 @@ export function toggleModoMaster() {
   actualizarUiMaster();
 
   if (state.esMasterActivo) {
+    asegurarControlCasaEntrable();
     cargarCasillaActualEnEditor(state.yo.x, state.yo.y, true);
     actualizarListaEnemigosAdmin();
     setMsgAdmin("Modo Master activado: campos cargados con la casilla actual.");
@@ -166,7 +210,10 @@ export function toggleModoPintar() {
 export function sincronizarBrocha() {
   const b = document.getElementById("selBrocha");
   const p = document.getElementById("selPuertaCasa");
-  if (p && b) p.disabled = b.value !== "casa";
+  const chkEntrable = asegurarControlCasaEntrable();
+  const esCasa = Boolean(b && b.value === "casa");
+  if (p) p.disabled = !esCasa;
+  if (chkEntrable) chkEntrable.disabled = !esCasa;
 }
 
 export function previsualizarImgAdmin() {
@@ -182,7 +229,6 @@ export function previsualizarImgAdmin() {
   prev.src = val;
   prev.classList.remove("hidden");
 }
-
 
 export function previsualizarImgInteriorAdmin() {
   const inp = document.getElementById("inpImgInterior");
@@ -244,6 +290,8 @@ export function aplicarBrochaCasilla(x, y) {
 
   const brocha = (document.getElementById("selBrocha") || {}).value || "camino";
   const puerta = (document.getElementById("selPuertaCasa") || {}).value || "sur";
+  const chkEntrable = asegurarControlCasaEntrable();
+  const entrable = chkEntrable ? Boolean(chkEntrable.checked) : true;
   const tituloVal = ((document.getElementById("inpTituloCasilla") || {}).value || "").trim();
   const srcVal = ((document.getElementById("inpImgCasilla") || {}).value || "").trim();
   const interiorVal = ((document.getElementById("inpImgInterior") || {}).value || "").trim();
@@ -266,7 +314,10 @@ export function aplicarBrochaCasilla(x, y) {
   }
 
   const ed = { tipo: brocha };
-  if (brocha === "casa") ed.puerta = puerta;
+  if (brocha === "casa") {
+    ed.puerta = puerta;
+    ed.entrable = entrable;
+  }
   if (tituloVal) ed.titulo = tituloVal;
   if (srcVal) ed.src = srcVal;
   if (interiorVal) ed.interiorSrc = interiorVal;
@@ -285,7 +336,8 @@ export function aplicarBrochaCasilla(x, y) {
   guardarEdicionesMapa(true);
   _ultimoKeyCargadoAdmin = key;
   forzarRepintadoMundo(srcVal);
-  setMsgAdmin("Guardado en " + key + " (" + brocha + (tituloVal ? " · " + tituloVal : "") + (interiorVal ? " · con interior" : "") + ").");
+  const estadoPuertaTxt = brocha === "casa" ? (entrable ? " · abierta" : " · cerrada") : "";
+  setMsgAdmin("Guardado en " + key + " (" + brocha + estadoPuertaTxt + (tituloVal ? " · " + tituloVal : "") + (interiorVal ? " · con interior" : "") + ").");
 }
 
 export function aplicarImagenFachadaEnCasillaActual(rutaImagen, tituloOpcional) {
