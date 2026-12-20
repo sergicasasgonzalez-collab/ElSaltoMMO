@@ -9,7 +9,7 @@ import {
   puertaDeCasa,
   resolverCasilla,
   tipoCasilla
-} from "./combat_v2.js";
+} from "./combat.js";
 import {
   nombreTipoCasilla,
   obtenerArteCasilla
@@ -218,7 +218,7 @@ function crearTexturaFachada(src, onLoadedMat) {
   img.onerror = () => {
     if (!src.startsWith("data:") && !reintentadoSinCors) {
       reintentadoSinCors = true;
-      img.crossOrigin = null;
+      img.removeAttribute("crossorigin");
       img.src = urlCarga;
       return;
     }

@@ -38,7 +38,7 @@ import {
   moverA,
   resolverCasilla,
   toggleSubpanelCombate
-} from "./combat_v2.js";
+} from "./combat.js";
 import {
   adminEditarCoordenadasDirecto,
   adminSaltarACoordenadas,
@@ -166,24 +166,25 @@ export function entrarMundo() {
     if (raw) localGuardada = JSON.parse(raw);
   } catch (e) {}
 
+  completarEntradaConPartida(localGuardada, nombre, estilo);
+
   sincronizarMundoDesdeDb(() => {
-    if (state.dbUrlActiva) {
-      msg.textContent = "Comprobando partida en base de datos...";
-      fetch(rutaJugadorDb(nombre, pass))
-        .then((res) => {
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          return res.json();
-        })
-        .then((dataDb) => {
-          const elegida = (dataDb && typeof dataDb === "object") ? dataDb : localGuardada;
-          completarEntradaConPartida(elegida, nombre, estilo);
-        })
-        .catch(() => {
-          completarEntradaConPartida(localGuardada, nombre, estilo);
-        });
-    } else {
-      completarEntradaConPartida(localGuardada, nombre, estilo);
-    }
+    if (!state.dbUrlActiva) return;
+    fetch(rutaJugadorDb(nombre, pass))
+      .then((res) => {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then((dataDb) => {
+        if (dataDb && typeof dataDb === "object") {
+          aplicarPayloadPartida(dataDb, nombre, estilo);
+          try {
+            localStorage.setItem(state.claveCuentaActiva, JSON.stringify(dataDb));
+          } catch (e) {}
+          if (typeof window.pintarTodo === "function") window.pintarTodo();
+        }
+      })
+      .catch(() => {});
   });
 }
 
