@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ElSaltoMMO — Registro de versiones (Changelog)</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #f59e0b;
+      --accent-soft: rgba(245, 158, 11, 0.14);
+      --sky: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.55;
+      padding: 32px 16px 64px;
+    }
+    .wrap {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 28px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.65rem;
+      letter-spacing: 0.01em;
+    }
+    .subtitle {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--accent);
+      background: var(--accent-soft);
+      color: #fde68a;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    .back-link:hover {
+      background: rgba(245, 158, 11, 0.24);
+    }
+    .release {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 18px;
+    }
+    .release.is-current {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25);
+    }
+    .release-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .ver {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #fbbf24;
+    }
+    .codename {
+      font-weight: 700;
+      color: #f9fafb;
+    }
+    .pill {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--sky);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .date {
+      margin-left: auto;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .summary {
+      margin: 0 0 12px;
+      color: #d1d5db;
+    }
+    ul {
+      margin: 0 0 14px;
+      padding-left: 20px;
+    }
+    li { margin-bottom: 6px; }
+    .files {
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    code {
+      background: rgba(255, 255, 255, 0.06);
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: #e2e8f0;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>ElSaltoMMO · Changelog</h1>
+        <p class="subtitle">Historial de versiones y notas de lanzamiento del proyecto.</p>
+      </div>
+      <a class="back-link" href="./index.html">← Volver al inicio</a>
+    </header>
+
+    <main id="releasesList">
+      <article class="release is-current">
+        <div class="release-head">
+          <span class="ver">V0.52</span>
+          <span class="codename">“Interiores”</span>
+          <span class="pill">Versión actual</span>
+          <span class="date">2026-12-20</span>
+        </div>
+        <p class="summary">Cláusula automática para cargar y sustituir la vista 3D por los interiores de edificios, cantina y mercado.</p>
+        <ul>
+          <li>Activación automática de interiores al pisar casillas interiorizables con imagen configurada o por defecto.</li>
+          <li>Respeto a la salida manual en la coordenada actual y limpieza al cambiar de casilla.</li>
+          <li>Control de error de carga en la imagen interior y bloqueo de vista interior durante combates.</li>
+          <li>Etiquetado oficial de versión y título en <code>V0.52 · Interiores</code>.</li>
+        </ul>
+        <div class="files">Archivos tocados: <code>js/interiors_manager.js</code>, <code>changelog.html</code>, <code>changelog.json</code></div>
+      </article>
+
+      <article class="release">
+        <div class="release-head">
+          <span class="ver">V0.51.1</span>
+          <span class="codename">“Estabilización 3D”</span>
+          <span class="date">2026-12-19</span>
+        </div>
+        <p class="summary">Ajustes previos de sincronización entre el gestor de interiores, el visor de Nivel 1 y el mercado.</p>
+        <ul>
+          <li>Controles superpuestos para abrir mercado y salir al exterior desde el interior.</li>
+          <li>Envoltorio de actualización de escena 3D para evitar solapamientos.</li>
+        </ul>
+        <div class="files">Archivos tocados: <code>js/interiors_manager.js</code></div>
+      </article>
+    </main>
+  </div>
+
+  <script>
+    // Si existe changelog.json servido por HTTP, refresca la lista manteniendo el fallback estático
+    (async function () {
+      try {
+        const res = await fetch("./changelog.json", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data || !Array.isArray(data.releases) || !data.releases.length) return;
+        const container = document.getElementById("releasesList");
+        if (!container) return;
+        container.innerHTML = data.releases.map((r) => {
+          const isCurrent = r.status === "actual" || r.version === data.latest;
+          const items = (r.highlights || []).map((h) => `<li>${h}</li>`).join("");
+          const files = (r.files || []).map((f) => `<code>${f}</code>`).join(", ");
+          return `
+            <article class="release ${isCurrent ? "is-current" : ""}">
+              <div class="release-head">
+                <span class="ver">${r.version || ""}</span>
+                ${r.codename ? `<span class="codename">“${r.codename}”</span>` : ""}
+                ${isCurrent ? `<span class="pill">Versión actual</span>` : ""}
+                ${r.date ? `<span class="date">${r.date}</span>` : ""}
+              </div>
+              ${r.summary ? `<p class="summary">${r.summary}</p>` : ""}
+              ${items ? `<ul>${items}</ul>` : ""}
+              ${files ? `<div class="files">Archivos tocados: ${files}</div>` : ""}
+            </article>
+          `;
+        }).join("");
+      } catch (_) {}
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "project": "ElSaltoMMO",
+  "latest": "V0.52",
+  "releases": [
+    {
+      "version": "V0.52",
+      "codename": "Interiores",
+      "date": "2026-12-20",
+      "status": "actual",
+      "summary": "Cláusula automática para cargar y sustituir la vista 3D por los interiores de edificios, cantina y mercado.",
+      "highlights": [
+        "Activación automática de interiores al pisar casillas interiorizables con imagen configurada o por defecto.",
+        "Respeto a la salida manual en la coordenada actual y limpieza al cambiar de casilla.",
+        "Control de error de carga en la imagen interior y bloqueo de vista interior durante combates.",
+        "Etiquetado oficial de versión y título en V0.52 · Interiores."
+      ],
+      "files": [
+        "js/interiors_manager.js",
+        "changelog.html",
+        "changelog.json"
+      ]
+    },
+    {
+      "version": "V0.51.1",
+      "codename": "Estabilización 3D",
+      "date": "2026-12-19",
+      "status": "anterior",
+      "summary": "Ajustes previos de sincronización entre el gestor de interiores, el visor de Nivel 1 y el mercado.",
+      "highlights": [
+        "Controles superpuestos para abrir mercado y salir al exterior desde el interior.",
+        "Envoltorio de actualización de escena 3D para evitar solapamientos."
+      ],
+      "files": [
+        "js/interiors_manager.js"
+      ]
+    }
+  ]
+}
