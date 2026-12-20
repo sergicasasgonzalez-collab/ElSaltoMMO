@@ -20,7 +20,7 @@ import {
 import { guardarPartida } from "./db.js";
 
 export function tipoCasilla(zId, x, y) {
-  const ed = state.EDICIONES_MAPA[zId + ":" + x + "," + y];
+  const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[zId + ":" + x + "," + y];
   if (ed && ed.tipo) {
     if (ed.tipo === "camino") return "path";
     if (ed.tipo === "casa") return "cantina";
@@ -46,7 +46,7 @@ export function tipoCasilla(zId, x, y) {
 }
 
 export function puertaDeCasa(zId, x, y) {
-  const ed = state.EDICIONES_MAPA[zId + ":" + x + "," + y];
+  const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[zId + ":" + x + "," + y];
   if (ed && ed.puerta) return ed.puerta;
   return "sur";
 }
@@ -221,6 +221,40 @@ export function atravesarPortalActual(conTransicionSuave) {
   return true;
 }
 
+export function resolverCasilla(zId, x, y) {
+  const nx = Number(x);
+  const ny = Number(y);
+  const coordKey = `${zId}:${nx},${ny}`;
+  const ed = (state.EDICIONES_MAPA && state.EDICIONES_MAPA[coordKey]) || null;
+  const punt = (state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[coordKey]) || null;
+  const t = tipoCasilla(zId, nx, ny);
+  const puerta = puertaDeCasa(zId, nx, ny);
+  const titulo =
+    (ed && ed.titulo && ed.titulo.trim()) ||
+    (punt && punt.titulo && punt.titulo.trim()) ||
+    (esCasillaMercado(zId, nx, ny) ? "Mercado de Villarobledal" : "");
+  const fachadaSrc = (ed && ed.src) || (punt && punt.src) || "";
+  const interiorSrc =
+    (ed && (ed.interiorSrc || ed.imagenInterior || ed.interior)) ||
+    (punt && (punt.interiorSrc || punt.imagenInterior || punt.interior)) ||
+    "";
+  const esMercado = esCasillaMercado(zId, nx, ny);
+  const esInteriorizable = esCasillaInterior(zId, nx, ny, t) || esMercado;
+  return {
+    zona: zId,
+    x: nx,
+    y: ny,
+    coordKey,
+    tipo: t,
+    puerta,
+    titulo,
+    fachadaSrc,
+    interiorSrc,
+    esMercado,
+    esInteriorizable
+  };
+}
+
 export function esCasillaInterior(zId, x, y, tipoConcreto) {
   const t = tipoConcreto || tipoCasilla(zId, x, y);
   if (t === "cantina") return true;
@@ -241,16 +275,16 @@ export function esCasillaMercado(zId, x, y) {
   if (z && z.mercado && Number(z.mercado[0]) === nx && Number(z.mercado[1]) === ny) return true;
   if (zId === "villa" && nx === 11 && ny === 8) return true;
   const coordKey = zId + ":" + nx + "," + ny;
-  const ed = state.EDICIONES_MAPA[coordKey];
-  const punt = state.IMAGENES_PUNTUALES[coordKey];
+  const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[coordKey];
+  const punt = state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[coordKey];
   const tit = ((ed && ed.titulo) || (punt && punt.titulo) || "").toLowerCase();
   return tit.indexOf("mercado") !== -1;
 }
 
 export function obtenerNombreMercadoActual() {
   const coordKey = state.yo.zona + ":" + Number(state.yo.x) + "," + Number(state.yo.y);
-  const ed = state.EDICIONES_MAPA[coordKey];
-  const punt = state.IMAGENES_PUNTUALES[coordKey];
+  const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[coordKey];
+  const punt = state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[coordKey];
   const tit = (ed && ed.titulo && ed.titulo.trim()) || (punt && punt.titulo && punt.titulo.trim()) || "";
   return tit || "Mercado de Villarobledal";
 }
@@ -637,6 +671,7 @@ export function moverA(nx, ny) {
   const yo = state.yo;
   if (yo.x !== nx || yo.y !== ny) {
     state.enInteriorCasa = false;
+    cerrarMercadoModal();
   }
   const tipoActual = tipoCasilla(yo.zona, yo.x, yo.y);
   const stepDx = nx - yo.x;
@@ -720,12 +755,26 @@ export function accionCasilla() {
   normalizarFichaJugador();
   const yo = state.yo;
   const z = ZONAS[yo.zona];
-  const t = tipoCasilla(yo.zona, yo.x, yo.y);
+  const info = resolverCasilla(yo.zona, yo.x, yo.y);
+  const t = info.tipo;
   if (t === "portal") {
-    atravesarPortalActual();
+    atravesarPortalActual(true);
     return;
   }
-  if (esCasillaMercado(yo.zona, yo.x, yo.y)) {
+  if (info.esInteriorizable && !state.enInteriorCasa) {
+    state.enInteriorCasa = true;
+    if (typeof window.entrarInteriorCasa === "function") {
+      window.entrarInteriorCasa();
+    } else if (typeof window.pintarTodo === "function") {
+      window.pintarTodo();
+    }
+    if (typeof window.logMensaje === "function") {
+      window.logMensaje("Interior", yo.nombre + " entra en " + (info.titulo || "el edificio") + " (" + yo.x + ", " + yo.y + ").");
+    }
+    guardarPartida();
+    return;
+  }
+  if (info.esMercado) {
     abrirMercadoModal();
     return;
   }
@@ -735,12 +784,6 @@ export function accionCasilla() {
     const bonusSab = Math.floor(((yo.atributos.sabiduria || 1) - 1) * 1.5);
     const curacion = (yo.estilo === "Parroquiano" ? 100 : 85) + bonusSab + bonosEq.extraHpDescanso;
     yo.hp = Math.min(maxHp, yo.hp + curacion);
-    if (esCasillaInterior(yo.zona, yo.x, yo.y, t)) {
-      state.enInteriorCasa = true;
-      if (typeof window.entrarInteriorCasa === "function") {
-        window.entrarInteriorCasa();
-      }
-    }
     if (typeof window.pintarTodo === "function") window.pintarTodo();
     if (typeof window.logMensaje === "function") {
       window.logMensaje("Cantina", yo.nombre + " descansa en " + z.nombre + " y recupera vida (" + yo.hp + "/" + maxHp + " HP).");

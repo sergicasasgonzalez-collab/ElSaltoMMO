@@ -36,8 +36,9 @@ import {
   esCasillaMercado,
   irCasilla,
   moverA,
+  resolverCasilla,
   toggleSubpanelCombate
-} from "./combat.js";
+} from "./combat_v2.js";
 import {
   adminEditarCoordenadasDirecto,
   adminSaltarACoordenadas,
@@ -211,6 +212,7 @@ function registrarFuncionesGlobales() {
   Object.assign(window, {
     state,
     esCasillaMercado,
+    resolverCasilla,
     entrarMundo,
     salirMundo,
     abrirIntro,

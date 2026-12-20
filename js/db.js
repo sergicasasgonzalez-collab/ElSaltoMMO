@@ -14,31 +14,59 @@ import {
   state
 } from "./state.js";
 
+export function normalizarRutaImg(ruta) {
+  if (!ruta || typeof ruta !== "string") return "";
+  const limpia = ruta.trim();
+  if (!limpia) return "";
+  if (limpia.startsWith("data:") || /^https?:\/\//i.test(limpia) || limpia.startsWith("/")) {
+    return limpia;
+  }
+  return "/" + limpia.replace(/^\.?\//, "");
+}
+
 export function sincronizarArteDesdeEdiciones() {
   if (!state.EDICIONES_MAPA || typeof state.EDICIONES_MAPA !== "object") return;
-  if (state.IMAGENES_PUNTUALES && typeof state.IMAGENES_PUNTUALES === "object") {
-    Object.keys(state.IMAGENES_PUNTUALES).forEach((key) => {
-      if (!Object.prototype.hasOwnProperty.call(state.EDICIONES_MAPA, key)) {
-        delete state.IMAGENES_PUNTUALES[key];
-      }
-    });
+  if (!state.IMAGENES_PUNTUALES || typeof state.IMAGENES_PUNTUALES !== "object") {
+    state.IMAGENES_PUNTUALES = {};
   }
+  Object.keys(state.IMAGENES_PUNTUALES).forEach((key) => {
+    if (!Object.prototype.hasOwnProperty.call(state.EDICIONES_MAPA, key)) {
+      delete state.IMAGENES_PUNTUALES[key];
+    }
+  });
   Object.keys(state.EDICIONES_MAPA).forEach((key) => {
     const ed = state.EDICIONES_MAPA[key];
     if (!ed) {
       delete state.IMAGENES_PUNTUALES[key];
       return;
     }
-    if (ed.titulo || ed.src || ed.interiorSrc) {
+    const srcNorm = normalizarRutaImg(ed.src || ed.fachadaSrc || "");
+    const intNorm = normalizarRutaImg(ed.interiorSrc || ed.imagenInterior || ed.interior || "");
+    if (srcNorm) ed.src = srcNorm;
+    if (intNorm) ed.interiorSrc = intNorm;
+    if (ed.titulo || srcNorm || intNorm) {
       state.IMAGENES_PUNTUALES[key] = {
         titulo: ed.titulo || ("Casilla " + key),
-        src: ed.src || "",
-        interiorSrc: ed.interiorSrc || ""
+        src: srcNorm,
+        interiorSrc: intNorm
       };
     } else {
       delete state.IMAGENES_PUNTUALES[key];
     }
   });
+}
+
+function refrescarEscenaTrasCambioMapa() {
+  state._mapaRev = (state._mapaRev || 0) + 1;
+  const screenJuego = document.getElementById("screenJuego");
+  if (screenJuego && !screenJuego.classList.contains("hidden")) {
+    if (typeof window.invalidarCacheFachadas3D === "function") {
+      window.invalidarCacheFachadas3D();
+    }
+    if (typeof window.pintarTodo === "function") {
+      window.pintarTodo();
+    }
+  }
 }
 
 export function cargarConfigDb() {
@@ -123,6 +151,7 @@ export function cargarEdicionesMapa() {
 }
 
 export function guardarEdicionesMapa(forzarAviso) {
+  sincronizarArteDesdeEdiciones();
   const msg = document.getElementById("msgMaster");
   const jsonStr = JSON.stringify(state.EDICIONES_MAPA || {});
   const kb = (jsonStr.length / 1024).toFixed(1);
@@ -136,6 +165,8 @@ export function guardarEdicionesMapa(forzarAviso) {
       msg.textContent = `Aviso: no cupo en localStorage (${kb} KB). Usa una ruta img/... o comprime la imagen.`;
     }
   }
+
+  refrescarEscenaTrasCambioMapa();
 
   const urlMapa = rutaMundoMapaDb();
   if (!urlMapa) return;
@@ -194,20 +225,15 @@ export function sincronizarMundoDesdeDb(onDone) {
           if (typeof onDone === "function") onDone();
           return;
         }
-        state._mapaRev = (state._mapaRev || 0) + 1;
+        const prevJson = JSON.stringify(state.EDICIONES_MAPA || {});
+        const nextJson = JSON.stringify(data);
         state.EDICIONES_MAPA = data;
         try {
-          localStorage.setItem(EDICIONES_MAPA_KEY, JSON.stringify(state.EDICIONES_MAPA));
+          localStorage.setItem(EDICIONES_MAPA_KEY, nextJson);
         } catch (e) {}
         sincronizarArteDesdeEdiciones();
-        const screenJuego = document.getElementById("screenJuego");
-        if (screenJuego && !screenJuego.classList.contains("hidden")) {
-          if (typeof window.invalidarCacheFachadas3D === "function") {
-            window.invalidarCacheFachadas3D();
-          }
-          if (typeof window.pintarTodo === "function") {
-            window.pintarTodo();
-          }
+        if (prevJson !== nextJson) {
+          refrescarEscenaTrasCambioMapa();
         }
         refrescarEstadoDb("Mundo compartido cargado desde BD");
       }

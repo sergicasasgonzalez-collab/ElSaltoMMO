@@ -7,8 +7,9 @@ import {
   obtenerDestinoPortalActual,
   esCasillaInterior,
   puertaDeCasa,
+  resolverCasilla,
   tipoCasilla
-} from "./combat.js";
+} from "./combat_v2.js";
 import {
   nombreTipoCasilla,
   obtenerArteCasilla
@@ -50,8 +51,7 @@ const engine3d = {
   camLookActual: new THREE.Vector3(10.5, ALTURA_MIRADA_FPV, 9.5),
   inicializadoCamara: false,
   texturasCache: {},
-  ultFirmaMundo: "",
-  sincronizandoInterior: false
+  ultFirmaMundo: ""
 };
 
 function normalizarRumbo(idx) {
@@ -177,10 +177,8 @@ function crearTexturaCasilla(tipo, zId) {
 }
 
 function obtenerSrcCasilla3D(zId, x, y) {
-  const key = zId + ":" + x + "," + y;
-  const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[key];
-  const punt = state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[key];
-  return (ed && ed.src) || (punt && punt.src) || "";
+  const info = resolverCasilla(zId, x, y);
+  return info.fachadaSrc || "";
 }
 
 function crearTexturaFachada(src, onLoadedMat) {
@@ -194,7 +192,7 @@ function crearTexturaFachada(src, onLoadedMat) {
   }
 
   const sep = src.indexOf("?") === -1 ? "?" : "&";
-  const urlCarga = src.startsWith("data:") ? src : (src + sep + "v=" + rev + "_" + Date.now());
+  const urlCarga = src.startsWith("data:") ? src : (rev > 0 ? (src + sep + "v=" + rev) : src);
 
   const tex = new THREE.Texture();
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -213,8 +211,6 @@ function crearTexturaFachada(src, onLoadedMat) {
     tex.image = img;
     tex.needsUpdate = true;
     if (typeof onLoadedMat === "function") onLoadedMat(tex);
-    const msg = document.getElementById("msgMaster");
-    if (msg) msg.textContent = "Fachada 3D cargada: " + (src.startsWith("data:") ? "imagen local" : src);
     if (engine3d.renderer && engine3d.scene && engine3d.camera) {
       engine3d.renderer.render(engine3d.scene, engine3d.camera);
     }
@@ -566,10 +562,8 @@ export function salirInteriorCasa() {
 }
 
 function obtenerInteriorCasilla3D(zId, x, y, arte) {
-  const key = zId + ":" + x + "," + y;
-  const ed = (state.EDICIONES_MAPA && state.EDICIONES_MAPA[key]) || null;
-  const punt = (state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[key]) || null;
-  return (ed && ed.interiorSrc) || (punt && punt.interiorSrc) || (arte && arte.interiorSrc) || (arte && arte.src) || "";
+  const info = resolverCasilla(zId, x, y);
+  return info.interiorSrc || (arte && arte.interiorSrc) || (arte && arte.src) || "";
 }
 
 function setVisibilidadExterior3D(visible) {
@@ -588,8 +582,9 @@ function actualizarVistaInterior(z, yo, tActual, arte) {
   const tit = document.getElementById("vista3dImagenFrenteTitulo");
   const sub = document.getElementById("vista3dImagenFrenteSub");
   const btnSalir = document.getElementById("btnSalirInterior");
+  const info = resolverCasilla(yo.zona, yo.x, yo.y);
 
-  const mostrar = Boolean(state.enInteriorCasa && esCasillaInterior(yo.zona, yo.x, yo.y, tActual));
+  const mostrar = Boolean(state.enInteriorCasa && (info.esInteriorizable || esCasillaInterior(yo.zona, yo.x, yo.y, tActual)));
   if (btnSalir) btnSalir.classList.toggle("hidden", !mostrar);
 
   if (!mostrar) {
@@ -607,6 +602,7 @@ function actualizarVistaInterior(z, yo, tActual, arte) {
 
   setVisibilidadExterior3D(false);
   const srcInterior = obtenerInteriorCasilla3D(yo.zona, yo.x, yo.y, arte);
+  const tituloInterior = info.titulo || (arte && arte.titulo) || "Casa / Cantina";
   ocultarRespaldo2D();
   if (box) {
     box.classList.remove("hidden");
@@ -617,7 +613,7 @@ function actualizarVistaInterior(z, yo, tActual, arte) {
   if (img) {
     if (srcInterior) {
       if (img.getAttribute("src") !== srcInterior) img.src = srcInterior;
-      img.alt = arte.titulo || "Interior";
+      img.alt = tituloInterior;
       img.style.display = "block";
     } else if (!img.getAttribute("src")) {
       img.style.display = "none";
@@ -625,7 +621,7 @@ function actualizarVistaInterior(z, yo, tActual, arte) {
   }
   const canvas = document.getElementById("vista3dCanvas");
   if (canvas) canvas.style.visibility = "hidden";
-  if (tit) tit.textContent = "Interior · " + (arte.titulo || "Casa / Cantina");
+  if (tit) tit.textContent = "Interior · " + tituloInterior;
   if (sub) sub.textContent = z.nombre + " · (" + yo.x + ", " + yo.y + ") — Vista interior sin perspectiva exterior";
   return true;
 }
@@ -692,10 +688,6 @@ export function actualizarEscena3D() {
   }
 
   if (actualizarVistaInterior(z, yo, tActual, arte)) {
-    if (!engine3d.sincronizandoInterior && window.InterioresManager && typeof window.InterioresManager.refrescar === "function") {
-      engine3d.sincronizandoInterior = true;
-      try { window.InterioresManager.refrescar(); } finally { engine3d.sincronizandoInterior = false; }
-    }
     return;
   }
 
