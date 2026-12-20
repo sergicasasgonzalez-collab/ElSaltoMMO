@@ -579,6 +579,9 @@ function actualizarMarcadorSuelo3D(yo) {
 
 export function entrarInteriorCasa() {
   state.enInteriorCasa = true;
+  if (typeof window.mostrarNivel === "function") {
+    window.mostrarNivel(1);
+  }
   actualizarEscena3D();
 }
 
@@ -639,10 +642,17 @@ function actualizarVistaInterior(z, yo, tActual, arte) {
   }
   if (img) {
     if (srcInterior) {
+      img.onerror = () => {
+        img.style.display = "none";
+        if (sub) {
+          sub.textContent = z.nombre + " · (" + yo.x + ", " + yo.y + ") — Interior sin imagen cargable";
+        }
+      };
       if (img.getAttribute("src") !== srcInterior) img.src = srcInterior;
       img.alt = tituloInterior;
       img.style.display = "block";
-    } else if (!img.getAttribute("src")) {
+    } else {
+      img.removeAttribute("src");
       img.style.display = "none";
     }
   }
