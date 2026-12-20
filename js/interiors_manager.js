@@ -264,7 +264,7 @@
 
   function aplicarVersionBadge() {
     const badge = document.getElementById("versionBadgeLogin");
-    if (badge) badge.textContent = "V0.52 · Interiores";
+    if (badge) badge.textContent = "V0.52 · Interiores"; if (badge.tagName === "A" && !badge.getAttribute("href")) badge.setAttribute("href", "./changelog.html");
     document.title = "ElSaltoMMO V0.52 — Interiores";
   }
 
