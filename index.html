@@ -82,22 +82,6 @@
   </style>
 </head>
 <body>
-  <!-- INTRO SALTABLE AL ENTRAR -->
-  <div id="introOverlay" class="intro-overlay" role="dialog" aria-modal="true" aria-label="Introducción ElSaltoMMO">
-    <div class="intro-card">
-      <span class="pill" style="border-color:#f59e0b; color:#fbbf24;">V0.52 · Interiores</span>
-      <h1 class="accent" style="margin-top:10px; font-size:2rem;">ElSaltoMMO</h1>
-      <p class="muted" style="font-size:15px; color:#e2e8f0; max-width:540px; margin:0 auto 18px;">
-        Recorre Villa Robledal, entra en la cantina y el mercado con la nueva vista de interiores,
-        comercia con el elfito y conserva tu progreso.
-      </p>
-      <div class="row" style="justify-content:center; gap:10px;">
-        <button id="btnSaltarIntroOverlay" class="main" type="button">Saltar intro</button>
-        <a class="version-badge-link" href="./changelog.html">Ver Changelog V0.52</a>
-      </div>
-    </div>
-  </div>
-
   <!-- LOGIN -->
   <div id="screenLogin" class="box">
     <div class="portada-grid">
@@ -126,8 +110,8 @@
         </div>
 
         <div class="row" style="margin-top:12px;">
-          <button type="button" onclick="abrirIntroOverlay()">Repetir intro</button>
           <button type="button" onclick="abrirIntro()">Ver Intro (Zoco y Elfito)</button>
+          <a class="pill" href="./changelog.html" style="text-decoration:none;">Historial de versiones</a>
         </div>
       </div>
 
@@ -404,24 +388,6 @@
   <div id="combatSummaryModal" class="summary-backdrop hidden"></div>
   <div id="mercadoModal" class="mercado-backdrop hidden"></div>
 
-  <script>
-    (function () {
-      const overlay = document.getElementById("introOverlay");
-      const btnSaltar = document.getElementById("btnSaltarIntroOverlay");
-      function cerrarOverlay() {
-        if (overlay) overlay.classList.add("hidden");
-      }
-      window.abrirIntroOverlay = function () {
-        if (overlay) overlay.classList.remove("hidden");
-      };
-      if (btnSaltar) btnSaltar.addEventListener("click", cerrarOverlay);
-      document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && overlay && !overlay.classList.contains("hidden")) {
-          cerrarOverlay();
-        }
-      });
-    })();
-  </script>
   <script type="module" src="js/main.js"></script>
   <script src="./js/interiors_manager.js"></script>
 </body>
