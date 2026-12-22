@@ -19,6 +19,21 @@ import {
 } from "./state.js";
 import { guardarPartida } from "./db.js";
 
+function setTxt(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = value;
+}
+
+function setHtml(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.innerHTML = value;
+}
+
+function setWidth(id, pct) {
+  const el = document.getElementById(id);
+  if (el) el.style.width = pct;
+}
+
 export function tipoCasilla(zId, x, y) {
   const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[zId + ":" + x + "," + y];
   if (ed && ed.tipo) {
@@ -336,20 +351,33 @@ export function cerrarMercadoModal() {
 
 export function elegirEnemigoParaZona(zId) {
   const pool = obtenerEnemigosZona(zId);
-  const plantilla = pool[Math.floor(Math.random() * pool.length)];
+  const plantilla = (pool && pool.length > 0)
+    ? pool[Math.floor(Math.random() * pool.length)]
+    : {
+        id: "lobo_susurrante",
+        nombre: "Lobo de las Sombras",
+        elemento: zId === "dunas" ? "fuego" : "viento",
+        hpBase: 36,
+        ataqueBase: 10,
+        xpBase: 30,
+        oroBase: 12,
+        probBase: 0.55,
+        dropGarantizadoOProb: "Colmillo de sombra"
+      };
   const nv = Math.max(1, state.yo.nivel || 1);
   const escala = 1 + ((nv - 1) * 0.08);
-  const maxHp = Math.max(15, Math.round(plantilla.hpBase * escala));
+  const maxHp = Math.max(15, Math.round((plantilla.hpBase || 35) * escala));
   return {
     id: plantilla.id,
     nombre: plantilla.nombre,
     elemento: plantilla.elemento || (zId === "dunas" ? "fuego" : "viento"),
     hp: maxHp,
     maxHp: maxHp,
-    ataque: Math.max(5, Math.round(plantilla.ataqueBase * (1 + ((nv - 1) * 0.06)))),
-    xpBase: plantilla.xpBase,
-    oroBase: plantilla.oroBase,
-    probBase: plantilla.probBase || 0.55
+    ataque: Math.max(5, Math.round((plantilla.ataqueBase || 9) * (1 + ((nv - 1) * 0.06)))),
+    xpBase: plantilla.xpBase || 30,
+    oroBase: plantilla.oroBase || 10,
+    probBase: plantilla.probBase || 0.55,
+    dropGarantizadoOProb: plantilla.dropGarantizadoOProb || plantilla.drop || "Concha de escarabajo de fuego"
   };
 }
 
@@ -400,7 +428,10 @@ export function abrirVentanaCombate(zId, t, probPct) {
     log: []
   };
   const modal = document.getElementById("combatModal");
-  if (modal) modal.classList.remove("hidden");
+  if (modal) {
+    if (modal.parentElement !== document.body) document.body.appendChild(modal);
+    modal.classList.remove("hidden");
+  }
   const sub = document.getElementById("combatSubpanelItems");
   if (sub) sub.classList.add("hidden");
   escribirLogCombate("<strong>¡Apareció un " + enemigo.nombre + "!</strong> (Elemento: " + enemigo.elemento + ", PV: " + enemigo.maxHp + "). Elige cómo actuar.");
@@ -423,34 +454,40 @@ export function pintarVentanaCombate() {
   const yo = state.yo;
   const en = state.estadoCombate.enemigo;
   const maxHp = calcularVidaMaxima();
-  document.getElementById("combatTitulo").textContent = "Combate · " + en.nombre;
-  document.getElementById("combatProbInfo").textContent = "Prob. casilla: " + state.estadoCombate.probPct + "% · Turno " + state.estadoCombate.turno;
-  document.getElementById("enemyNombre").textContent = en.nombre;
-  document.getElementById("enemyElemBadge").textContent = "Elem: " + en.elemento;
-  document.getElementById("enemyStatsTxt").textContent = "PV: " + Math.max(0, en.hp) + "/" + en.maxHp + " · Ataque aprox: " + en.ataque;
-  document.getElementById("enemyHpBar").style.width = Math.max(0, Math.min(100, Math.round((en.hp / en.maxHp) * 100))) + "%";
+  setTxt("combatTitulo", "Combate · " + en.nombre);
+  setTxt("combatProbInfo", "Prob. casilla: " + state.estadoCombate.probPct + "% · Turno " + state.estadoCombate.turno);
+  setTxt("enemyNombre", en.nombre);
+  setTxt("enemyElemBadge", "Elem: " + en.elemento);
+  setTxt("enemyStatsTxt", "PV: " + Math.max(0, en.hp) + "/" + en.maxHp + " · Ataque aprox: " + en.ataque);
+  setWidth("enemyHpBar", Math.max(0, Math.min(100, Math.round((en.hp / en.maxHp) * 100))) + "%");
 
-  document.getElementById("playerCombatNombre").textContent = yo.nombre;
-  document.getElementById("playerCombatNv").textContent = "Nv. " + yo.nivel;
-  document.getElementById("playerCombatStatsTxt").textContent = "HP: " + Math.max(0, yo.hp) + "/" + maxHp + " · PM: " + state.estadoCombate.pm + "/" + state.estadoCombate.maxPm;
-  document.getElementById("playerHpBar").style.width = Math.max(0, Math.min(100, Math.round((yo.hp / maxHp) * 100))) + "%";
+  setTxt("playerCombatNombre", yo.nombre);
+  setTxt("playerCombatNv", "Nv. " + yo.nivel);
+  setTxt("playerCombatStatsTxt", "HP: " + Math.max(0, yo.hp) + "/" + maxHp + " · PM: " + state.estadoCombate.pm + "/" + state.estadoCombate.maxPm);
+  setWidth("playerHpBar", Math.max(0, Math.min(100, Math.round((yo.hp / maxHp) * 100))) + "%");
   if (typeof window.pintarItemsCombate === "function") window.pintarItemsCombate();
 }
 
 export function abrirResumenCombate(datos) {
   const modal = document.getElementById("combatSummaryModal");
   if (!modal) return;
+  if (modal.parentElement !== document.body) document.body.appendChild(modal);
   const yo = state.yo;
-  document.getElementById("summaryTitulo").textContent = "¡Victoria frente a " + datos.enemigoNombre + "!";
-  document.getElementById("summarySubtitulo").textContent =
-    "Zona: " + datos.zonaNombre + " · Elemento enemigo: " + datos.elemento + (datos.critico ? " · ¡Golpe crítico de suerte!" : "");
-  document.getElementById("summaryXpTxt").textContent = "+" + datos.xpGanada + " XP";
+  setTxt("summaryTitulo", "¡Victoria frente a " + datos.enemigoNombre + "!");
+  setTxt(
+    "summarySubtitulo",
+    "Zona: " + datos.zonaNombre + " · Elemento enemigo: " + datos.elemento + (datos.critico ? " · ¡Golpe crítico de suerte!" : "")
+  );
+  setTxt("summaryXpTxt", "+" + datos.xpGanada + " XP");
   const req = xpNecesariaParaNivel(yo.nivel);
-  document.getElementById("summaryNivelTxt").textContent = datos.subioNiveles > 0
-    ? ("¡Subiste +" + datos.subioNiveles + " nivel(es) -> Nivel " + yo.nivel + " (+" + datos.puntosOtorgados + " pts libres)!")
-    : ("Nivel " + yo.nivel + " · Progreso: " + yo.xp + "/" + req + " XP");
-  document.getElementById("summaryOroTxt").textContent = "+" + datos.oroGanado + " Oro";
-  document.getElementById("summaryOroTotalTxt").textContent = "Oro total actual: " + yo.oro;
+  setTxt(
+    "summaryNivelTxt",
+    datos.subioNiveles > 0
+      ? ("¡Subiste +" + datos.subioNiveles + " nivel(es) -> Nivel " + yo.nivel + " (+" + datos.puntosOtorgados + " pts libres)!")
+      : ("Nivel " + yo.nivel + " · Progreso: " + yo.xp + "/" + req + " XP")
+  );
+  setTxt("summaryOroTxt", "+" + datos.oroGanado + " Oro");
+  setTxt("summaryOroTotalTxt", "Oro total actual: " + yo.oro);
 
   const lineas = [];
   lineas.push(datos.dropsObjetos && datos.dropsObjetos.length > 0
@@ -459,7 +496,7 @@ export function abrirResumenCombate(datos) {
   lineas.push(datos.equipoConseguido && datos.equipoConseguido.length > 0
     ? ("<strong>Equipo conseguido:</strong> " + datos.equipoConseguido.join(", ") + " (añadido a tu mochila para equipar).")
     : "<strong>Equipo conseguido:</strong> Ninguna pieza de equipo cayó esta vez.");
-  document.getElementById("summaryDropsTxt").innerHTML = lineas.join("<br/>");
+  setHtml("summaryDropsTxt", lineas.join("<br/>"));
   modal.classList.remove("hidden");
 }
 
@@ -855,7 +892,10 @@ export function accionCasilla() {
       log: []
     };
     const modalB = document.getElementById("combatModal");
-    if (modalB) modalB.classList.remove("hidden");
+    if (modalB) {
+      if (modalB.parentElement !== document.body) document.body.appendChild(modalB);
+      modalB.classList.remove("hidden");
+    }
     const subB = document.getElementById("combatSubpanelItems");
     if (subB) subB.classList.add("hidden");
     escribirLogCombate("<strong>¡Exploraste la zona y encontraste a " + enemigoBuscado.nombre + "!</strong> (Elemento: " + enemigoBuscado.elemento + ", PV: " + enemigoBuscado.maxHp + ").");
