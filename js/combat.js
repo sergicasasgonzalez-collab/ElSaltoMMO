@@ -860,6 +860,10 @@ export function accionCasilla() {
     atravesarPortalActual(true);
     return;
   }
+  const esTablonAqui =
+    esTablonDeGremioEnInterior(yo.zona, yo.x, yo.y, Boolean(state.enInteriorCasa)) ||
+    esTablonMurallaPoblado(yo.zona, yo.x, yo.y);
+
   if (info.esInteriorizable && !state.enInteriorCasa) {
     state.enInteriorCasa = true;
     if (typeof window.entrarInteriorCasa === "function") {
@@ -871,7 +875,20 @@ export function accionCasilla() {
     if (typeof window.logMensaje === "function") {
       window.logMensaje("Interior", yo.nombre + " entra en " + (info.titulo || "el edificio") + " (" + yo.x + ", " + yo.y + ").");
     }
+    if (esTablonDeGremioEnInterior(yo.zona, yo.x, yo.y, true)) {
+      abrirTablonMisiones(yo.zona);
+    } else if (info.esMercado) {
+      abrirMercadoModal();
+    }
     guardarPartida();
+    return;
+  }
+  if (esTablonAqui) {
+    abrirTablonMisiones(yo.zona);
+    return;
+  }
+  if (info.esMercado) {
+    abrirMercadoModal();
     return;
   }
   if (esTablonDeGremioEnInterior(yo.zona, yo.x, yo.y, Boolean(state.enInteriorCasa))) {

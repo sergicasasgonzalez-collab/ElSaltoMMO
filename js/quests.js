@@ -192,7 +192,7 @@ export function abrirTablonMisiones(zonaOverride = null) {
   if (!modal) {
     modal = document.createElement("div");
     modal.id = "tablonMisionesModal";
-    modal.className = "modal-backdrop";
+    modal.className = "mercado-backdrop";
     modal.innerHTML =
       '<div class="modal-card" style="max-width:640px;">' +
         '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">' +
@@ -205,6 +205,11 @@ export function abrirTablonMisiones(zonaOverride = null) {
         '<div id="tablonListaMisiones" style="display:flex;flex-direction:column;gap:8px;"></div>' +
       '</div>';
     document.body.appendChild(modal);
+  } else {
+    modal.classList.add("mercado-backdrop");
+    if (modal.parentElement !== document.body) {
+      document.body.appendChild(modal);
+    }
   }
 
   const elTit = document.getElementById("tablonTitulo");
