@@ -188,6 +188,11 @@ export function abrirDrawerDerecho(panel) {
   if (panel === "mochila") {
     if (tit) tit.textContent = "Mochila y Equipo";
     if (badge) badge.textContent = "Inventario";
+    // Ocultar segundo botón de cerrar duplicado dentro del panel/modal dejando solo el de arriba
+    const extraCloses = modal.querySelectorAll(
+      "#panelMochilaDrawer button[onclick*='Cerrar'], #panelMochilaDrawer button[onclick*='cerrar'], #panelMochilaDrawer .btn-cerrar, .drawer-footer-close"
+    );
+    extraCloses.forEach((b) => { b.style.display = "none"; });
     pintarMochilaYEquipo();
   } else if (panel === "bestiario") {
     if (tit) tit.textContent = "Bestiario y Drops";
@@ -320,10 +325,13 @@ export function pintarMochilaYEquipo() {
       layout.style.display = "grid";
       layout.style.gridTemplateColumns = window.innerWidth < 760 ? "1fr" : "minmax(260px, 0.85fr) minmax(360px, 1.25fr)";
       layout.style.gap = "16px";
-      layout.style.alignItems = "start";
+      layout.style.alignItems = "stretch";
 
       colIzq = document.createElement("div");
       colIzq.id = "mochilaColIzquierda";
+      colIzq.style.display = "flex";
+      colIzq.style.flexDirection = "column";
+      colIzq.style.height = "100%";
       colDer = document.createElement("div");
       colDer.id = "mochilaColDerecha";
 
@@ -333,6 +341,11 @@ export function pintarMochilaYEquipo() {
       layout.appendChild(colIzq);
       layout.appendChild(colDer);
     }
+
+    lista.style.flex = "1 1 auto";
+    lista.style.minHeight = "520px";
+    lista.style.maxHeight = "520px";
+    lista.style.overflowY = "auto";
 
     if (!yo.mochila || yo.mochila.length === 0) {
       lista.innerHTML = '<div class="muted">Tu mochila está vacía.</div>';
