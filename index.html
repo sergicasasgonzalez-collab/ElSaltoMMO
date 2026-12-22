@@ -256,7 +256,8 @@
       <div class="row" style="justify-content:space-between; margin-bottom:8px;">
         <div>
           <strong class="accent">Panel Master / Admin</strong>
-          <span class="muted" style="font-size:12px;"> · Edición de mapa, casillas, interiores y moderación</span>
+          <span class="muted" style="font-size:12px;"> · Estado: <strong id="lblPintarEstado">OFF</strong></span>
+          <span id="msgMaster" class="muted" style="font-size:12px; margin-left:8px;"></span>
         </div>
         <div class="row">
           <button id="btnModoPintar" type="button" onclick="toggleModoPintar()">Pintar al clic: OFF</button>
@@ -266,7 +267,7 @@
 
       <div class="row" style="margin-bottom:8px;">
         <button type="button" onclick="moderarCurarFull()">Curar 100% HP</button>
-        <button type="button" onclick="moderarDarOro()">+100 Oro</button>
+        <button type="button" onclick="moderarDarOro()">+50 Oro</button>
         <button type="button" onclick="moderarVolverSpawn()">Volver a Spawn</button>
         <button type="button" onclick="moderarLimpiarChat()">Limpiar Chat</button>
         <button type="button" onclick="usarRutaCasa001EnCasillaActual()">Casa001 aquí</button>
@@ -275,43 +276,81 @@
 
       <div class="row" style="margin-bottom:8px;">
         <label class="muted">Brocha:
-          <select id="selBrochaTipo" onchange="sincronizarBrocha()">
+          <select id="selBrocha" onchange="sincronizarBrocha()">
+            <option value="auto">Auto (sin edición)</option>
             <option value="camino">Camino</option>
-            <option value="cantina">Cantina</option>
+            <option value="casa">Casa / Cantina</option>
             <option value="mercado">Mercado</option>
-            <option value="casa">Casa</option>
             <option value="bosque">Bosque</option>
-            <option value="dunas">Dunas</option>
+            <option value="piedra">Piedra</option>
+            <option value="duna">Duna</option>
+            <option value="hierba">Hierba</option>
+            <option value="portal">Portal</option>
             <option value="muro">Muro</option>
           </select>
         </label>
+        <label class="muted">Puerta:
+          <select id="selPuertaCasa">
+            <option value="norte">Norte</option>
+            <option value="sur">Sur</option>
+            <option value="este">Este</option>
+            <option value="oeste">Oeste</option>
+          </select>
+        </label>
         <button type="button" onclick="aplicarBrochaCasilla()">Aplicar en casilla actual</button>
-        <label class="muted">X: <input id="admCoordX" type="number" min="0" max="19" style="width:62px;" /></label>
-        <label class="muted">Y: <input id="admCoordY" type="number" min="0" max="19" style="width:62px;" /></label>
+        <label class="muted">X: <input id="inpAdminX" type="number" min="0" max="19" style="width:62px;" /></label>
+        <label class="muted">Y: <input id="inpAdminY" type="number" min="0" max="19" style="width:62px;" /></label>
         <button type="button" onclick="adminSaltarACoordenadas()">Ir</button>
         <button type="button" onclick="adminEditarCoordenadasDirecto()">Guardar coords</button>
       </div>
 
       <div class="row" style="margin-bottom:8px;">
-        <input id="admImgFachada" type="text" placeholder="Ruta/URL fachada" style="flex:1; min-width:180px;" oninput="previsualizarImgAdmin()" />
-        <input id="admImgInterior" type="text" placeholder="Ruta/URL interior" style="flex:1; min-width:180px;" oninput="previsualizarImgInteriorAdmin()" />
-        <label class="mini-btn" style="cursor:pointer;">Subir fachada <input type="file" accept="image/*" class="hidden" onchange="cargarArchivoFachadaAdmin(this)" /></label>
-        <label class="mini-btn" style="cursor:pointer;">Subir interior <input type="file" accept="image/*" class="hidden" onchange="cargarArchivoInteriorAdmin(this)" /></label>
+        <input id="inpTituloCasilla" type="text" placeholder="Título / nombre de casilla..." style="width:210px;" />
+        <input id="inpImgCasilla" type="text" placeholder="Ruta/URL fachada..." style="flex:1; min-width:170px;" oninput="previsualizarImgAdmin()" />
+        <input id="inpImgInterior" type="text" placeholder="Ruta/URL interior..." style="flex:1; min-width:170px;" oninput="previsualizarImgInteriorAdmin()" />
+        <label class="mini-btn" style="cursor:pointer;">Subir fachada <input id="inpArchivoFachada" type="file" accept="image/*" class="hidden" onchange="cargarArchivoFachadaAdmin(this)" /></label>
+        <label class="mini-btn" style="cursor:pointer;">Subir interior <input id="inpArchivoInterior" type="file" accept="image/*" class="hidden" onchange="cargarArchivoInteriorAdmin(this)" /></label>
+      </div>
+
+      <div class="row" style="margin-bottom:8px; gap:12px;">
+        <img id="prevImgAdmin" alt="Vista previa fachada" class="hidden" style="height:56px; border-radius:6px; border:1px solid #33486b; object-fit:cover;" />
+        <img id="prevImgInteriorAdmin" alt="Vista previa interior" class="hidden" style="height:56px; border-radius:6px; border:1px solid #33486b; object-fit:cover;" />
       </div>
 
       <div class="row" style="margin-bottom:8px;">
         <button type="button" onclick="subirMapaLocalANube()">Subir mapa a nube</button>
         <button type="button" onclick="exportarEdicionesMapa()">Exportar JSON</button>
-        <label class="mini-btn" style="cursor:pointer;">Importar JSON <input type="file" accept="application/json" class="hidden" onchange="importarJsonMapaANube(this)" /></label>
-        <input id="admAvisoTexto" type="text" placeholder="Aviso global del Master..." style="flex:1; min-width:180px;" />
+        <input id="inpImportarJsonMapa" type="text" placeholder="Pega JSON del mapa para importar..." style="flex:1; min-width:180px;" />
+        <button type="button" onclick="importarJsonMapaANube()">Importar JSON</button>
+        <input id="inpAvisoMaster" type="text" placeholder="Aviso global del Master..." style="width:210px;" />
         <button class="main" type="button" onclick="enviarAvisoMaster()">Enviar aviso</button>
       </div>
+      <pre id="outJsonMapa" class="hidden" style="max-height:180px; overflow:auto; background:#090d16; padding:8px; border-radius:8px; font-size:11px;"></pre>
 
       <div class="row">
-        <select id="admEnemigoSel" onchange="cargarEnemigoEnEditor()">
-          <option value="">-- Editor de enemigos --</option>
+        <select id="selEnemigoZona" onchange="actualizarListaEnemigosAdmin()">
+          <option value="bosque">Bosque</option>
+          <option value="dunas">Dunas</option>
         </select>
-        <input id="admEnemigoNombre" type="text" placeholder="Nombre enemigo" style="width:170px;" />
+        <select id="selEnemigoExistente" onchange="cargarEnemigoEnEditor()">
+          <option value="__nuevo__">+ Nuevo enemigo...</option>
+        </select>
+        <input id="inpEnemigoNombre" type="text" placeholder="Nombre enemigo" style="width:160px;" />
+        <select id="selEnemigoElemento">
+          <option value="fuego">Fuego</option>
+          <option value="frio">Frío</option>
+          <option value="viento">Viento</option>
+          <option value="agua">Agua</option>
+          <option value="luz">Luz</option>
+          <option value="electrico">Eléctrico</option>
+        </select>
+        <input id="inpEnemigoHp" type="number" placeholder="HP" style="width:68px;" />
+        <input id="inpEnemigoAtq" type="number" placeholder="ATQ" style="width:68px;" />
+        <input id="inpEnemigoXp" type="number" placeholder="XP" style="width:68px;" />
+        <input id="inpEnemigoOro" type="number" placeholder="Oro" style="width:68px;" />
+        <input id="inpEnemigoProb" type="number" placeholder="Prob %" style="width:72px;" />
+        <input id="inpEnemigoDrop" type="text" placeholder="Drop" style="width:150px;" />
+        <input id="inpEnemigoResBonus" type="number" placeholder="Res +" style="width:68px;" />
         <button type="button" onclick="guardarEnemigoDesdeAdmin()">Guardar enemigo</button>
         <button type="button" onclick="eliminarEnemigoDesdeAdmin()">Eliminar</button>
       </div>
