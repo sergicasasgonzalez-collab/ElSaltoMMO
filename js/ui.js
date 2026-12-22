@@ -279,30 +279,17 @@ function renderizarPerfilPaperdollHtml(yo) {
 
   return (
     '<style>' +
-      '.pd-wrap{display:grid;grid-template-columns:minmax(240px,0.9fr) minmax(320px,1.25fr);gap:14px;align-items:start;}' +
-      '@media(max-width:760px){.pd-wrap{grid-template-columns:1fr;}}' +
+      '.pd-wrap{display:grid;grid-template-columns:1fr;gap:10px;align-items:start;}' +
       '.pd-stage{position:relative;min-height:460px;border:1px solid #2b3f5e;border-radius:12px;background:radial-gradient(circle at 50% 35%,rgba(56,189,248,0.12),rgba(9,14,24,0.96) 72%);overflow:hidden;}' +
       '.pd-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}' +
-      '.pd-slot{position:absolute;transform:translate(-50%,-50%);width:124px;padding:6px 7px;border-radius:9px;border:1px solid #33486b;background:rgba(13,20,34,0.92);text-align:center;box-shadow:0 6px 18px rgba(0,0,0,0.45);z-index:2;}' +
+      '.pd-slot{position:absolute;transform:translate(-50%,-50%);width:132px;padding:4px 6px;border-radius:8px;border:1px solid #33486b;background:rgba(13,20,34,0.93);text-align:center;box-shadow:0 6px 18px rgba(0,0,0,0.45);z-index:2;}' +
       '.pd-slot.filled{border-color:#f59e0b;background:rgba(34,24,10,0.94);}' +
       '.pd-slot-title{font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:#93c5fd;font-weight:700;}' +
       '.pd-slot-item{font-size:11px;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;}' +
       '.pd-side-list{display:flex;flex-direction:column;gap:6px;max-height:460px;overflow-y:auto;}' +
     '</style>' +
     '<div class="pd-wrap">' +
-      '<div class="pd-side-list">' +
-        '<div class="muted" style="font-size:12px;"><strong>Resumen por hueco (10)</strong></div>' +
-        PAPERDOLL_SLOTS.map((s) => {
-          const item = yo.equipo[s.id] || null;
-          return (
-            '<div class="inv-item">' +
-              '<div><strong>' + escapeHtml(s.nombre) + ':</strong> ' + (item ? escapeHtml(item) : '<span class="muted">Vacío</span>') + '</div>' +
-              (item ? '<button class="mini-btn" type="button" onclick="desequiparSlot(\'' + s.id + '\')">Desequipar</button>' : '') +
-            '</div>'
-          );
-        }).join("") +
-      '</div>' +
-      '<div class="pd-stage">' +
+      '<div class="pd-stage" style="min-height:520px;">' +
         '<svg class="pd-svg" viewBox="0 0 400 500" aria-hidden="true">' +
           '<circle cx="200" cy="64" r="28" fill="none" stroke="#64748b" stroke-width="2.5" stroke-dasharray="5 3"/>' +
           '<path d="M174 92 L226 92 L248 128 L286 156 L266 184 L244 166 L244 275 L234 360 L238 468 L206 468 L202 365 L198 365 L194 468 L162 468 L166 360 L156 275 L156 166 L134 184 L114 156 L152 128 Z" fill="rgba(148,163,184,0.06)" stroke="#64748b" stroke-width="2.5"/>' +
@@ -331,7 +318,7 @@ export function pintarMochilaYEquipo() {
       layout = document.createElement("div");
       layout.id = "mochilaSplitLayout";
       layout.style.display = "grid";
-      layout.style.gridTemplateColumns = "minmax(260px, 1fr) minmax(380px, 1.35fr)";
+      layout.style.gridTemplateColumns = window.innerWidth < 760 ? "1fr" : "minmax(260px, 0.85fr) minmax(360px, 1.25fr)";
       layout.style.gap = "16px";
       layout.style.alignItems = "start";
 
