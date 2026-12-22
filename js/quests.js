@@ -1,7 +1,7 @@
 // V0.53.0 Questeo — Sistema de tablones de misiones y tareas
-import { state } from "./state.js";
+import { state, ganarXpYSubirNiveles } from "./state.js";
 import { guardarPartida } from "./db.js";
-import { escapeHtml, logMensaje, pintarTodo } from "./ui.js";
+import { escapeHtml, logMensaje, mostrarAvisoSuceso, pintarTodo } from "./ui.js";
 
 export const MISIONES_BASE_V053 = [
   {
@@ -158,7 +158,6 @@ export function aceptarMision(questId) {
   const q = MISIONES_BASE_V053.find((x) => x.id === questId);
   if (!q || m.activas[questId] || m.reclamadas.includes(questId)) return;
   m.activas[questId] = { aceptadaEn: Date.now() };
-  registrarEventoMision("mover_casilla", { zona: state.yo.zona, x: state.yo.x, y: state.yo.y });
   logMensaje("Questeo", "Aceptaste el encargo: <strong>" + escapeHtml(q.titulo) + "</strong>.");
   renderizarTablonMisiones();
   guardarPartida();
@@ -173,11 +172,17 @@ export function reclamarRecompensaMision(questId) {
   m.reclamadas.push(questId);
   delete m.activas[questId];
   state.yo.oro = (state.yo.oro || 0) + q.recompensaOro;
-  state.yo.xp = (state.yo.xp || 0) + q.recompensaXp;
+  const resLvl = ganarXpYSubirNiveles(q.recompensaXp);
+  const lvlTxt = resLvl.subioNiveles > 0
+    ? (" · ¡Subiste +" + resLvl.subioNiveles + " nivel(es) -> Nivel " + state.yo.nivel + "!")
+    : "";
   logMensaje(
     "Questeo",
-    "Recompensa reclamada por <strong>" + escapeHtml(q.titulo) + "</strong>: +" + q.recompensaOro + " oro y +" + q.recompensaXp + " XP."
+    "Recompensa reclamada por <strong>" + escapeHtml(q.titulo) + "</strong>: +" + q.recompensaOro + " oro y +" + q.recompensaXp + " XP" + lvlTxt + "."
   );
+  if (resLvl.subioNiveles > 0) {
+    mostrarAvisoSuceso("¡Subida de nivel! Ahora eres <strong>Nivel " + state.yo.nivel + "</strong> y tienes <strong>" + state.yo.puntosStat + "</strong> puntos de atributo libres.", false);
+  }
   renderizarTablonMisiones();
   pintarTodo();
   guardarPartida();

@@ -39,6 +39,12 @@ import {
   toggleSubpanelCombate
 } from "./combat.js";
 import {
+  abrirTablonMisiones,
+  aceptarMision,
+  cerrarTablonMisiones,
+  reclamarRecompensaMision
+} from "./quests.js";
+import {
   adminEditarCoordenadasDirecto,
   adminSaltarACoordenadas,
   aplicarBrochaCasilla,
@@ -201,6 +207,7 @@ export function salirMundo() {
   abrirDrawerDerecho(null);
   cerrarResumenCombate();
   cerrarMercadoModal();
+  cerrarTablonMisiones();
   document.getElementById("screenJuego")?.classList.add("hidden");
   document.getElementById("screenLogin")?.classList.remove("hidden");
   const msg = document.getElementById("loginMsg");
@@ -234,8 +241,10 @@ function registrarFuncionesGlobales() {
     accionCasilla,
     abrirMercadoModal,
     cerrarMercadoModal,
-    abrirTablonModal,
-    cerrarTablonModal,
+    abrirTablonMisiones,
+    cerrarTablonMisiones,
+    aceptarMision,
+    reclamarRecompensaMision,
     seleccionarTabTienda,
     comprarObjetoTienda,
     venderObjetoMochila,
@@ -288,6 +297,7 @@ function registrarFuncionesGlobales() {
     entrarInteriorCasa,
     invalidarCacheFachadas3D,
     salirInteriorCasa,
+    moverRelativoCamara3D,
     girarCamara3D,
     alternarModoCamara3D,
     centrarCamara3D,
@@ -313,9 +323,9 @@ document.addEventListener("keydown", (ev) => {
       cerrarMercadoModal();
       return;
     }
-    const mTab = document.getElementById("tablonModal");
+    const mTab = document.getElementById("tablonMisionesModal");
     if (mTab && !mTab.classList.contains("hidden")) {
-      cerrarTablonModal();
+      cerrarTablonMisiones();
     }
     return;
   }
@@ -356,63 +366,3 @@ window.addEventListener("beforeunload", () => {
 registrarFuncionesGlobales();
 cargarConfigDb();
 cargarEdicionesMapa();
-
-
-function _buscarContenedorTablon() {
-  const ids = [
-    "panelTablon",
-    "tablonMisionesBox",
-    "tablonBox",
-    "panelMisiones",
-    "misionesBox",
-    "tablonPanel"
-  ];
-  for (const id of ids) {
-    const el = document.getElementById(id);
-    if (el && el.id !== "tablonModalBody") return el;
-  }
-  return null;
-}
-
-export function abrirTablonModal() {
-  const modal = document.getElementById("tablonModal");
-  const body = document.getElementById("tablonModalBody");
-  if (!modal || !body) return;
-  if (modal.parentElement !== document.body) {
-    document.body.appendChild(modal);
-  }
-  const srcEl = _buscarContenedorTablon();
-  if (srcEl && srcEl !== modal && !modal.contains(srcEl)) {
-    srcEl.classList.remove("hidden");
-    srcEl.style.display = "";
-    if (srcEl.parentElement !== body) {
-      body.innerHTML = "";
-      body.appendChild(srcEl);
-    }
-  }
-  modal.classList.remove("hidden");
-}
-
-export function cerrarTablonModal() {
-  const modal = document.getElementById("tablonModal");
-  if (modal) modal.classList.add("hidden");
-}
-
-
-function instalarWrapperTablonModal() {
-  if (typeof window.abrirTablonMisiones === "function" && !window.abrirTablonMisiones._wrappedModal) {
-    const origAbrirTablon = window.abrirTablonMisiones;
-    const wrapped = function(...args) {
-      const res = origAbrirTablon.apply(this, args);
-      try {
-        abrirTablonModal();
-      } catch (e) {}
-      return res;
-    };
-    wrapped._wrappedModal = true;
-    window.abrirTablonMisiones = wrapped;
-  }
-}
-queueMicrotask(instalarWrapperTablonModal);
-window.addEventListener("DOMContentLoaded", instalarWrapperTablonModal);
-window.addEventListener("load", instalarWrapperTablonModal);

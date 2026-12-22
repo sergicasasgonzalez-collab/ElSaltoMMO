@@ -18,6 +18,12 @@ import {
   xpNecesariaParaNivel
 } from "./state.js";
 import { guardarPartida } from "./db.js";
+import {
+  abrirTablonMisiones,
+  esTablonDeGremioEnInterior,
+  esTablonMurallaPoblado,
+  registrarEventoMision
+} from "./quests.js";
 
 export function tipoCasilla(zId, x, y) {
   const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[zId + ":" + x + "," + y];
@@ -349,7 +355,8 @@ export function elegirEnemigoParaZona(zId) {
     ataque: Math.max(5, Math.round(plantilla.ataqueBase * (1 + ((nv - 1) * 0.06)))),
     xpBase: plantilla.xpBase,
     oroBase: plantilla.oroBase,
-    probBase: plantilla.probBase || 0.55
+    probBase: plantilla.probBase || 0.55,
+    dropGarantizadoOProb: plantilla.dropGarantizadoOProb || ""
   };
 }
 
@@ -477,6 +484,7 @@ export function finalizarVictoriaCombate() {
   const en = state.estadoCombate.enemigo;
   marcarEnemigoDescubierto(en.id);
   const zId = state.estadoCombate.zId;
+  registrarEventoMision("kill_enemigo", { zona: zId, enemigoId: en.id });
   const bonosEq = calcularBonosEquipo();
   const sue = (yo.atributos && yo.atributos.suerte) ? yo.atributos.suerte : 1;
   const fue = (yo.atributos && yo.atributos.fuerza) ? yo.atributos.fuerza : 1;
@@ -730,6 +738,7 @@ export function moverA(nx, ny) {
 
   yo.x = tx;
   yo.y = ty;
+  registrarEventoMision("mover_casilla", { zona: yo.zona, x: yo.x, y: yo.y });
   const tLlegada = tipoCasilla(yo.zona, yo.x, yo.y);
   const infoLlegada = resolverCasilla(yo.zona, yo.x, yo.y);
 
