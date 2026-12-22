@@ -27,26 +27,6 @@
       text-decoration: none;
     }
     .version-badge-link:hover { background: rgba(56, 189, 248, 0.25); }
-    .intro-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      background: linear-gradient(180deg, rgba(7, 12, 22, 0.8), rgba(7, 12, 22, 0.96));
-      backdrop-filter: blur(6px);
-    }
-    .intro-card {
-      width: min(720px, 100%);
-      background: #141d2c;
-      border: 2px solid #f59e0b;
-      border-radius: 16px;
-      padding: 26px;
-      text-align: center;
-      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.75);
-    }
     .portada-grid {
       display: grid;
       grid-template-columns: 1.2fr 0.9fr;
@@ -82,21 +62,6 @@
   </style>
 </head>
 <body>
-  <!-- INTRO SALTABLE AL ENTRAR -->
-  <div id="introOverlay" class="intro-overlay" role="dialog" aria-modal="true" aria-label="Introducción ElSaltoMMO">
-    <div class="intro-card">
-      <span class="pill" style="border-color:#f59e0b; color:#fbbf24;">V0.52 · Interiores</span>
-      <h1 class="accent" style="margin-top:10px; font-size:2rem;">ElSaltoMMO</h1>
-      <p class="muted" style="font-size:15px; color:#e2e8f0; max-width:540px; margin:0 auto 18px;">
-        Recorre Villa Robledal, entra en la cantina y el mercado con la nueva vista de interiores,
-        comercia con el elfito y conserva tu progreso.
-      </p>
-      <div class="row" style="justify-content:center; gap:10px;">
-        <button id="btnSaltarIntroOverlay" class="main" type="button">Saltar intro</button>
-        <a class="version-badge-link" href="./changelog.html">Ver Changelog V0.52</a>
-      </div>
-    </div>
-  </div>
 
   <!-- LOGIN -->
   <div id="screenLogin" class="box">
@@ -126,7 +91,6 @@
         </div>
 
         <div class="row" style="margin-top:12px;">
-          <button type="button" onclick="abrirIntroOverlay()">Repetir intro</button>
           <button type="button" onclick="abrirIntro()">Ver Intro (Zoco y Elfito)</button>
         </div>
       </div>
@@ -403,25 +367,6 @@
   <div id="combatModal" class="combat-backdrop hidden"></div>
   <div id="combatSummaryModal" class="summary-backdrop hidden"></div>
   <div id="mercadoModal" class="mercado-backdrop hidden"></div>
-
-  <script>
-    (function () {
-      const overlay = document.getElementById("introOverlay");
-      const btnSaltar = document.getElementById("btnSaltarIntroOverlay");
-      function cerrarOverlay() {
-        if (overlay) overlay.classList.add("hidden");
-      }
-      window.abrirIntroOverlay = function () {
-        if (overlay) overlay.classList.remove("hidden");
-      };
-      if (btnSaltar) btnSaltar.addEventListener("click", cerrarOverlay);
-      document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && overlay && !overlay.classList.contains("hidden")) {
-          cerrarOverlay();
-        }
-      });
-    })();
-  </script>
   <script type="module" src="js/main.js"></script>
   <script src="./js/interiors_manager.js"></script>
 </body>
