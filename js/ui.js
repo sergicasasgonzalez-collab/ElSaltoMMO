@@ -785,6 +785,8 @@ export function pintarTodo() {
       btnAcc.textContent = "Entrar al Mercado";
     } else if (esCantinaElfito) {
       btnAcc.textContent = "Beber y Descansar";
+    } else if (tActual === "path") {
+      btnAcc.textContent = "Actuar en este punto";
     } else {
       btnAcc.textContent = z.accionTxt || "Actuar en este punto";
     }
