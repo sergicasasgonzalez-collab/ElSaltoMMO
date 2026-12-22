@@ -34,6 +34,10 @@ import {
   puertaDeCasa,
   tipoCasilla
 } from "./combat.js";
+import {
+  esTablonDeGremioEnInterior,
+  esTablonMurallaPoblado
+} from "./quests.js";
 import { actualizarUiMaster } from "./admin.js";
 
 export function escapeHtml(str) {
@@ -762,8 +766,13 @@ export function pintarTodo() {
 
   const btnAcc = document.getElementById("btnAccionN1");
   if (btnAcc) {
+    const tieneTablon =
+      esTablonDeGremioEnInterior(yo.zona, yo.x, yo.y, Boolean(state.enInteriorCasa)) ||
+      esTablonMurallaPoblado(yo.zona, yo.x, yo.y);
     if (tActual === "portal") {
       btnAcc.textContent = "Atravesar portal";
+    } else if (tieneTablon) {
+      btnAcc.textContent = "Mirar tablón de misiones";
     } else if (esCasillaMercado(yo.zona, yo.x, yo.y)) {
       btnAcc.textContent = "Entrar al Mercado";
     } else {
