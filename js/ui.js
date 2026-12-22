@@ -143,9 +143,10 @@ export function actualizarBarraXpSuperior() {
 
 export function actualizarResumenBotonesDrawer() {
   const yo = state.yo;
-  const eqCount = Object.values(yo.equipo || {}).filter(Boolean).length;
+  asegurarSlotsEquipoJugador(yo);
+  const eqCount = PAPERDOLL_SLOTS.filter((s) => Boolean(yo.equipo && yo.equipo[s.id])).length;
   const bM = document.getElementById("badgeDrawerMochila");
-  if (bM) bM.textContent = (yo.mochila || []).length + " obj · " + eqCount + "/" + SLOTS_EQUIPO.length;
+  if (bM) bM.textContent = (yo.mochila || []).length + " obj · " + eqCount + "/" + PAPERDOLL_SLOTS.length;
 
   let totalEn = 0;
   let descEn = 0;
@@ -203,8 +204,120 @@ export function toggleDrawerDerecho(panel) {
   }
 }
 
+const PAPERDOLL_SLOTS = [
+  { id: "casco", nombre: "Casco", x: 50, y: 10 },
+  { id: "collar", nombre: "Collar", x: 50, y: 22 },
+  { id: "pecho", nombre: "Pechera / Chaqueta", x: 50, y: 40 },
+  { id: "mano_derecha", nombre: "Mano derecha", x: 16, y: 47 },
+  { id: "mano_izquierda", nombre: "Mano izquierda", x: 84, y: 47 },
+  { id: "hombreras", nombre: "Hombreras", x: 24, y: 31 },
+  { id: "cinturon", nombre: "Cinturón", x: 50, y: 55 },
+  { id: "pantalones", nombre: "Pantalones", x: 50, y: 69 },
+  { id: "rodilleras", nombre: "Rodilleras", x: 34, y: 81 },
+  { id: "botas", nombre: "Botas", x: 50, y: 93 }
+];
+
+function asegurarSlotsEquipoJugador(yo) {
+  if (!yo.equipo || typeof yo.equipo !== "object") yo.equipo = {};
+  PAPERDOLL_SLOTS.forEach((s) => {
+    if (!(s.id in yo.equipo)) yo.equipo[s.id] = null;
+  });
+}
+
+function resolverSlotEquipo(obj, meta) {
+  const validSlots = new Set(PAPERDOLL_SLOTS.map((s) => s.id));
+  const rawSlot = meta && meta.slot ? String(meta.slot) : "";
+  if (validSlots.has(rawSlot)) return rawSlot;
+
+  const aliasMap = {
+    arma: "mano_derecha",
+    escudo: "mano_izquierda",
+    mano: "mano_izquierda",
+    cabeza: "casco",
+    cuello: "collar",
+    amuleto: "collar",
+    torso: "pecho",
+    armadura: "pecho",
+    hombros: "hombreras",
+    cintura: "cinturon",
+    piernas: "pantalones",
+    rodilla: "rodilleras",
+    pies: "botas"
+  };
+  if (aliasMap[rawSlot]) return aliasMap[rawSlot];
+
+  const lower = String(obj || "").toLowerCase();
+  if (lower.includes("casco") || lower.includes("gorro") || lower.includes("sombrero") || lower.includes("yelmo")) return "casco";
+  if (lower.includes("collar") || lower.includes("amuleto") || lower.includes("colgante") || lower.includes("gargantilla")) return "collar";
+  if (lower.includes("hombrera")) return "hombreras";
+  if (lower.includes("cintur") || lower.includes("faja")) return "cinturon";
+  if (lower.includes("rodillera") || lower.includes("greba")) return "rodilleras";
+  if (lower.includes("bota") || lower.includes("pantufla") || lower.includes("zapato") || lower.includes("sandalia")) return "botas";
+  if (lower.includes("pantal") || lower.includes("calzas") || lower.includes("mallas")) return "pantalones";
+  if (lower.includes("pechera") || lower.includes("chaqueta") || lower.includes("chaleco") || lower.includes("túnica") || lower.includes("tunica") || lower.includes("armadura")) return "pecho";
+  if (lower.includes("espada") || lower.includes("daga") || lower.includes("tetera") || lower.includes("vara") || lower.includes("báculo") || lower.includes("hacha")) return "mano_derecha";
+  return "mano_izquierda";
+}
+
+function renderizarPerfilPaperdollHtml(yo) {
+  asegurarSlotsEquipoJugador(yo);
+  const nodos = PAPERDOLL_SLOTS.map((s) => {
+    const item = yo.equipo[s.id] || null;
+    const filledClass = item ? " filled" : "";
+    const labelItem = item ? escapeHtml(item) : "Vacío";
+    const btnQuitar = item
+      ? '<button type="button" class="mini-btn" style="padding:1px 6px; font-size:10px; margin-top:3px;" onclick="desequiparSlot(\'' + s.id + '\')">Quitar</button>'
+      : '';
+    return (
+      '<div class="pd-slot' + filledClass + '" style="left:' + s.x + '%; top:' + s.y + '%;">' +
+        '<div class="pd-slot-title">' + escapeHtml(s.nombre) + '</div>' +
+        '<div class="pd-slot-item" title="' + labelItem + '">' + labelItem + '</div>' +
+        btnQuitar +
+      '</div>'
+    );
+  }).join("");
+
+  return (
+    '<style>' +
+      '.pd-wrap{display:grid;grid-template-columns:minmax(290px,1.15fr) minmax(240px,0.85fr);gap:14px;align-items:start;}' +
+      '@media(max-width:720px){.pd-wrap{grid-template-columns:1fr;}}' +
+      '.pd-stage{position:relative;min-height:460px;border:1px solid #2b3f5e;border-radius:12px;background:radial-gradient(circle at 50% 35%,rgba(56,189,248,0.12),rgba(9,14,24,0.96) 72%);overflow:hidden;}' +
+      '.pd-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}' +
+      '.pd-slot{position:absolute;transform:translate(-50%,-50%);width:124px;padding:6px 7px;border-radius:9px;border:1px solid #33486b;background:rgba(13,20,34,0.92);text-align:center;box-shadow:0 6px 18px rgba(0,0,0,0.45);z-index:2;}' +
+      '.pd-slot.filled{border-color:#f59e0b;background:rgba(34,24,10,0.94);}' +
+      '.pd-slot-title{font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:#93c5fd;font-weight:700;}' +
+      '.pd-slot-item{font-size:11px;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;}' +
+      '.pd-side-list{display:flex;flex-direction:column;gap:6px;max-height:460px;overflow-y:auto;}' +
+    '</style>' +
+    '<div class="pd-wrap">' +
+      '<div class="pd-stage">' +
+        '<svg class="pd-svg" viewBox="0 0 400 500" aria-hidden="true">' +
+          '<circle cx="200" cy="64" r="28" fill="none" stroke="#64748b" stroke-width="2.5" stroke-dasharray="5 3"/>' +
+          '<path d="M174 92 L226 92 L248 128 L286 156 L266 184 L244 166 L244 275 L234 360 L238 468 L206 468 L202 365 L198 365 L194 468 L162 468 L166 360 L156 275 L156 166 L134 184 L114 156 L152 128 Z" fill="rgba(148,163,184,0.06)" stroke="#64748b" stroke-width="2.5"/>' +
+          '<line x1="156" y1="166" x2="72" y2="235" stroke="#475569" stroke-width="2" stroke-dasharray="4 4"/>' +
+          '<line x1="244" y1="166" x2="328" y2="235" stroke="#475569" stroke-width="2" stroke-dasharray="4 4"/>' +
+        '</svg>' +
+        nodos +
+      '</div>' +
+      '<div class="pd-side-list">' +
+        '<div class="muted" style="font-size:12px;"><strong>Resumen por hueco (10)</strong></div>' +
+        PAPERDOLL_SLOTS.map((s) => {
+          const item = yo.equipo[s.id] || null;
+          return (
+            '<div class="inv-item">' +
+              '<div><strong>' + escapeHtml(s.nombre) + ':</strong> ' + (item ? escapeHtml(item) : '<span class="muted">Vacío</span>') + '</div>' +
+              (item ? '<button class="mini-btn" type="button" onclick="desequiparSlot(\'' + s.id + '\')">Desequipar</button>' : '') +
+            '</div>'
+          );
+        }).join("") +
+      '</div>' +
+    '</div>'
+  );
+}
+
 export function pintarMochilaYEquipo() {
   const yo = state.yo;
+  asegurarSlotsEquipoJugador(yo);
   const lista = document.getElementById("listaMochilaDetallada");
   const mochTxt = document.getElementById("mochilaTxt");
   if (mochTxt) mochTxt.textContent = "Objetos en bolsa: " + (yo.mochila || []).length;
@@ -215,12 +328,14 @@ export function pintarMochilaYEquipo() {
     } else {
       lista.innerHTML = yo.mochila.map((obj, idx) => {
         const meta = infoObjeto(obj);
+        const slotId = resolverSlotEquipo(obj, meta);
+        const slotMeta = PAPERDOLL_SLOTS.find((s) => s.id === slotId);
         const abs = esObjetoAbsorbible(obj);
         return (
           '<div class="inv-item">' +
             '<div>' +
               '<strong>' + escapeHtml(obj) + '</strong>' +
-              '<div class="inv-item-meta">' + escapeHtml(meta.desc || "") + '</div>' +
+              '<div class="inv-item-meta">' + escapeHtml((slotMeta ? slotMeta.nombre + " · " : "") + (meta.desc || "")) + '</div>' +
             '</div>' +
             '<div class="row" style="gap:4px;">' +
               (abs ? '<button class="mini-btn" type="button" onclick="absorberObjetoMochila(' + idx + ')">Absorber</button>' : '') +
@@ -236,72 +351,19 @@ export function pintarMochilaYEquipo() {
   if (!slotsCont && lista && lista.parentElement) {
     slotsCont = document.createElement("div");
     slotsCont.id = "equipoSlotsResumen";
-    slotsCont.style.marginTop = "12px";
+    slotsCont.style.marginTop = "14px";
     lista.parentElement.appendChild(slotsCont);
   }
-
-  const resumenRows = [];
-  SLOTS_EQUIPO.forEach((s) => {
-    const slotEl = document.getElementById("slot-" + s.id);
-    const txtEl = document.getElementById("slotTxt-" + s.id);
-    const item = yo.equipo ? yo.equipo[s.id] : null;
-    if (slotEl) slotEl.classList.toggle("filled", Boolean(item));
-    if (txtEl) txtEl.textContent = item || "Vacío";
-    resumenRows.push(
-      '<div class="inv-item">' +
-        '<div><strong>' + escapeHtml(s.nombre) + ':</strong> ' + (item ? escapeHtml(item) : '<span class="muted">Vacío</span>') + '</div>' +
-        (item ? '<button class="mini-btn" type="button" onclick="desequiparSlot(\'' + s.id + '\')">Desequipar</button>' : '') +
-      '</div>'
-    );
-  });
-
   if (slotsCont) {
-    slotsCont.innerHTML =
-      '<div class="muted" style="font-size:12px; margin-bottom:6px;"><strong>Equipo actual</strong></div>' +
-      '<div class="inv-list">' + resumenRows.join("") + '</div>';
+    slotsCont.innerHTML = renderizarPerfilPaperdollHtml(yo);
   }
-}
-
-function resolverSlotEquipo(obj, meta) {
-  const validSlots = new Set(SLOTS_EQUIPO.map((s) => s.id));
-  const rawSlot = meta && meta.slot ? String(meta.slot) : "";
-  if (validSlots.has(rawSlot)) return rawSlot;
-
-  const aliasMap = {
-    arma: "mano_derecha",
-    escudo: "mano_izquierda",
-    mano: "mano_izquierda",
-    cabeza: "casco",
-    torso: "pecho",
-    armadura: "pecho",
-    piernas: "pantalones",
-    pies: "botas"
-  };
-  if (aliasMap[rawSlot]) return aliasMap[rawSlot];
-
-  const lower = String(obj || "").toLowerCase();
-  if (lower.includes("casco") || lower.includes("gorro") || lower.includes("sombrero")) return "casco";
-  if (lower.includes("pecho") || lower.includes("chaleco") || lower.includes("túnica") || lower.includes("tunica") || lower.includes("armadura")) return "pecho";
-  if (lower.includes("pantal") || lower.includes("calzas") || lower.includes("grebas")) return "pantalones";
-  if (lower.includes("bota") || lower.includes("pantufla") || lower.includes("zapato") || lower.includes("sandalia")) return "botas";
-  if (lower.includes("espada") || lower.includes("daga") || lower.includes("tetera") || lower.includes("vara") || lower.includes("báculo")) return "mano_derecha";
-  return "mano_izquierda";
 }
 
 export function equiparObjeto(idx) {
   normalizarFichaJugador();
   const yo = state.yo;
+  asegurarSlotsEquipoJugador(yo);
   if (!Array.isArray(yo.mochila) || idx < 0 || idx >= yo.mochila.length) return;
-  if (!yo.equipo || typeof yo.equipo !== "object") {
-    yo.equipo = {
-      casco: null,
-      pecho: null,
-      pantalones: null,
-      botas: null,
-      mano_derecha: null,
-      mano_izquierda: null
-    };
-  }
   const obj = yo.mochila[idx];
   const meta = infoObjeto(obj);
   const slotId = resolverSlotEquipo(obj, meta);
@@ -311,14 +373,16 @@ export function equiparObjeto(idx) {
   if (prev) yo.mochila.push(prev);
   yo.equipo[slotId] = obj;
 
-  logMensaje("Equipo", "Equipaste <strong>" + escapeHtml(obj) + "</strong> en <strong>" + escapeHtml(nombreSlotLegible(slotId)) + "</strong>.");
+  const slotLabel = (PAPERDOLL_SLOTS.find((s) => s.id === slotId) || {}).nombre || nombreSlotLegible(slotId);
+  logMensaje("Equipo", "Equipaste <strong>" + escapeHtml(obj) + "</strong> en <strong>" + escapeHtml(slotLabel) + "</strong>.");
   pintarTodo();
   guardarPartida();
 }
 
 export function desequiparSlot(slotId) {
   const yo = state.yo;
-  if (!yo.equipo || !yo.equipo[slotId]) return;
+  asegurarSlotsEquipoJugador(yo);
+  if (!yo.equipo[slotId]) return;
   yo.mochila.push(yo.equipo[slotId]);
   yo.equipo[slotId] = null;
   pintarTodo();
