@@ -294,6 +294,12 @@ export function construirPayloadPartida() {
     xp: typeof yo.xp === "number" ? yo.xp : 0,
     puntosStat: typeof yo.puntosStat === "number" ? yo.puntosStat : 0,
     enemigosDescubiertos: Array.isArray(yo.enemigosDescubiertos) ? yo.enemigosDescubiertos : [],
+    misiones: yo.misiones && typeof yo.misiones === "object" ? yo.misiones : {
+      activas: {},
+      completadas: [],
+      reclamadas: [],
+      progreso: { killsBosque: 0, comprasMercado: 0, patrullaCruce: false }
+    },
     historialCronica: cronica,
     actualizadoEn: new Date().toISOString()
   };
@@ -317,6 +323,14 @@ export function aplicarPayloadPartida(guardada, nombreFallback, estiloFallback) 
   yo.xp = typeof guardada.xp === "number" ? guardada.xp : 0;
   yo.puntosStat = typeof guardada.puntosStat === "number" ? guardada.puntosStat : 0;
   yo.enemigosDescubiertos = Array.isArray(guardada.enemigosDescubiertos) ? guardada.enemigosDescubiertos : [];
+  yo.misiones = guardada.misiones && typeof guardada.misiones === "object"
+    ? JSON.parse(JSON.stringify(guardada.misiones))
+    : {
+        activas: {},
+        completadas: [],
+        reclamadas: [],
+        progreso: { killsBosque: 0, comprasMercado: 0, patrullaCruce: false }
+      };
   normalizarFichaJugador();
   state.mensajesCronicaLocal = Array.isArray(guardada.historialCronica) ? guardada.historialCronica.slice(-100) : [];
   if (typeof window.renderizarChat === "function") window.renderizarChat();

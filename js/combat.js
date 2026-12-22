@@ -18,6 +18,12 @@ import {
   xpNecesariaParaNivel
 } from "./state.js";
 import { guardarPartida } from "./db.js";
+import {
+  abrirTablonMisiones,
+  esTablonDeGremioEnInterior,
+  esTablonMurallaPoblado,
+  registrarEventoMision
+} from "./quests.js";
 
 function setTxt(id, value) {
   const el = document.getElementById(id);
@@ -514,6 +520,7 @@ export function finalizarVictoriaCombate() {
   const en = state.estadoCombate.enemigo;
   marcarEnemigoDescubierto(en.id);
   const zId = state.estadoCombate.zId;
+  registrarEventoMision("kill_enemigo", { zona: zId, enemigoId: en.id });
   const bonosEq = calcularBonosEquipo();
   const sue = (yo.atributos && yo.atributos.suerte) ? yo.atributos.suerte : 1;
   const fue = (yo.atributos && yo.atributos.fuerza) ? yo.atributos.fuerza : 1;
@@ -767,6 +774,7 @@ export function moverA(nx, ny) {
 
   yo.x = tx;
   yo.y = ty;
+  registrarEventoMision("mover_casilla", { zona: yo.zona, x: yo.x, y: yo.y });
   const tLlegada = tipoCasilla(yo.zona, yo.x, yo.y);
   const infoLlegada = resolverCasilla(yo.zona, yo.x, yo.y);
 
@@ -790,7 +798,9 @@ export function moverA(nx, ny) {
     if (typeof window.logMensaje === "function") {
       window.logMensaje("Interior", "Entras en " + (infoLlegada.titulo || "el interior") + " (" + yo.x + ", " + yo.y + ").");
     }
-    if (infoLlegada.esMercado) {
+    if (esTablonDeGremioEnInterior(yo.zona, yo.x, yo.y, true)) {
+      abrirTablonMisiones(yo.zona);
+    } else if (infoLlegada.esMercado) {
       abrirMercadoModal();
     }
     guardarPartida();
@@ -862,6 +872,14 @@ export function accionCasilla() {
       window.logMensaje("Interior", yo.nombre + " entra en " + (info.titulo || "el edificio") + " (" + yo.x + ", " + yo.y + ").");
     }
     guardarPartida();
+    return;
+  }
+  if (esTablonDeGremioEnInterior(yo.zona, yo.x, yo.y, Boolean(state.enInteriorCasa))) {
+    abrirTablonMisiones(yo.zona);
+    return;
+  }
+  if (esTablonMurallaPoblado(yo.zona, yo.x, yo.y)) {
+    abrirTablonMisiones(yo.zona);
     return;
   }
   if (info.esMercado) {

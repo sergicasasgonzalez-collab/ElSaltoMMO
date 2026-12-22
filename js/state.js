@@ -82,7 +82,17 @@ export const state = {
     nivel: 1,
     xp: 0,
     puntosStat: 0,
-    enemigosDescubiertos: []
+    enemigosDescubiertos: [],
+    misiones: {
+      activas: {},
+      completadas: [],
+      reclamadas: [],
+      progreso: {
+        killsBosque: 0,
+        comprasMercado: 0,
+        patrullaCruce: false
+      }
+    }
   }
 };
 
@@ -245,6 +255,26 @@ export function normalizarFichaJugador() {
 
   const pts = parseInt(yo.puntosStat, 10);
   yo.puntosStat = isNaN(pts) ? 0 : Math.max(0, pts);
+
+  if (!yo.misiones || typeof yo.misiones !== "object") {
+    yo.misiones = {
+      activas: {},
+      completadas: [],
+      reclamadas: [],
+      progreso: { killsBosque: 0, comprasMercado: 0, patrullaCruce: false }
+    };
+  } else {
+    if (!yo.misiones.activas || typeof yo.misiones.activas !== "object") yo.misiones.activas = {};
+    if (!Array.isArray(yo.misiones.completadas)) yo.misiones.completadas = [];
+    if (!Array.isArray(yo.misiones.reclamadas)) yo.misiones.reclamadas = [];
+    if (!yo.misiones.progreso || typeof yo.misiones.progreso !== "object") {
+      yo.misiones.progreso = { killsBosque: 0, comprasMercado: 0, patrullaCruce: false };
+    } else {
+      yo.misiones.progreso.killsBosque = Math.max(0, parseInt(yo.misiones.progreso.killsBosque || 0, 10) || 0);
+      yo.misiones.progreso.comprasMercado = Math.max(0, parseInt(yo.misiones.progreso.comprasMercado || 0, 10) || 0);
+      yo.misiones.progreso.patrullaCruce = Boolean(yo.misiones.progreso.patrullaCruce);
+    }
+  }
 
   const maxHp = calcularVidaMaxima();
   if (typeof yo.hp !== "number" || isNaN(yo.hp)) yo.hp = maxHp;

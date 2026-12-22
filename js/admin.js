@@ -36,6 +36,53 @@ function setValorInput(id, valor) {
   if (el) el.value = valor;
 }
 
+function asegurarControlTablonCasilla() {
+  let chk = document.getElementById("chkTablonMisiones");
+  let sel = document.getElementById("selTablonModo");
+  if (chk && sel) return { chk, sel };
+
+  const chkEntrable = asegurarControlCasaEntrable();
+  const panel = document.getElementById("panelMaster");
+  const host = (chkEntrable && chkEntrable.parentElement) || panel;
+  if (!host) return null;
+
+  const wrap = document.createElement("div");
+  wrap.id = "wrapTablonMisionesAdmin";
+  wrap.style.display = "inline-flex";
+  wrap.style.alignItems = "center";
+  wrap.style.gap = "6px";
+  wrap.style.marginLeft = "8px";
+
+  const lbl = document.createElement("label");
+  lbl.className = "inline-check";
+  lbl.style.display = "inline-flex";
+  lbl.style.alignItems = "center";
+  lbl.style.gap = "4px";
+
+  chk = document.createElement("input");
+  chk.type = "checkbox";
+  chk.id = "chkTablonMisiones";
+
+  lbl.appendChild(chk);
+  lbl.appendChild(document.createTextNode("Tablón misiones"));
+
+  sel = document.createElement("select");
+  sel.id = "selTablonModo";
+  sel.innerHTML =
+    '<option value="interior_gremio">Gremio (interior)</option>' +
+    '<option value="muralla_exterior">Muralla (exterior)</option>';
+  sel.disabled = true;
+
+  chk.addEventListener("change", () => {
+    sel.disabled = !chk.checked;
+  });
+
+  wrap.appendChild(lbl);
+  wrap.appendChild(sel);
+  host.appendChild(wrap);
+  return { chk, sel };
+}
+
 function asegurarControlCasaEntrable() {
   let chk = document.getElementById("chkCasaEntrable");
   if (chk) return chk;
@@ -132,6 +179,13 @@ export function cargarCasillaActualEnEditor(x, y, forzar) {
   setValorInput("selBrocha", tipoActual);
   setValorInput("selPuertaCasa", puertaActual || "sur");
   setCheckedInput("chkCasaEntrable", entrableActual);
+  const ctrlTablon = asegurarControlTablonCasilla();
+  if (ctrlTablon) {
+    const esTablon = Boolean(ed && ed.esTablon);
+    ctrlTablon.chk.checked = esTablon;
+    ctrlTablon.sel.value = (ed && ed.tablonModo) || "interior_gremio";
+    ctrlTablon.sel.disabled = !esTablon;
+  }
   setValorInput("inpTituloCasilla", tituloActual);
   setValorInput("inpImgCasilla", srcActual);
   setValorInput("inpImgInterior", interiorActual);
@@ -168,6 +222,7 @@ export function actualizarUiMaster() {
 
   if (autorizado && state.esMasterActivo && state.yo) {
     asegurarControlCasaEntrable();
+    asegurarControlTablonCasilla();
     cargarCasillaActualEnEditor(state.yo.x, state.yo.y, false);
   }
 }
@@ -188,6 +243,7 @@ export function toggleModoMaster() {
 
   if (state.esMasterActivo) {
     asegurarControlCasaEntrable();
+    asegurarControlTablonCasilla();
     cargarCasillaActualEnEditor(state.yo.x, state.yo.y, true);
     actualizarListaEnemigosAdmin();
     setMsgAdmin("Modo Master activado: campos cargados con la casilla actual.");
@@ -317,6 +373,11 @@ export function aplicarBrochaCasilla(x, y) {
   if (brocha === "casa") {
     ed.puerta = puerta;
     ed.entrable = entrable;
+  }
+  const ctrlTablonSave = asegurarControlTablonCasilla();
+  if (ctrlTablonSave && ctrlTablonSave.chk.checked) {
+    ed.esTablon = true;
+    ed.tablonModo = ctrlTablonSave.sel.value || "interior_gremio";
   }
   if (tituloVal) ed.titulo = tituloVal;
   if (srcVal) ed.src = srcVal;
