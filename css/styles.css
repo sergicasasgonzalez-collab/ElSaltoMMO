@@ -676,3 +676,39 @@ button.main:hover { background: #fbbf24; }
   object-fit: cover;
   display: block;
 }
+
+
+/* Parche quirurgico: panel central unificado para Tablon y Mercado */
+.modal-card,
+.mercado-window {
+  position: relative;
+  width: min(780px, 94vw);
+  max-height: 86vh;
+  overflow-y: auto;
+  background: #141b29;
+  color: #f4f7fb;
+  border: 2px solid #d4a853;
+  border-radius: 14px;
+  padding: 18px 20px;
+  box-shadow: 0 22px 56px rgba(0, 0, 0, 0.82);
+  z-index: 10001;
+}
+
+.modal-header-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #2c3e5e;
+}
+
+.mercado-empty-box {
+  background: #0d1420;
+  border: 1px dashed #475569;
+  border-radius: 10px;
+  padding: 18px;
+  text-align: center;
+  color: #cbd5e1;
+}
