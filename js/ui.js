@@ -766,15 +766,25 @@ export function pintarTodo() {
 
   const btnAcc = document.getElementById("btnAccionN1");
   if (btnAcc) {
+    const coordKey = yo.zona + ":" + yo.x + "," + yo.y;
+    const edActual = state.EDICIONES_MAPA && state.EDICIONES_MAPA[coordKey];
+    const esCantinaElfito =
+      (z && z.cantina && Number(z.cantina[0]) === Number(yo.x) && Number(z.cantina[1]) === Number(yo.y)) ||
+      Boolean(edActual && edActual.tipo === "cantina");
     const tieneTablon =
-      esTablonDeGremioEnInterior(yo.zona, yo.x, yo.y, Boolean(state.enInteriorCasa)) ||
-      esTablonMurallaPoblado(yo.zona, yo.x, yo.y);
+      !esCantinaElfito &&
+      (
+        esTablonDeGremioEnInterior(yo.zona, yo.x, yo.y, Boolean(state.enInteriorCasa)) ||
+        esTablonMurallaPoblado(yo.zona, yo.x, yo.y)
+      );
     if (tActual === "portal") {
       btnAcc.textContent = "Atravesar portal";
     } else if (tieneTablon) {
       btnAcc.textContent = "Mirar tablón de misiones";
     } else if (esCasillaMercado(yo.zona, yo.x, yo.y)) {
       btnAcc.textContent = "Entrar al Mercado";
+    } else if (esCantinaElfito) {
+      btnAcc.textContent = "Beber y Descansar";
     } else {
       btnAcc.textContent = z.accionTxt || "Actuar en este punto";
     }
