@@ -202,6 +202,13 @@ export function cargarCasillaActualEnEditor(x, y, forzar) {
   previsualizarImgInteriorAdmin();
 }
 
+export function refrescarEditorCasillaActiva(forzar) {
+  if (!state.esMasterActivo || !state.yo) return;
+  asegurarControlCasaEntrable();
+  asegurarControlTablonCasilla();
+  cargarCasillaActualEnEditor(state.yo.x, state.yo.y, Boolean(forzar));
+}
+
 export function actualizarUiMaster() {
   const btnM = document.getElementById("btnModoMaster");
   const panelM = document.getElementById("panelMaster");
