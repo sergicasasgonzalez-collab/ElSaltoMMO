@@ -134,6 +134,17 @@
       padding: 8px 10px;
       font-size: 13px;
     }
+    .mercado-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9550;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(5, 9, 17, 0.86);
+      backdrop-filter: blur(4px);
+    }
       .hidden{display:none!important;}
   </style>
 </head>
@@ -233,6 +244,123 @@
       </div>
       <div class="xp-track">
         <div id="topXpFill" class="xp-fill" style="width:0%;"></div>
+      </div>
+    </div>
+
+    <!-- PANEL ADMIN / MASTER -->
+    <div id="panelMaster" class="subbox hidden" style="margin-top:10px; margin-bottom:12px; border:1px solid #f59e0b;">
+      <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div>
+          <strong class="accent" style="font-size:15px;">Panel Master / Admin · Edición de Mapa y Mundo</strong>
+          <div id="msgMaster" class="muted" style="font-size:12px;"></div>
+        </div>
+        <div class="row">
+          <button type="button" class="mini-btn" onclick="toggleModoPintar()">Pintar al clic: <strong id="lblPintarEstado">OFF</strong></button>
+          <button type="button" class="mini-btn" onclick="subirMapaLocalANube()">Subir mapa a BD</button>
+          <button type="button" class="mini-btn" onclick="limpiarEdicionesZonaActual()">Limpiar zona</button>
+        </div>
+      </div>
+
+      <div class="subbox" style="margin-top:0;">
+        <strong style="font-size:13px;">Casilla y Coordenadas</strong>
+        <div class="row" style="margin-top:8px; flex-wrap:wrap; gap:8px;">
+          <label class="muted" style="font-size:12px;">X <input id="inpAdminX" type="number" min="0" max="19" value="10" style="width:64px;" /></label>
+          <label class="muted" style="font-size:12px;">Y <input id="inpAdminY" type="number" min="0" max="19" value="10" style="width:64px;" /></label>
+          <button type="button" class="mini-btn" onclick="adminSaltarACoordenadas()">Ir a (X,Y)</button>
+          <button type="button" class="mini-btn main" onclick="adminEditarCoordenadasDirecto()">Aplicar en (X,Y)</button>
+          <button type="button" class="mini-btn" onclick="usarRutaCasa001EnCasillaActual()">Usar casa001</button>
+        </div>
+
+        <div class="row" style="margin-top:8px; flex-wrap:wrap; gap:8px;">
+          <label class="muted" style="font-size:12px;">Brocha
+            <select id="selBrocha" onchange="sincronizarBrocha()">
+              <option value="auto">Auto (sin edición)</option>
+              <option value="camino">Camino</option>
+              <option value="hierba">Hierba</option>
+              <option value="bosque">Bosque</option>
+              <option value="piedra">Piedra</option>
+              <option value="duna">Duna</option>
+              <option value="muro">Muro</option>
+              <option value="portal">Portal</option>
+              <option value="casa">Casa / Cantina</option>
+            </select>
+          </label>
+          <label class="muted" style="font-size:12px;">Puerta
+            <select id="selPuertaCasa">
+              <option value="sur">Sur</option>
+              <option value="norte">Norte</option>
+              <option value="este">Este</option>
+              <option value="oeste">Oeste</option>
+            </select>
+          </label>
+          <input id="inpTituloCasilla" type="text" placeholder="Título de casilla" style="min-width:170px;" />
+          <button type="button" class="mini-btn main" onclick="aplicarBrochaCasilla()">Aplicar en casilla actual</button>
+        </div>
+
+        <div class="row" style="margin-top:8px; flex-wrap:wrap; gap:8px;">
+          <input id="inpImgCasilla" type="text" placeholder="Ruta fachada (ej. img/casa001.jpg)" style="flex:1; min-width:200px;" oninput="previsualizarImgAdmin()" />
+          <input id="inpArchivoFachada" type="file" accept="image/*" onchange="cargarArchivoFachadaAdmin(this)" style="max-width:210px;" />
+          <img id="prevImgAdmin" alt="" class="hidden" style="height:40px; border-radius:6px; object-fit:cover;" />
+        </div>
+
+        <div class="row" style="margin-top:8px; flex-wrap:wrap; gap:8px;">
+          <input id="inpImgInterior" type="text" placeholder="Ruta interior (ej. img/interiorcantinaelfito002.jpg)" style="flex:1; min-width:200px;" oninput="previsualizarImgInteriorAdmin()" />
+          <input id="inpArchivoInterior" type="file" accept="image/*" onchange="cargarArchivoInteriorAdmin(this)" style="max-width:210px;" />
+          <img id="prevImgInteriorAdmin" alt="" class="hidden" style="height:40px; border-radius:6px; object-fit:cover;" />
+        </div>
+
+        <div class="row" style="margin-top:8px; flex-wrap:wrap; gap:8px;">
+          <button type="button" class="mini-btn" onclick="exportarEdicionesMapa()">Exportar JSON</button>
+          <input id="inpImportarJsonMapa" type="text" placeholder="Pegar JSON de mapa para importar..." style="flex:1; min-width:200px;" />
+          <button type="button" class="mini-btn" onclick="importarJsonMapaANube()">Importar JSON</button>
+        </div>
+        <pre id="outJsonMapa" class="hidden" style="max-height:160px; overflow:auto; background:#080d16; padding:8px; border-radius:8px; font-size:11px; margin-top:8px;"></pre>
+      </div>
+
+      <div class="subbox">
+        <strong style="font-size:13px;">Enemigos y Drops por Zona</strong>
+        <div class="row" style="margin-top:8px; flex-wrap:wrap; gap:8px;">
+          <select id="selEnemigoZona" onchange="cargarEnemigoEnEditor()">
+            <option value="bosque">Bosque</option>
+            <option value="dunas">Dunas</option>
+            <option value="villa">Villa</option>
+          </select>
+          <select id="selEnemigoExistente" onchange="cargarEnemigoEnEditor()">
+            <option value="__nuevo__">+ Nuevo enemigo...</option>
+          </select>
+          <input id="inpEnemigoNombre" type="text" placeholder="Nombre enemigo" />
+          <select id="selEnemigoElemento">
+            <option value="fuego">Fuego</option>
+            <option value="frio">Frío</option>
+            <option value="viento">Viento</option>
+            <option value="agua">Agua</option>
+            <option value="luz">Luz</option>
+            <option value="electrico">Eléctrico</option>
+          </select>
+        </div>
+        <div class="row" style="margin-top:8px; flex-wrap:wrap; gap:8px;">
+          <input id="inpEnemigoHp" type="number" placeholder="HP" style="width:78px;" />
+          <input id="inpEnemigoAtq" type="number" placeholder="ATQ" style="width:78px;" />
+          <input id="inpEnemigoXp" type="number" placeholder="XP" style="width:78px;" />
+          <input id="inpEnemigoOro" type="number" placeholder="Oro" style="width:78px;" />
+          <input id="inpEnemigoProb" type="number" placeholder="Prob %" style="width:84px;" />
+          <input id="inpEnemigoDrop" type="text" placeholder="Drop" style="min-width:160px;" />
+          <input id="inpEnemigoResBonus" type="number" placeholder="+Res" style="width:78px;" />
+          <button type="button" class="mini-btn main" onclick="guardarEnemigoDesdeAdmin()">Guardar enemigo</button>
+          <button type="button" class="mini-btn" onclick="eliminarEnemigoDesdeAdmin()">Eliminar</button>
+        </div>
+      </div>
+
+      <div class="subbox">
+        <strong style="font-size:13px;">Moderación y Avisos</strong>
+        <div class="row" style="margin-top:8px; flex-wrap:wrap; gap:8px;">
+          <button type="button" class="mini-btn" onclick="moderarCurarFull()">Curar 100%</button>
+          <button type="button" class="mini-btn" onclick="moderarDarOro(50)">+50 Oro</button>
+          <button type="button" class="mini-btn" onclick="moderarVolverSpawn()">Volver al spawn</button>
+          <button type="button" class="mini-btn" onclick="moderarLimpiarChat()">Limpiar crónica</button>
+          <input id="inpAvisoMaster" type="text" placeholder="Anuncio para el chat..." style="flex:1; min-width:180px;" />
+          <button type="button" class="mini-btn main" onclick="enviarAvisoMaster()">Enviar aviso</button>
+        </div>
       </div>
     </div>
 
@@ -501,7 +629,37 @@
     </div>
   </div>
 
-  <div id="mercadoModal" class="mercado-backdrop hidden"></div>
+  <div id="mercadoModal" class="mercado-backdrop hidden" role="dialog" aria-modal="true" onclick="if(event.target===this) cerrarMercadoModal();">
+    <div class="combat-modal-card" style="border-color:#38bdf8; max-width:740px; max-height:85vh; overflow-y:auto;">
+      <div class="combat-header">
+        <div>
+          <strong id="mercadoTitulo" class="accent" style="font-size:18px;">Mercado de Villarobledal</strong>
+          <div id="msgMercadoModal" class="muted" style="font-size:12px;">Estás dentro del mercado. El elfo tendero te atiende en el mostrador.</div>
+        </div>
+        <button type="button" class="mini-btn" onclick="cerrarMercadoModal()">✕ Cerrar</button>
+      </div>
+      <div class="row" style="gap:8px; margin-bottom:10px;">
+        <button id="btnShopTab-comprar" class="mini-btn main active" type="button" onclick="seleccionarTabTienda('comprar')">Comprar</button>
+        <button id="btnShopTab-vender" class="mini-btn" type="button" onclick="seleccionarTabTienda('vender')">Vender</button>
+        <button id="btnShopTab-apuesta" class="mini-btn" type="button" onclick="seleccionarTabTienda('apuesta')">Tratos / Oro</button>
+      </div>
+      <div id="shopPanel-comprar">
+        <div id="listaTiendaComprar" class="inv-list"></div>
+      </div>
+      <div id="shopPanel-vender" class="hidden">
+        <div id="listaTiendaVender" class="inv-list"></div>
+      </div>
+      <div id="shopPanel-apuesta" class="hidden">
+        <div class="subbox" style="margin-top:0;">
+          <div class="muted" style="font-size:12px; margin-bottom:8px;">Cambia o regatea con el elfo tendero.</div>
+          <div class="row" style="gap:8px; flex-wrap:wrap;">
+            <button type="button" class="mini-btn" onclick="comerciarOro(10)">Cambiar 10 oro</button>
+            <button type="button" class="mini-btn" onclick="comerciarOro(25)">Cambiar 25 oro</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script type="module">
     import "./js/quests.js";
