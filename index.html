@@ -251,6 +251,72 @@
       </div>
     </div>
 
+    <!-- PANEL MASTER / ADMIN (DESPLEGABLE JUSTO DEBAJO DE NIVEL 1 Y NIVEL 2) -->
+    <div id="panelMaster" class="subbox hidden" style="margin-top:0; margin-bottom:14px; border-color:#f59e0b;">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <div>
+          <strong class="accent">Panel Master / Admin</strong>
+          <span class="muted" style="font-size:12px;"> · Edición de mapa, casillas, interiores y moderación</span>
+        </div>
+        <div class="row">
+          <button id="btnModoPintar" type="button" onclick="toggleModoPintar()">Pintar al clic: OFF</button>
+          <button type="button" onclick="toggleModoMaster()">Cerrar</button>
+        </div>
+      </div>
+
+      <div class="row" style="margin-bottom:8px;">
+        <button type="button" onclick="moderarCurarFull()">Curar 100% HP</button>
+        <button type="button" onclick="moderarDarOro()">+100 Oro</button>
+        <button type="button" onclick="moderarVolverSpawn()">Volver a Spawn</button>
+        <button type="button" onclick="moderarLimpiarChat()">Limpiar Chat</button>
+        <button type="button" onclick="usarRutaCasa001EnCasillaActual()">Casa001 aquí</button>
+        <button type="button" onclick="limpiarEdicionesZonaActual()">Limpiar ediciones zona</button>
+      </div>
+
+      <div class="row" style="margin-bottom:8px;">
+        <label class="muted">Brocha:
+          <select id="selBrochaTipo" onchange="sincronizarBrocha()">
+            <option value="camino">Camino</option>
+            <option value="cantina">Cantina</option>
+            <option value="mercado">Mercado</option>
+            <option value="casa">Casa</option>
+            <option value="bosque">Bosque</option>
+            <option value="dunas">Dunas</option>
+            <option value="muro">Muro</option>
+          </select>
+        </label>
+        <button type="button" onclick="aplicarBrochaCasilla()">Aplicar en casilla actual</button>
+        <label class="muted">X: <input id="admCoordX" type="number" min="0" max="19" style="width:62px;" /></label>
+        <label class="muted">Y: <input id="admCoordY" type="number" min="0" max="19" style="width:62px;" /></label>
+        <button type="button" onclick="adminSaltarACoordenadas()">Ir</button>
+        <button type="button" onclick="adminEditarCoordenadasDirecto()">Guardar coords</button>
+      </div>
+
+      <div class="row" style="margin-bottom:8px;">
+        <input id="admImgFachada" type="text" placeholder="Ruta/URL fachada" style="flex:1; min-width:180px;" oninput="previsualizarImgAdmin()" />
+        <input id="admImgInterior" type="text" placeholder="Ruta/URL interior" style="flex:1; min-width:180px;" oninput="previsualizarImgInteriorAdmin()" />
+        <label class="mini-btn" style="cursor:pointer;">Subir fachada <input type="file" accept="image/*" class="hidden" onchange="cargarArchivoFachadaAdmin(this)" /></label>
+        <label class="mini-btn" style="cursor:pointer;">Subir interior <input type="file" accept="image/*" class="hidden" onchange="cargarArchivoInteriorAdmin(this)" /></label>
+      </div>
+
+      <div class="row" style="margin-bottom:8px;">
+        <button type="button" onclick="subirMapaLocalANube()">Subir mapa a nube</button>
+        <button type="button" onclick="exportarEdicionesMapa()">Exportar JSON</button>
+        <label class="mini-btn" style="cursor:pointer;">Importar JSON <input type="file" accept="application/json" class="hidden" onchange="importarJsonMapaANube(this)" /></label>
+        <input id="admAvisoTexto" type="text" placeholder="Aviso global del Master..." style="flex:1; min-width:180px;" />
+        <button class="main" type="button" onclick="enviarAvisoMaster()">Enviar aviso</button>
+      </div>
+
+      <div class="row">
+        <select id="admEnemigoSel" onchange="cargarEnemigoEnEditor()">
+          <option value="">-- Editor de enemigos --</option>
+        </select>
+        <input id="admEnemigoNombre" type="text" placeholder="Nombre enemigo" style="width:170px;" />
+        <button type="button" onclick="guardarEnemigoDesdeAdmin()">Guardar enemigo</button>
+        <button type="button" onclick="eliminarEnemigoDesdeAdmin()">Eliminar</button>
+      </div>
+    </div>
+
     <!-- FRANJA 2: Chat Multijugador & Crónica -->
     <div class="subbox chat-top-box" style="margin-top:0; margin-bottom:14px;">
       <div>
