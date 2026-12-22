@@ -1,12 +1,32 @@
 {
   "project": "ElSaltoMMO",
-  "latest": "V0.52",
+  "latest": "V0.52.1",
   "releases": [
+    {
+      "version": "V0.52.1",
+      "codename": "Interiores y Mercado",
+      "date": "2026-12-22",
+      "status": "actual",
+      "summary": "Reparación quirúrgica de la tarjeta central del Mercado, respaldo de puestos vacíos y unificación visual con el Tablón.",
+      "highlights": [
+        "Estructura completa de #mercadoModal con cabecera, botón de cerrar y pestañas de comprar, vender y apuesta/regateo.",
+        "Reglas CSS unificadas (.modal-card, .mercado-window, .modal-header-bar, .mercado-empty-box) para evitar fondos transparentes o solapamientos.",
+        "Funciones abrirMercadoModal() y cerrarMercadoModal() en js/ui.js con respaldo visual de puestos vacíos y exposición global.",
+        "Ocultación de botones de cerrar duplicados dentro del modal de Mochila y Equipo."
+      ],
+      "files": [
+        "index.html",
+        "css/styles.css",
+        "js/ui.js",
+        "changelog.html",
+        "changelog.json"
+      ]
+    },
     {
       "version": "V0.52",
       "codename": "Interiores",
       "date": "2026-12-20",
-      "status": "actual",
+      "status": "anterior",
       "summary": "Cláusula automática para cargar y sustituir la vista 3D por los interiores de edificios, cantina y mercado.",
       "highlights": [
         "Activación automática de interiores al pisar casillas interiorizables con imagen configurada o por defecto.",

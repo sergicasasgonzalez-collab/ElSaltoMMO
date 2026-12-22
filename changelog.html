@@ -140,9 +140,25 @@
     <main id="releasesList">
       <article class="release is-current">
         <div class="release-head">
+          <span class="ver">V0.52.1</span>
+          <span class="codename">“Interiores y Mercado”</span>
+          <span class="pill">Versión actual</span>
+          <span class="date">2026-12-22</span>
+        </div>
+        <p class="summary">Reparación quirúrgica de la tarjeta central del Mercado, respaldo de puestos vacíos y unificación visual con el Tablón.</p>
+        <ul>
+          <li>Estructura completa de <code>#mercadoModal</code> con cabecera, botón de cerrar y pestañas de comprar, vender y apuesta/regateo.</li>
+          <li>Reglas CSS unificadas (<code>.modal-card</code>, <code>.mercado-window</code>, <code>.modal-header-bar</code>, <code>.mercado-empty-box</code>) para evitar fondos transparentes o solapamientos.</li>
+          <li>Funciones <code>abrirMercadoModal()</code> y <code>cerrarMercadoModal()</code> en <code>js/ui.js</code> con respaldo visual de puestos vacíos y exposición global.</li>
+          <li>Ocultación de botones de cerrar duplicados dentro del modal de Mochila y Equipo.</li>
+        </ul>
+        <div class="files">Archivos tocados: <code>index.html</code>, <code>css/styles.css</code>, <code>js/ui.js</code>, <code>changelog.html</code>, <code>changelog.json</code></div>
+      </article>
+
+      <article class="release">
+        <div class="release-head">
           <span class="ver">V0.52</span>
           <span class="codename">“Interiores”</span>
-          <span class="pill">Versión actual</span>
           <span class="date">2026-12-20</span>
         </div>
         <p class="summary">Cláusula automática para cargar y sustituir la vista 3D por los interiores de edificios, cantina y mercado.</p>
