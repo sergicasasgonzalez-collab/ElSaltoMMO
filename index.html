@@ -247,13 +247,6 @@
       </div>
     </div>
 
-    <!-- PANEL ADMIN / MASTER -->
-    <div id="panelMaster" class="subbox hidden" style="margin-top:10px; margin-bottom:12px; border:1px solid #f59e0b;">
-      <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <div>
-          <strong class="accent" style="font-size:15px;">Panel Master / Admin · Edición de Mapa y Mundo</strong>
-          <div id="msgMaster" class="muted" style="font-size:12px;"></div>
-        </div>
         <div class="row">
           <button type="button" class="mini-btn" onclick="toggleModoPintar()">Pintar al clic: <strong id="lblPintarEstado">OFF</strong></button>
           <button type="button" class="mini-btn" onclick="subirMapaLocalANube()">Subir mapa a BD</button>
@@ -452,6 +445,72 @@
       </div>
     </div>
 
+    <!-- PANEL ADMIN / MASTER -->
+    <div id="panelMaster" class="subbox hidden" style="margin-top:10px; margin-bottom:12px; border:1px solid #f59e0b;">
+      <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div>
+          <strong class="accent" style="font-size:15px;">Panel Master / Admin · Edición de Mapa y Mundo</strong>
+          <div id="msgMaster" class="muted" style="font-size:12px;"></div>
+        </div>
+        <div class="row">
+          <button type="button" class="mini-btn" onclick="toggleModoPintar()">Pintar al clic: <strong id="lblPintarEstado">OFF</strong></button>
+          <button type="button" class="mini-btn" onclick="subirMapaLocalANube()">Subir mapa a BD</button>
+          <button type="button" class="mini-btn" onclick="limpiarEdicionesZonaActual()">Limpiar zona</button>
+        </div>
+      </div>
+      <div class="subbox" style="margin-top:0;">
+        <strong style="font-size:13px;">Casilla y Coordenadas</strong>
+        <div class="row" style="margin-top:8px; flex-wrap:wrap; gap:8px;">
+          <label class="muted" style="font-size:12px;">X <input id="inpAdminX" type="number" min="0" max="19" value="10" style="width:64px;" /></label>
+          <label class="muted" style="font-size:12px;">Y <input id="inpAdminY" type="number" min="0" max="19" value="10" style="width:64px;" /></label>
+          <button type="button" class="mini-btn" onclick="adminSaltarACoordenadas()">Ir a (X,Y)</button>
+          <button type="button" class="mini-btn main" onclick="adminEditarCoordenadasDirecto()">Aplicar en (X,Y)</button>
+          <button type="button" class="mini-btn" onclick="usarRutaCasa001EnCasillaActual()">Usar casa001</button>
+        </div>
+        <div class="row" style="margin-top:8px; flex-wrap:wrap; gap:8px;">
+          <label class="muted" style="font-size:12px;">Brocha
+            <select id="selBrocha" onchange="sincronizarBrocha()">
+              <option value="auto">Auto (sin edición)</option>
+              <option value="camino">Camino</option>
+              <option value="hierba">Hierba</option>
+              <option value="bosque">Bosque</option>
+              <option value="piedra">Piedra</option>
+              <option value="duna">Duna</option>
+              <option value="muro">Muro</option>
+              <option value="portal">Portal</option>
+              <option value="casa">Casa / Cantina</option>
+            </select>
+          </label>
+          <label class="muted" style="font-size:12px;">Puerta
+            <select id="selPuertaCasa">
+              <option value="sur">Sur</option>
+              <option value="norte">Norte</option>
+              <option value="este">Este</option>
+              <option value="oeste">Oeste</option>
+            </select>
+          </label>
+          <input id="inpTituloCasilla" type="text" placeholder="Título de casilla" style="min-width:170px;" />
+          <button type="button" class="mini-btn main" onclick="aplicarBrochaCasilla()">Aplicar en casilla actual</button>
+        </div>
+        <div class="row" style="margin-top:8px; flex-wrap:wrap; gap:8px;">
+          <input id="inpImgCasilla" type="text" placeholder="Ruta fachada (ej. img/casa001.jpg)" style="flex:1; min-width:200px;" oninput="previsualizarImgAdmin()" />
+          <input id="inpArchivoFachada" type="file" accept="image/*" onchange="cargarArchivoFachadaAdmin(this)" style="max-width:210px;" />
+          <img id="prevImgAdmin" alt="" class="hidden" style="height:40px; border-radius:6px; object-fit:cover;" />
+        </div>
+        <div class="row" style="margin-top:8px; flex-wrap:wrap; gap:8px;">
+          <input id="inpImgInterior" type="text" placeholder="Ruta interior (ej. img/interiorcantinaelfito002.jpg)" style="flex:1; min-width:200px;" oninput="previsualizarImgInteriorAdmin()" />
+          <input id="inpArchivoInterior" type="file" accept="image/*" onchange="cargarArchivoInteriorAdmin(this)" style="max-width:210px;" />
+          <img id="prevImgInteriorAdmin" alt="" class="hidden" style="height:40px; border-radius:6px; object-fit:cover;" />
+        </div>
+        <div class="row" style="margin-top:8px; flex-wrap:wrap; gap:8px;">
+          <button type="button" class="mini-btn" onclick="exportarEdicionesMapa()">Exportar JSON</button>
+          <input id="inpImportarJsonMapa" type="text" placeholder="Pegar JSON de mapa para importar..." style="flex:1; min-width:200px;" />
+          <button type="button" class="mini-btn" onclick="importarJsonMapaANube()">Importar JSON</button>
+        </div>
+        <pre id="outJsonMapa" class="hidden" style="max-height:160px; overflow:auto; background:#080d16; padding:8px; border-radius:8px; font-size:11px; margin-top:8px;"></pre>
+      </div>
+    </div>
+
     <!-- FRANJA 2: Chat Multijugador & Crónica -->
     <div class="subbox chat-top-box" style="margin-top:0; margin-bottom:14px;">
       <div>
@@ -545,11 +604,7 @@
       <strong>Pistas del Elfito</strong>
       <div class="muted" style="margin-top:4px;">
         • En <strong>Villa Robledal</strong> la casilla <strong>[C]</strong> es la cantina y en <strong>(11, 8)</strong> tienes el Mercado.
-      </div>
-    </div>
-  </div>
-
-  <!-- VENTANA MODAL CENTRADA: MOCHILA / BESTIARIO -->
+<!-- VENTANA MODAL CENTRADA: MOCHILA / BESTIARIO -->
   <div id="drawerModal" class="drawer-modal-backdrop hidden" role="dialog" aria-modal="true" onclick="if(event.target===this) toggleDrawerDerecho(null);">
     <div class="drawer-modal-window" style="position:relative;">
       <div class="row" style="justify-content:space-between; align-items:center; padding-bottom:8px; margin-bottom:10px; border-bottom:1px solid #2a3a54;">
