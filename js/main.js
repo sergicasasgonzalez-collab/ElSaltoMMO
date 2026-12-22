@@ -311,6 +311,10 @@ document.addEventListener("keydown", (ev) => {
     const mMerc = document.getElementById("mercadoModal");
     if (mMerc && !mMerc.classList.contains("hidden")) {
       cerrarMercadoModal();
+      return;
+    }
+    const mTab = document.getElementById("tablonModal");
+    if (mTab && !mTab.classList.contains("hidden")) {
       cerrarTablonModal();
     }
     return;
@@ -395,15 +399,20 @@ export function cerrarTablonModal() {
 }
 
 
-queueMicrotask(() => {
+function instalarWrapperTablonModal() {
   if (typeof window.abrirTablonMisiones === "function" && !window.abrirTablonMisiones._wrappedModal) {
     const origAbrirTablon = window.abrirTablonMisiones;
     const wrapped = function(...args) {
       const res = origAbrirTablon.apply(this, args);
-      abrirTablonModal();
+      try {
+        abrirTablonModal();
+      } catch (e) {}
       return res;
     };
     wrapped._wrappedModal = true;
     window.abrirTablonMisiones = wrapped;
   }
-});
+}
+queueMicrotask(instalarWrapperTablonModal);
+window.addEventListener("DOMContentLoaded", instalarWrapperTablonModal);
+window.addEventListener("load", instalarWrapperTablonModal);

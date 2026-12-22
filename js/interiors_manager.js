@@ -177,6 +177,8 @@
     }
     const modal = document.getElementById("mercadoModal");
     if (modal) modal.classList.add("hidden");
+    const tabModal = document.getElementById("tablonModal");
+    if (tabModal) tabModal.classList.add("hidden");
   }
 
   function abrirMercadoDesdeInterior() {
