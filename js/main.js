@@ -234,6 +234,8 @@ function registrarFuncionesGlobales() {
     accionCasilla,
     abrirMercadoModal,
     cerrarMercadoModal,
+    abrirTablonModal,
+    cerrarTablonModal,
     seleccionarTabTienda,
     comprarObjetoTienda,
     venderObjetoMochila,
@@ -309,6 +311,7 @@ document.addEventListener("keydown", (ev) => {
     const mMerc = document.getElementById("mercadoModal");
     if (mMerc && !mMerc.classList.contains("hidden")) {
       cerrarMercadoModal();
+      cerrarTablonModal();
     }
     return;
   }
@@ -349,3 +352,58 @@ window.addEventListener("beforeunload", () => {
 registrarFuncionesGlobales();
 cargarConfigDb();
 cargarEdicionesMapa();
+
+
+function _buscarContenedorTablon() {
+  const ids = [
+    "panelTablon",
+    "tablonMisionesBox",
+    "tablonBox",
+    "panelMisiones",
+    "misionesBox",
+    "tablonPanel"
+  ];
+  for (const id of ids) {
+    const el = document.getElementById(id);
+    if (el && el.id !== "tablonModalBody") return el;
+  }
+  return null;
+}
+
+export function abrirTablonModal() {
+  const modal = document.getElementById("tablonModal");
+  const body = document.getElementById("tablonModalBody");
+  if (!modal || !body) return;
+  if (modal.parentElement !== document.body) {
+    document.body.appendChild(modal);
+  }
+  const srcEl = _buscarContenedorTablon();
+  if (srcEl && srcEl !== modal && !modal.contains(srcEl)) {
+    srcEl.classList.remove("hidden");
+    srcEl.style.display = "";
+    if (srcEl.parentElement !== body) {
+      body.innerHTML = "";
+      body.appendChild(srcEl);
+    }
+  }
+  modal.classList.remove("hidden");
+}
+
+export function cerrarTablonModal() {
+  const modal = document.getElementById("tablonModal");
+  if (modal) modal.classList.add("hidden");
+}
+
+
+queueMicrotask(() => {
+  if (typeof window.abrirTablonMisiones === "function" && !window.abrirTablonMisiones._wrappedModal) {
+    const origAbrirTablon = window.abrirTablonMisiones;
+    const wrapped = function(...args) {
+      const res = origAbrirTablon.apply(this, args);
+      abrirTablonModal();
+      return res;
+    };
+    wrapped._wrappedModal = true;
+    window.abrirTablonMisiones = wrapped;
+  }
+});
