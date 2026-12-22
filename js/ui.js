@@ -232,25 +232,86 @@ export function pintarMochilaYEquipo() {
     }
   }
 
+  let slotsCont = document.getElementById("equipoSlotsResumen");
+  if (!slotsCont && lista && lista.parentElement) {
+    slotsCont = document.createElement("div");
+    slotsCont.id = "equipoSlotsResumen";
+    slotsCont.style.marginTop = "12px";
+    lista.parentElement.appendChild(slotsCont);
+  }
+
+  const resumenRows = [];
   SLOTS_EQUIPO.forEach((s) => {
     const slotEl = document.getElementById("slot-" + s.id);
     const txtEl = document.getElementById("slotTxt-" + s.id);
     const item = yo.equipo ? yo.equipo[s.id] : null;
     if (slotEl) slotEl.classList.toggle("filled", Boolean(item));
     if (txtEl) txtEl.textContent = item || "Vacío";
+    resumenRows.push(
+      '<div class="inv-item">' +
+        '<div><strong>' + escapeHtml(s.nombre) + ':</strong> ' + (item ? escapeHtml(item) : '<span class="muted">Vacío</span>') + '</div>' +
+        (item ? '<button class="mini-btn" type="button" onclick="desequiparSlot(\'' + s.id + '\')">Desequipar</button>' : '') +
+      '</div>'
+    );
   });
+
+  if (slotsCont) {
+    slotsCont.innerHTML =
+      '<div class="muted" style="font-size:12px; margin-bottom:6px;"><strong>Equipo actual</strong></div>' +
+      '<div class="inv-list">' + resumenRows.join("") + '</div>';
+  }
+}
+
+function resolverSlotEquipo(obj, meta) {
+  const validSlots = new Set(SLOTS_EQUIPO.map((s) => s.id));
+  const rawSlot = meta && meta.slot ? String(meta.slot) : "";
+  if (validSlots.has(rawSlot)) return rawSlot;
+
+  const aliasMap = {
+    arma: "mano_derecha",
+    escudo: "mano_izquierda",
+    mano: "mano_izquierda",
+    cabeza: "casco",
+    torso: "pecho",
+    armadura: "pecho",
+    piernas: "pantalones",
+    pies: "botas"
+  };
+  if (aliasMap[rawSlot]) return aliasMap[rawSlot];
+
+  const lower = String(obj || "").toLowerCase();
+  if (lower.includes("casco") || lower.includes("gorro") || lower.includes("sombrero")) return "casco";
+  if (lower.includes("pecho") || lower.includes("chaleco") || lower.includes("túnica") || lower.includes("tunica") || lower.includes("armadura")) return "pecho";
+  if (lower.includes("pantal") || lower.includes("calzas") || lower.includes("grebas")) return "pantalones";
+  if (lower.includes("bota") || lower.includes("pantufla") || lower.includes("zapato") || lower.includes("sandalia")) return "botas";
+  if (lower.includes("espada") || lower.includes("daga") || lower.includes("tetera") || lower.includes("vara") || lower.includes("báculo")) return "mano_derecha";
+  return "mano_izquierda";
 }
 
 export function equiparObjeto(idx) {
+  normalizarFichaJugador();
   const yo = state.yo;
-  if (!yo.mochila || idx < 0 || idx >= yo.mochila.length) return;
+  if (!Array.isArray(yo.mochila) || idx < 0 || idx >= yo.mochila.length) return;
+  if (!yo.equipo || typeof yo.equipo !== "object") {
+    yo.equipo = {
+      casco: null,
+      pecho: null,
+      pantalones: null,
+      botas: null,
+      mano_derecha: null,
+      mano_izquierda: null
+    };
+  }
   const obj = yo.mochila[idx];
   const meta = infoObjeto(obj);
-  const slotId = meta.slot || "mano_izquierda";
-  const prev = yo.equipo[slotId];
+  const slotId = resolverSlotEquipo(obj, meta);
+  const prev = yo.equipo[slotId] || null;
+
   yo.mochila.splice(idx, 1);
   if (prev) yo.mochila.push(prev);
   yo.equipo[slotId] = obj;
+
+  logMensaje("Equipo", "Equipaste <strong>" + escapeHtml(obj) + "</strong> en <strong>" + escapeHtml(nombreSlotLegible(slotId)) + "</strong>.");
   pintarTodo();
   guardarPartida();
 }
