@@ -205,15 +205,15 @@ export function toggleDrawerDerecho(panel) {
 }
 
 const PAPERDOLL_SLOTS = [
-  { id: "casco", nombre: "Casco", x: 50, y: 10 },
-  { id: "collar", nombre: "Collar", x: 50, y: 22 },
-  { id: "pecho", nombre: "Pechera / Chaqueta", x: 50, y: 40 },
+  { id: "casco", nombre: "Casco", x: 50, y: 9 },
+  { id: "collar", nombre: "Collar", x: 50, y: 21 },
+  { id: "hombreras", nombre: "Hombreras", x: 50, y: 33 },
+  { id: "pecho", nombre: "Pechera / Chaqueta", x: 50, y: 46 },
   { id: "mano_derecha", nombre: "Mano derecha", x: 16, y: 47 },
   { id: "mano_izquierda", nombre: "Mano izquierda", x: 84, y: 47 },
-  { id: "hombreras", nombre: "Hombreras", x: 24, y: 31 },
-  { id: "cinturon", nombre: "Cinturón", x: 50, y: 55 },
-  { id: "pantalones", nombre: "Pantalones", x: 50, y: 69 },
-  { id: "rodilleras", nombre: "Rodilleras", x: 34, y: 81 },
+  { id: "cinturon", nombre: "Cinturón", x: 50, y: 59 },
+  { id: "pantalones", nombre: "Pantalones", x: 50, y: 71 },
+  { id: "rodilleras", nombre: "Rodilleras", x: 50, y: 82 },
   { id: "botas", nombre: "Botas", x: 50, y: 93 }
 ];
 
@@ -279,8 +279,8 @@ function renderizarPerfilPaperdollHtml(yo) {
 
   return (
     '<style>' +
-      '.pd-wrap{display:grid;grid-template-columns:minmax(290px,1.15fr) minmax(240px,0.85fr);gap:14px;align-items:start;}' +
-      '@media(max-width:720px){.pd-wrap{grid-template-columns:1fr;}}' +
+      '.pd-wrap{display:grid;grid-template-columns:minmax(240px,0.9fr) minmax(320px,1.25fr);gap:14px;align-items:start;}' +
+      '@media(max-width:760px){.pd-wrap{grid-template-columns:1fr;}}' +
       '.pd-stage{position:relative;min-height:460px;border:1px solid #2b3f5e;border-radius:12px;background:radial-gradient(circle at 50% 35%,rgba(56,189,248,0.12),rgba(9,14,24,0.96) 72%);overflow:hidden;}' +
       '.pd-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}' +
       '.pd-slot{position:absolute;transform:translate(-50%,-50%);width:124px;padding:6px 7px;border-radius:9px;border:1px solid #33486b;background:rgba(13,20,34,0.92);text-align:center;box-shadow:0 6px 18px rgba(0,0,0,0.45);z-index:2;}' +
@@ -290,15 +290,6 @@ function renderizarPerfilPaperdollHtml(yo) {
       '.pd-side-list{display:flex;flex-direction:column;gap:6px;max-height:460px;overflow-y:auto;}' +
     '</style>' +
     '<div class="pd-wrap">' +
-      '<div class="pd-stage">' +
-        '<svg class="pd-svg" viewBox="0 0 400 500" aria-hidden="true">' +
-          '<circle cx="200" cy="64" r="28" fill="none" stroke="#64748b" stroke-width="2.5" stroke-dasharray="5 3"/>' +
-          '<path d="M174 92 L226 92 L248 128 L286 156 L266 184 L244 166 L244 275 L234 360 L238 468 L206 468 L202 365 L198 365 L194 468 L162 468 L166 360 L156 275 L156 166 L134 184 L114 156 L152 128 Z" fill="rgba(148,163,184,0.06)" stroke="#64748b" stroke-width="2.5"/>' +
-          '<line x1="156" y1="166" x2="72" y2="235" stroke="#475569" stroke-width="2" stroke-dasharray="4 4"/>' +
-          '<line x1="244" y1="166" x2="328" y2="235" stroke="#475569" stroke-width="2" stroke-dasharray="4 4"/>' +
-        '</svg>' +
-        nodos +
-      '</div>' +
       '<div class="pd-side-list">' +
         '<div class="muted" style="font-size:12px;"><strong>Resumen por hueco (10)</strong></div>' +
         PAPERDOLL_SLOTS.map((s) => {
@@ -311,6 +302,15 @@ function renderizarPerfilPaperdollHtml(yo) {
           );
         }).join("") +
       '</div>' +
+      '<div class="pd-stage">' +
+        '<svg class="pd-svg" viewBox="0 0 400 500" aria-hidden="true">' +
+          '<circle cx="200" cy="64" r="28" fill="none" stroke="#64748b" stroke-width="2.5" stroke-dasharray="5 3"/>' +
+          '<path d="M174 92 L226 92 L248 128 L286 156 L266 184 L244 166 L244 275 L234 360 L238 468 L206 468 L202 365 L198 365 L194 468 L162 468 L166 360 L156 275 L156 166 L134 184 L114 156 L152 128 Z" fill="rgba(148,163,184,0.06)" stroke="#64748b" stroke-width="2.5"/>' +
+          '<line x1="156" y1="166" x2="72" y2="235" stroke="#475569" stroke-width="2" stroke-dasharray="4 4"/>' +
+          '<line x1="244" y1="166" x2="328" y2="235" stroke="#475569" stroke-width="2" stroke-dasharray="4 4"/>' +
+        '</svg>' +
+        nodos +
+      '</div>' +
     '</div>'
   );
 }
@@ -318,11 +318,35 @@ function renderizarPerfilPaperdollHtml(yo) {
 export function pintarMochilaYEquipo() {
   const yo = state.yo;
   asegurarSlotsEquipoJugador(yo);
+  const panel = document.getElementById("panelMochilaDrawer");
   const lista = document.getElementById("listaMochilaDetallada");
   const mochTxt = document.getElementById("mochilaTxt");
   if (mochTxt) mochTxt.textContent = "Objetos en bolsa: " + (yo.mochila || []).length;
 
-  if (lista) {
+  if (panel && lista && mochTxt) {
+    let layout = document.getElementById("mochilaSplitLayout");
+    let colIzq = document.getElementById("mochilaColIzquierda");
+    let colDer = document.getElementById("mochilaColDerecha");
+    if (!layout) {
+      layout = document.createElement("div");
+      layout.id = "mochilaSplitLayout";
+      layout.style.display = "grid";
+      layout.style.gridTemplateColumns = "minmax(260px, 1fr) minmax(380px, 1.35fr)";
+      layout.style.gap = "16px";
+      layout.style.alignItems = "start";
+
+      colIzq = document.createElement("div");
+      colIzq.id = "mochilaColIzquierda";
+      colDer = document.createElement("div");
+      colDer.id = "mochilaColDerecha";
+
+      mochTxt.parentNode.insertBefore(layout, mochTxt);
+      colIzq.appendChild(mochTxt);
+      colIzq.appendChild(lista);
+      layout.appendChild(colIzq);
+      layout.appendChild(colDer);
+    }
+
     if (!yo.mochila || yo.mochila.length === 0) {
       lista.innerHTML = '<div class="muted">Tu mochila está vacía.</div>';
     } else {
@@ -345,17 +369,8 @@ export function pintarMochilaYEquipo() {
         );
       }).join("");
     }
-  }
 
-  let slotsCont = document.getElementById("equipoSlotsResumen");
-  if (!slotsCont && lista && lista.parentElement) {
-    slotsCont = document.createElement("div");
-    slotsCont.id = "equipoSlotsResumen";
-    slotsCont.style.marginTop = "14px";
-    lista.parentElement.appendChild(slotsCont);
-  }
-  if (slotsCont) {
-    slotsCont.innerHTML = renderizarPerfilPaperdollHtml(yo);
+    colDer.innerHTML = renderizarPerfilPaperdollHtml(yo);
   }
 }
 
