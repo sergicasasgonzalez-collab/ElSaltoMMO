@@ -421,7 +421,11 @@
 
   <!-- VENTANA MODAL CENTRADA: MOCHILA / BESTIARIO -->
   <div id="drawerModal" class="drawer-modal-backdrop hidden" role="dialog" aria-modal="true" onclick="if(event.target===this) toggleDrawerDerecho(null);">
-    <div class="drawer-modal-window">
+    <div class="drawer-modal-window" style="position:relative;">
+      <div class="row" style="justify-content:space-between; align-items:center; padding-bottom:8px; margin-bottom:10px; border-bottom:1px solid #2a3a54;">
+        <strong id="drawerModalTitulo" class="accent" style="font-size:16px;">Mochila y Equipo</strong>
+        <button type="button" class="mini-btn" onclick="toggleDrawerDerecho(null)" aria-label="Cerrar ventana">✕ Cerrar</button>
+      </div>
       <div id="panelMochilaDrawer" class="subbox">
         <div id="mochilaTxt" class="muted"></div>
         <div id="listaMochilaDetallada" class="inv-list"></div>
@@ -430,6 +434,9 @@
         <table class="bestiary-table" id="tablaEnemigosDrops">
           <tbody id="tbodyEnemigosDrops"></tbody>
         </table>
+      </div>
+      <div class="row" style="justify-content:flex-end; margin-top:12px;">
+        <button class="main" type="button" onclick="toggleDrawerDerecho(null)">Cerrar</button>
       </div>
     </div>
   </div>
@@ -496,5 +503,15 @@
 
   <script type="module" src="js/main.js"></script>
   <script src="./js/interiors_manager.js"></script>
+  <script>
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") {
+        var drawer = document.getElementById("drawerModal");
+        if (drawer && !drawer.classList.contains("hidden") && typeof window.toggleDrawerDerecho === "function") {
+          window.toggleDrawerDerecho(null);
+        }
+      }
+    });
+  </script>
 </body>
 </html>
