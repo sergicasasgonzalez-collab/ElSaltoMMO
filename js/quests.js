@@ -111,7 +111,7 @@ export function esTablonMurallaPoblado(zona, x, y) {
   const cfg = CONFIG_TABLONES_ZONA[zona];
   if (!cfg || cfg.modo !== "muralla_exterior") return false;
   const c = cfg.murallaCoords;
-  return c && Math.abs(Number(x) - c.x) <= 1 && Math.abs(Number(y) - c.y) <= 1;
+  return c && Number(x) === c.x && Number(y) === c.y;
 }
 
 
