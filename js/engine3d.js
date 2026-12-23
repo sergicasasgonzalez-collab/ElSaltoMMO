@@ -404,7 +404,6 @@ function crearTexturaCasaGenerica(zId) {
   ctx.fillStyle = "#7c471b";
   ctx.fillRect(0, 0, 256, 256);
 
-  // Revoco cálido inferior y entramado de madera superior
   ctx.fillStyle = "#8d5524";
   ctx.fillRect(0, 148, 256, 108);
 
@@ -415,7 +414,6 @@ function crearTexturaCasaGenerica(zId) {
   const vigas = [0, 64, 128, 192, 252];
   vigas.forEach((vx) => ctx.fillRect(vx, 0, 5, 256));
 
-  // Pequeña variación de grano
   for (let i = 0; i < 180; i++) {
     const px = (i * 73) % 256;
     const py = (i * 137) % 256;
@@ -445,7 +443,7 @@ function obtenerCarasCasaPersonalizadas(zId, x, y) {
   const der = raw.der || raw.derecha || raw.right || "";
   const tejado = raw.tejado || raw.roof || "";
 
-  const tieneAlguna = Boolean(trasera || izq || der || tejado);
+  const tieneAlguna = Boolean(frente || trasera || izq || der || tejado);
   return { tieneAlguna, frente, trasera, izq, der, tejado };
 }
 
@@ -475,7 +473,6 @@ function construirMaterialesCasa(zId, x, y, pDir, houseGenericMat, sharedMateria
   const caras = obtenerCarasCasaPersonalizadas(zId, x, y);
   if (!caras.tieneAlguna) return null;
 
-  // BoxGeometry order: [+X (este), -X (oeste), +Y (arriba), -Y (abajo), +Z (sur), -Z (norte)]
   const mats = [
     houseGenericMat,
     houseGenericMat,
@@ -499,12 +496,18 @@ function construirMaterialesCasa(zId, x, y, pDir, houseGenericMat, sharedMateria
   if (caras.der) mats[mapa.der] = crearMaterialCaraCasa(caras.der, houseGenericMat, sharedMaterials);
   if (caras.tejado) mats[2] = crearMaterialCaraCasa(caras.tejado, houseGenericMat, sharedMaterials);
 
-  return mats;
+  return { mats, caras };
 }
 
 function colocarFachadaCasa(x, y, pDir, src, facadeGeo, sharedMaterials) {
+  const texInicial = crearTexturaFachada(src);
+  const tieneImagen = Boolean(texInicial && texInicial.image);
+
   const mat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
+    map: tieneImagen ? texInicial : null,
+    transparent: !tieneImagen,
+    opacity: tieneImagen ? 1 : 0,
     side: THREE.DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: -4,
@@ -512,13 +515,13 @@ function colocarFachadaCasa(x, y, pDir, src, facadeGeo, sharedMaterials) {
   });
   sharedMaterials.push(mat);
 
-  const tex = crearTexturaFachada(src, (loadedTex) => {
-    mat.map = loadedTex;
-    mat.needsUpdate = true;
-  });
-  if (tex && tex.image) {
-    mat.map = tex;
-    mat.needsUpdate = true;
+  if (!tieneImagen) {
+    crearTexturaFachada(src, (loadedTex) => {
+      mat.map = loadedTex;
+      mat.transparent = false;
+      mat.opacity = 1;
+      mat.needsUpdate = true;
+    });
   }
 
   const plano = new THREE.Mesh(facadeGeo, mat);
@@ -574,7 +577,8 @@ function reconstruirMundo3D(zId) {
 
   const tileGeo = new THREE.BoxGeometry(0.96, 0.14, 0.96);
   const curbGeo = new THREE.BoxGeometry(0.84, 0.04, 0.84);
-  const wallGeo = new THREE.BoxGeometry(1.02, 1.24, 1.02);
+  const wallGeo = new THREE.BoxGeometry(1.002, 1.24, 1.002);
+  const panelGeo = new THREE.PlaneGeometry(0.92, 1.06);
   const stoneGeo = new THREE.DodecahedronGeometry(0.34, 0);
   const trunkGeo = new THREE.CylinderGeometry(0.09, 0.13, 0.58, 7);
   const crownGeo = new THREE.ConeGeometry(0.38, 0.92, 7);
@@ -625,8 +629,7 @@ function reconstruirMundo3D(zId) {
       }
 
       if (t === "wall") {
-        // Bloque limpio 1x1 sin juntas superpuestas para evitar Z-fighting
-        const muro = new THREE.Mesh(new THREE.BoxGeometry(1.002, 1.24, 1.002), wallMat);
+        const muro = new THREE.Mesh(wallGeo, wallMat);
         muro.position.set(x + 0.5, 0.62, y + 0.5);
         engine3d.worldGroup.add(muro);
 
@@ -636,20 +639,27 @@ function reconstruirMundo3D(zId) {
         const srcFrenteMuro = (edWall && (edWall.src || edWall.fachadaSrc)) || (puntWall && (puntWall.src || puntWall.fachadaSrc)) || "";
         if (srcFrenteMuro) {
           const dirFrenteMuro = (edWall && edWall.puerta) || "sur";
-          const panelGeo = new THREE.PlaneGeometry(0.92, 1.06);
+          const texMuro = crearTexturaFachada(srcFrenteMuro);
+          const tieneTexMuro = Boolean(texMuro && texMuro.image);
           const panelMat = new THREE.MeshBasicMaterial({
             color: 0xffffff,
+            map: tieneTexMuro ? texMuro : null,
+            transparent: !tieneTexMuro,
+            opacity: tieneTexMuro ? 1 : 0,
             side: THREE.DoubleSide,
             polygonOffset: true,
             polygonOffsetFactor: -3
           });
-          sharedMaterials.push(panelGeo, panelMat);
+          sharedMaterials.push(panelMat);
 
-          const texMuro = crearTexturaFachada(srcFrenteMuro, (loadedTex) => {
-            panelMat.map = loadedTex;
-            panelMat.needsUpdate = true;
-          });
-          if (texMuro && texMuro.image) panelMat.map = texMuro;
+          if (!tieneTexMuro) {
+            crearTexturaFachada(srcFrenteMuro, (loadedTex) => {
+              panelMat.map = loadedTex;
+              panelMat.transparent = false;
+              panelMat.opacity = 1;
+              panelMat.needsUpdate = true;
+            });
+          }
 
           const panel = new THREE.Mesh(panelGeo, panelMat);
           const offsetMuro = 0.512;
@@ -682,8 +692,8 @@ function reconstruirMundo3D(zId) {
         const srcFachada = obtenerSrcCasilla3D(zId, x, y);
         const pDir = puertaDeCasa(zId, x, y);
 
-        const matsCasa = construirMaterialesCasa(zId, x, y, pDir, houseMat, sharedMaterials);
-        const casa = new THREE.Mesh(houseGeo, matsCasa || houseMat);
+        const resCasa = construirMaterialesCasa(zId, x, y, pDir, houseMat, sharedMaterials);
+        const casa = new THREE.Mesh(houseGeo, resCasa ? resCasa.mats : houseMat);
         casa.position.set(x + 0.5, ALTO_CASA * 0.5, y + 0.5);
         casa.renderOrder = 1;
 
@@ -708,9 +718,10 @@ function reconstruirMundo3D(zId) {
         engine3d.worldGroup.add(tejado);
         engine3d.worldGroup.add(escalon);
 
-        if (srcFachada) {
+        const yaTieneFrenteEnCubo = Boolean(resCasa && resCasa.caras && resCasa.caras.frente);
+        if (srcFachada && !yaTieneFrenteEnCubo) {
           colocarFachadaCasa(x, y, pDir, srcFachada, facadeGeo, sharedMaterials);
-        } else {
+        } else if (!srcFachada && !yaTieneFrenteEnCubo) {
           const marco = new THREE.Mesh(frameGeo, frameMat);
           const puerta = new THREE.Mesh(doorGeo, doorMat);
           if (pDir === "norte") {
