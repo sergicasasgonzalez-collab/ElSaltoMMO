@@ -1,12 +1,33 @@
 {
   "project": "ElSaltoMMO",
-  "latest": "V0.52.1",
+  "latest": "V0.53.0",
   "releases": [
+    {
+      "version": "V0.53.0",
+      "codename": "Questeo y Combate",
+      "date": "2026-12-23",
+      "status": "actual",
+      "summary": "Seguimiento de misiones en mercado local, notificaciones flotantes sobre combate, cierre de mochila y ajuste exacto del tablón de muralla.",
+      "highlights": [
+        "Conexión de compraObjetoTienda() con registrarEventoMision() para contar misiones de mercado local (1/1) y habilitar el cobro.",
+        "Notificaciones flotantes (toasts) de progreso de misión en la esquina inferior derecha con z-index máximo (visibles sobre combate) y duración de 6,8 s.",
+        "Reconstrucción automática del interior de #combatModal y #combatSummaryModal si faltan elementos al abrir el encuentro.",
+        "Cabecera con botón único de Cerrar en la esquina superior derecha de #drawerModal (mochila directa y post-combate).",
+        "Corrección de esTablonMurallaPoblado() para exigir coordenada exacta (1-10, 2-10 y 3-10 en Bosque susurrante vuelven a mostrar «Actuar en este punto»)."
+      ],
+      "files": [
+        "js/quests.js",
+        "js/combat.js",
+        "js/ui.js",
+        "changelog.json",
+        "changelog.html"
+      ]
+    },
     {
       "version": "V0.52.1",
       "codename": "Interiores y Mercado",
       "date": "2026-12-22",
-      "status": "actual",
+      "status": "anterior",
       "summary": "Reparación quirúrgica de la tarjeta central del Mercado, respaldo de puestos vacíos y unificación visual con el Tablón.",
       "highlights": [
         "Estructura completa de #mercadoModal con cabecera, botón de cerrar y pestañas de comprar, vender y apuesta/regateo.",
