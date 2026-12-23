@@ -423,7 +423,7 @@ function reconstruirMundo3D(zId) {
 
   const tileGeo = new THREE.BoxGeometry(0.96, 0.14, 0.96);
   const curbGeo = new THREE.BoxGeometry(0.84, 0.04, 0.84);
-  const wallGeo = new THREE.BoxGeometry(0.68, 1.18, 0.68);
+  const wallGeo = new THREE.BoxGeometry(1.02, 1.24, 1.02);
   const stoneGeo = new THREE.DodecahedronGeometry(0.34, 0);
   const trunkGeo = new THREE.CylinderGeometry(0.09, 0.13, 0.58, 7);
   const crownGeo = new THREE.ConeGeometry(0.38, 0.92, 7);
@@ -471,8 +471,34 @@ function reconstruirMundo3D(zId) {
 
       if (t === "wall") {
         const muro = new THREE.Mesh(wallGeo, wallMat);
-        muro.position.set(x + 0.5, 0.59, y + 0.5);
+        muro.position.set(x + 0.5, 0.62, y + 0.5);
         engine3d.worldGroup.add(muro);
+
+        const nWall = y > 0 && tipoCasilla(zId, x, y - 1) === "wall";
+        const sWall = y < 19 && tipoCasilla(zId, x, y + 1) === "wall";
+        const eWall = x < 19 && tipoCasilla(zId, x + 1, y) === "wall";
+        const wWall = x > 0 && tipoCasilla(zId, x - 1, y) === "wall";
+
+        if (nWall) {
+          const seamN = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.24, 0.14), wallMat);
+          seamN.position.set(x + 0.5, 0.62, y);
+          engine3d.worldGroup.add(seamN);
+        }
+        if (sWall) {
+          const seamS = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.24, 0.14), wallMat);
+          seamS.position.set(x + 0.5, 0.62, y + 1);
+          engine3d.worldGroup.add(seamS);
+        }
+        if (eWall) {
+          const seamE = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.24, 1.02), wallMat);
+          seamE.position.set(x + 1, 0.62, y + 0.5);
+          engine3d.worldGroup.add(seamE);
+        }
+        if (wWall) {
+          const seamW = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.24, 1.02), wallMat);
+          seamW.position.set(x, 0.62, y + 0.5);
+          engine3d.worldGroup.add(seamW);
+        }
       } else if (t === "stone") {
         const piedra = new THREE.Mesh(stoneGeo, stoneMat);
         piedra.position.set(x + 0.5, 0.28, y + 0.5);
