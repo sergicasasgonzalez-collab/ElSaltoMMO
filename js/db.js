@@ -24,24 +24,6 @@ export function normalizarRutaImg(ruta) {
   return limpia.replace(/^\/+/, "");
 }
 
-function normalizarCaras3D(caras) {
-  if (!caras || typeof caras !== "object") return null;
-  const out = {};
-  const frente = normalizarRutaImg(caras.frente || caras.fachada || "");
-  const trasera = normalizarRutaImg(caras.trasera || caras.atras || "");
-  const izq = normalizarRutaImg(caras.izq || caras.izquierda || "");
-  const der = normalizarRutaImg(caras.der || caras.derecha || "");
-  const tejado = normalizarRutaImg(caras.tejado || caras.techo || "");
-
-  if (frente) out.frente = frente;
-  if (trasera) out.trasera = trasera;
-  if (izq) out.izq = izq;
-  if (der) out.der = der;
-  if (tejado) out.tejado = tejado;
-
-  return Object.keys(out).length ? out : null;
-}
-
 export function sincronizarArteDesdeEdiciones() {
   if (!state.EDICIONES_MAPA || typeof state.EDICIONES_MAPA !== "object") return;
   if (!state.IMAGENES_PUNTUALES || typeof state.IMAGENES_PUNTUALES !== "object") {
@@ -60,18 +42,14 @@ export function sincronizarArteDesdeEdiciones() {
     }
     const srcNorm = normalizarRutaImg(ed.src || ed.fachadaSrc || "");
     const intNorm = normalizarRutaImg(ed.interiorSrc || ed.imagenInterior || ed.interior || "");
-    const carasNorm = normalizarCaras3D(ed.caras3D);
     if (srcNorm) ed.src = srcNorm;
     if (intNorm) ed.interiorSrc = intNorm;
-    if (carasNorm) ed.caras3D = carasNorm;
-    if (ed.titulo || srcNorm || intNorm || carasNorm) {
-      const punt = {
+    if (ed.titulo || srcNorm || intNorm) {
+      state.IMAGENES_PUNTUALES[key] = {
         titulo: ed.titulo || ("Casilla " + key),
         src: srcNorm,
         interiorSrc: intNorm
       };
-      if (carasNorm) punt.caras3D = Object.assign({}, carasNorm);
-      state.IMAGENES_PUNTUALES[key] = punt;
     } else {
       delete state.IMAGENES_PUNTUALES[key];
     }
