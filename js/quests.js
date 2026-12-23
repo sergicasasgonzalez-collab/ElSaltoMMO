@@ -148,7 +148,7 @@ function mostrarToastMision(titulo, actual, objetivo, completada = false) {
     toast.style.opacity = "0";
     toast.style.transform = "translateY(8px)";
     setTimeout(() => toast.remove(), 250);
-  }, 3400);
+  }, 6800);
 }
 
 export function registrarEventoMision(evento, payload = {}) {
