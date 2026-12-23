@@ -449,34 +449,35 @@ function obtenerCarasCasaPersonalizadas(zId, x, y) {
 
 function configurarTexturaCara(tex) {
   if (!tex) return tex;
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.flipY = true;
   tex.needsUpdate = true;
   return tex;
 }
 
 function crearMaterialCaraCasa(src, fallbackMat, sharedMaterials) {
-  if (!src) return fallbackMat;
-  const mat = new THREE.MeshStandardMaterial({
+  const limpio = typeof src === "string" ? src.trim().replace(/^\/+/, "") : "";
+  if (!limpio) return fallbackMat;
+  const mat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     map: fallbackMat.map || null,
-    roughness: 0.82,
-    metalness: 0.04,
     side: THREE.DoubleSide
   });
   sharedMaterials.push(mat);
 
-  const tex = crearTexturaFachada(src, (loadedTex) => {
+  const tex = crearTexturaFachada(limpio, (loadedTex) => {
     configurarTexturaCara(loadedTex);
     mat.map = loadedTex;
-    mat.color.setHex(0xffffff);
     mat.needsUpdate = true;
   });
   if (tex && tex.image) {
     configurarTexturaCara(tex);
     mat.map = tex;
-    mat.color.setHex(0xffffff);
     mat.needsUpdate = true;
   }
   return mat;
