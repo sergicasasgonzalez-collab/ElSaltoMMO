@@ -537,6 +537,7 @@ function colocarFachadaCasa(x, y, pDir, src, facadeGeo, sharedMaterials) {
     plano.position.set(x + 0.5, ALTO_CASA * 0.5, y + 0.5 + offset);
   }
 
+  plano.renderOrder = 3;
   engine3d.worldGroup.add(plano);
 }
 
