@@ -431,11 +431,16 @@ function obtenerCarasCasaPersonalizadas(zId, x, y) {
   const coordKey = zId + ":" + Number(x) + "," + Number(y);
   const ed = (state.EDICIONES_MAPA && state.EDICIONES_MAPA[coordKey]) || null;
   const punt = (state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[coordKey]) || null;
-  const carasEd = (ed && ed.caras3D && typeof ed.caras3D === "object") ? ed.caras3D : null;
+  const info = (typeof resolverCasilla === "function") ? resolverCasilla(zId, x, y) : null;
+  let carasEd = (ed && ed.caras3D && typeof ed.caras3D === "object") ? ed.caras3D : null;
+  if (!carasEd && ed && typeof ed.caras3D === "string") {
+    try { carasEd = JSON.parse(ed.caras3D); } catch (_) { carasEd = null; }
+  }
   const carasPunt = (punt && punt.caras3D && typeof punt.caras3D === "object") ? punt.caras3D : null;
-  const raw = Object.assign({}, carasPunt || {}, carasEd || {});
+  const carasInfo = (info && info.caras3D && typeof info.caras3D === "object") ? info.caras3D : null;
+  const raw = Object.assign({}, carasInfo || {}, carasPunt || {}, carasEd || {});
 
-  const frente = raw.frente || raw.frontal || (ed && (ed.fachadaSrc || ed.src)) || (punt && (punt.fachadaSrc || punt.src)) || "";
+  const frente = raw.frente || raw.frontal || (ed && (ed.fachadaSrc || ed.src)) || (punt && (punt.fachadaSrc || punt.src)) || (info && info.fachadaSrc) || "";
   const trasera = raw.trasera || raw.atras || raw.posterior || raw.back || "";
   const izq = raw.izq || raw.izquierda || raw.left || "";
   const der = raw.der || raw.derecha || raw.right || "";
