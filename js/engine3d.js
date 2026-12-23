@@ -183,16 +183,14 @@ function obtenerSrcCasilla3D(zId, x, y) {
 
 function crearTexturaFachada(src, onLoadedMat) {
   if (!src) return null;
-  const rev = state._mapaRev || 0;
-  const cacheKey = "fachada:" + rev + ":" + src;
+  const cacheKey = "fachada:" + src;
   if (engine3d.texturasCache[cacheKey]) {
     const cached = engine3d.texturasCache[cacheKey];
     if (cached.image && typeof onLoadedMat === "function") onLoadedMat(cached);
     return cached;
   }
 
-  const sep = src.indexOf("?") === -1 ? "?" : "&";
-  const urlCarga = src.startsWith("data:") ? src : (rev > 0 ? (src + sep + "v=" + rev) : src);
+  const urlCarga = src;
 
   const tex = new THREE.Texture();
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -504,11 +502,17 @@ function construirMaterialesCasa(zId, x, y, pDir, houseGenericMat, sharedMateria
   };
   const mapa = slotPorDir[pDir] || slotPorDir.sur;
 
-  if (caras.frente) mats[mapa.frente] = crearMaterialCaraCasa(caras.frente, houseGenericMat, sharedMaterials);
-  if (caras.trasera) mats[mapa.trasera] = crearMaterialCaraCasa(caras.trasera, houseGenericMat, sharedMaterials);
-  if (caras.izq) mats[mapa.izq] = crearMaterialCaraCasa(caras.izq, houseGenericMat, sharedMaterials);
-  if (caras.der) mats[mapa.der] = crearMaterialCaraCasa(caras.der, houseGenericMat, sharedMaterials);
-  if (caras.tejado) mats[2] = crearMaterialCaraCasa(caras.tejado, houseGenericMat, sharedMaterials);
+  const setCara = (idx, ruta) => {
+    if (!ruta) return;
+    const matCara = crearMaterialCaraCasa(ruta, houseGenericMat, sharedMaterials);
+    if (matCara) mats[idx] = matCara;
+  };
+
+  setCara(mapa.frente, caras.frente);
+  setCara(mapa.trasera, caras.trasera);
+  setCara(mapa.izq, caras.izq);
+  setCara(mapa.der, caras.der);
+  setCara(2, caras.tejado);
 
   return { mats, caras };
 }
