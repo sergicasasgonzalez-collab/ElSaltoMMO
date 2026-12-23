@@ -114,6 +114,43 @@ export function esTablonMurallaPoblado(zona, x, y) {
   return c && Math.abs(Number(x) - c.x) <= 1 && Math.abs(Number(y) - c.y) <= 1;
 }
 
+
+function mostrarToastMision(titulo, actual, objetivo, completada = false) {
+  if (typeof document === "undefined" || !document.body) return;
+  let stack = document.getElementById("questToastStack");
+  if (!stack) {
+    stack = document.createElement("div");
+    stack.id = "questToastStack";
+    stack.style.cssText =
+      "position:fixed;right:18px;bottom:18px;z-index:2147483647;display:flex;flex-direction:column;gap:8px;max-width:320px;pointer-events:none;";
+    document.body.appendChild(stack);
+  } else if (stack.parentElement !== document.body) {
+    document.body.appendChild(stack);
+  }
+  stack.style.zIndex = "2147483647";
+  const toast = document.createElement("div");
+  const borderColor = completada ? "#34d399" : "#f59e0b";
+  toast.style.cssText =
+    "background:rgba(15,23,42,0.95);color:#f8fafc;border:1px solid " + borderColor +
+    ";border-left:4px solid " + borderColor +
+    ";border-radius:10px;padding:10px 12px;box-shadow:0 10px 25px rgba(0,0,0,0.45);" +
+    "font-size:12px;line-height:1.35;opacity:0;transform:translateY(8px);transition:all 0.22s ease;";
+  const estado = completada ? " ¡Lista para entregar!" : "";
+  toast.innerHTML =
+    '<div style="font-weight:700;color:#fde68a;margin-bottom:2px;">Misión · ' + escapeHtml(titulo) + '</div>' +
+    '<div style="color:#e2e8f0;">Progreso: <strong>' + actual + ' / ' + objetivo + '</strong>' + estado + '</div>';
+  stack.appendChild(toast);
+  requestAnimationFrame(() => {
+    toast.style.opacity = "1";
+    toast.style.transform = "translateY(0)";
+  });
+  setTimeout(() => {
+    toast.style.opacity = "0";
+    toast.style.transform = "translateY(8px)";
+    setTimeout(() => toast.remove(), 250);
+  }, 3400);
+}
+
 export function registrarEventoMision(evento, payload = {}) {
   const m = asegurarEstadoMisiones();
   let cambio = false;
@@ -142,11 +179,17 @@ export function registrarEventoMision(evento, payload = {}) {
   if (!cambio) return;
 
   MISIONES_BASE_V053.forEach((q) => {
-    if (!m.activas[q.id] || m.completadas.includes(q.id)) return;
+    if (!m.activas[q.id]) return;
     const actual = obtenerProgresoMision(q.id);
-    if (actual >= q.objetivo) {
-      m.completadas.push(q.id);
-      logMensaje("Questeo", "¡Tarea completada: <strong>" + escapeHtml(q.titulo) + "</strong>! Vuelve al tablón para reclamar.");
+    const prev = typeof m.activas[q.id].ultimoProgreso === "number" ? m.activas[q.id].ultimoProgreso : 0;
+    if (actual > prev) {
+      m.activas[q.id].ultimoProgreso = actual;
+      const yaCompleta = m.completadas.includes(q.id);
+      if (actual >= q.objetivo && !yaCompleta) {
+        m.completadas.push(q.id);
+        logMensaje("Questeo", "¡Tarea completada: <strong>" + escapeHtml(q.titulo) + "</strong>! Vuelve al tablón para reclamar.");
+      }
+      mostrarToastMision(q.titulo, actual, q.objetivo, actual >= q.objetivo);
     }
   });
 }
@@ -163,7 +206,7 @@ export function aceptarMision(questId) {
   const m = asegurarEstadoMisiones();
   const q = MISIONES_BASE_V053.find((x) => x.id === questId);
   if (!q || m.activas[questId] || m.reclamadas.includes(questId)) return;
-  m.activas[questId] = { aceptadaEn: Date.now() };
+  m.activas[questId] = { aceptadaEn: Date.now(), ultimoProgreso: obtenerProgresoMision(questId) };
   logMensaje("Questeo", "Aceptaste el encargo: <strong>" + escapeHtml(q.titulo) + "</strong>.");
   renderizarTablonMisiones();
   guardarPartida();
