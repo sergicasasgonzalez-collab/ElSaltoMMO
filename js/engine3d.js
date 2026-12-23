@@ -441,8 +441,8 @@ function obtenerCarasCasaPersonalizadas(zId, x, y) {
 
   const frente = raw.frente || raw.frontal || (ed && (ed.fachadaSrc || ed.src)) || (punt && (punt.fachadaSrc || punt.src)) || "";
   const trasera = raw.trasera || raw.atras || raw.posterior || raw.back || "";
-  const izq = raw.izq || raw.izquierda || raw.left || "";
-  const der = raw.der || raw.derecha || raw.right || "";
+  const izq = raw.izq || raw.izquierda || raw.lateral_izq || raw.left || "";
+  const der = raw.der || raw.derecha || raw.lateral_der || raw.right || "";
   const tejado = raw.tejado || raw.roof || "";
 
   const tieneAlguna = Boolean(trasera || izq || der || tejado);
@@ -504,20 +504,22 @@ function construirMaterialesCasa(zId, x, y, pDir, houseGenericMat, sharedMateria
 
 function colocarFachadaCasa(x, y, pDir, src, facadeGeo, sharedMaterials) {
   const mat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
+    color: 0x8d5524,
     side: THREE.DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: -4
   });
   sharedMaterials.push(mat);
 
-  const tex = crearTexturaFachada(src, (loadedTex) => {
+  const aplicar = (loadedTex) => {
     mat.map = loadedTex;
+    mat.color.setHex(0xffffff);
     mat.needsUpdate = true;
-  });
+  };
+
+  const tex = crearTexturaFachada(src, aplicar);
   if (tex && tex.image) {
-    mat.map = tex;
-    mat.needsUpdate = true;
+    aplicar(tex);
   }
 
   const plano = new THREE.Mesh(facadeGeo, mat);
