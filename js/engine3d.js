@@ -507,7 +507,8 @@ function colocarFachadaCasa(x, y, pDir, src, facadeGeo, sharedMaterials) {
     color: 0xffffff,
     side: THREE.DoubleSide,
     polygonOffset: true,
-    polygonOffsetFactor: -4
+    polygonOffsetFactor: -4,
+    depthWrite: false
   });
   sharedMaterials.push(mat);
 
