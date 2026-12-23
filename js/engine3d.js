@@ -506,8 +506,11 @@ function colocarFachadaCasa(x, y, pDir, src, facadeGeo, sharedMaterials) {
   const mat = new THREE.MeshBasicMaterial({
     color: 0x9a5b24,
     side: THREE.DoubleSide,
+    depthTest: true,
+    depthWrite: true,
     polygonOffset: true,
-    polygonOffsetFactor: -2
+    polygonOffsetFactor: -8,
+    polygonOffsetUnits: -8
   });
   sharedMaterials.push(mat);
 
@@ -522,7 +525,8 @@ function colocarFachadaCasa(x, y, pDir, src, facadeGeo, sharedMaterials) {
     mat.needsUpdate = true;
   }
   const plano = new THREE.Mesh(facadeGeo, mat);
-  const offset = ANCHO_CASA * 0.5 + 0.005;
+  plano.renderOrder = 3;
+  const offset = ANCHO_CASA * 0.5 + 0.022;
 
   if (pDir === "norte") {
     plano.position.set(x + 0.5, ALTO_CASA * 0.5, y + 0.5 - offset);
