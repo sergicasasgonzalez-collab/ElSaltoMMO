@@ -352,6 +352,156 @@ function inicializarThreeSiHaceFalta() {
   }
 }
 
+function crearTexturaMuroPiedra(zId) {
+  const cacheKey = "muro_piedra:" + (zId || "gen");
+  if (engine3d.texturasCache[cacheKey]) return engine3d.texturasCache[cacheKey];
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#2b3546";
+  ctx.fillRect(0, 0, 256, 256);
+
+  const filas = 8;
+  const altoFila = 256 / filas;
+  for (let r = 0; r < filas; r++) {
+    const y = r * altoFila;
+    const offset = (r % 2) * 32;
+    let x = -offset;
+    let idx = 0;
+    while (x < 256) {
+      const ancho = 56 + ((r * 17 + idx * 13) % 24);
+      const tono = 66 + ((r * 11 + idx * 19) % 26);
+      ctx.fillStyle = "rgb(" + tono + "," + (tono + 10) + "," + (tono + 24) + ")";
+      ctx.fillRect(x + 2, y + 2, ancho - 4, altoFila - 4);
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 2, y + 2, ancho - 4, altoFila - 4);
+      x += ancho;
+      idx++;
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  engine3d.texturasCache[cacheKey] = tex;
+  return tex;
+}
+
+function crearTexturaCasaGenerica(zId) {
+  const cacheKey = "casa_generica:" + (zId || "gen");
+  if (engine3d.texturasCache[cacheKey]) return engine3d.texturasCache[cacheKey];
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#7c471b";
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Revoco cálido inferior y entramado de madera superior
+  ctx.fillStyle = "#8d5524";
+  ctx.fillRect(0, 148, 256, 108);
+
+  ctx.fillStyle = "#4a2911";
+  for (let y = 0; y < 256; y += 32) {
+    ctx.fillRect(0, y, 256, 4);
+  }
+  const vigas = [0, 64, 128, 192, 252];
+  vigas.forEach((vx) => ctx.fillRect(vx, 0, 5, 256));
+
+  // Pequeña variación de grano
+  for (let i = 0; i < 180; i++) {
+    const px = (i * 73) % 256;
+    const py = (i * 137) % 256;
+    ctx.fillStyle = i % 2 === 0 ? "rgba(255,237,213,0.06)" : "rgba(15,23,42,0.12)";
+    ctx.fillRect(px, py, 8, 3);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  engine3d.texturasCache[cacheKey] = tex;
+  return tex;
+}
+
+function obtenerCarasCasaPersonalizadas(zId, x, y) {
+  const coordKey = zId + ":" + Number(x) + "," + Number(y);
+  const ed = (state.EDICIONES_MAPA && state.EDICIONES_MAPA[coordKey]) || null;
+  const punt = (state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[coordKey]) || null;
+  const carasEd = (ed && ed.caras3D && typeof ed.caras3D === "object") ? ed.caras3D : null;
+  const carasPunt = (punt && punt.caras3D && typeof punt.caras3D === "object") ? punt.caras3D : null;
+  const raw = Object.assign({}, carasPunt || {}, carasEd || {});
+
+  const frente = raw.frente || raw.frontal || (ed && (ed.fachadaSrc || ed.src)) || (punt && (punt.fachadaSrc || punt.src)) || "";
+  const trasera = raw.trasera || raw.atras || raw.back || "";
+  const izq = raw.izq || raw.izquierda || raw.left || "";
+  const der = raw.der || raw.derecha || raw.right || "";
+  const tejado = raw.tejado || raw.roof || "";
+
+  const tieneAlguna = Boolean(trasera || izq || der || tejado);
+  return { tieneAlguna, frente, trasera, izq, der, tejado };
+}
+
+function crearMaterialCaraCasa(src, fallbackMat, sharedMaterials) {
+  if (!src) return fallbackMat;
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: fallbackMat.map || null,
+    roughness: 0.8
+  });
+  sharedMaterials.push(mat);
+
+  const tex = crearTexturaFachada(src, (loadedTex) => {
+    mat.map = loadedTex;
+    mat.color.setHex(0xffffff);
+    mat.needsUpdate = true;
+  });
+  if (tex && tex.image) {
+    mat.map = tex;
+    mat.color.setHex(0xffffff);
+    mat.needsUpdate = true;
+  }
+  return mat;
+}
+
+function construirMaterialesCasa(zId, x, y, pDir, houseGenericMat, sharedMaterials) {
+  const caras = obtenerCarasCasaPersonalizadas(zId, x, y);
+  if (!caras.tieneAlguna) return null;
+
+  // BoxGeometry order: [+X (este), -X (oeste), +Y (arriba), -Y (abajo), +Z (sur), -Z (norte)]
+  const mats = [
+    houseGenericMat,
+    houseGenericMat,
+    houseGenericMat,
+    houseGenericMat,
+    houseGenericMat,
+    houseGenericMat
+  ];
+
+  const slotPorDir = {
+    este: { frente: 0, trasera: 1, izq: 5, der: 4 },
+    oeste: { frente: 1, trasera: 0, izq: 4, der: 5 },
+    sur: { frente: 4, trasera: 5, izq: 0, der: 1 },
+    norte: { frente: 5, trasera: 4, izq: 1, der: 0 }
+  };
+  const mapa = slotPorDir[pDir] || slotPorDir.sur;
+
+  if (caras.frente) mats[mapa.frente] = crearMaterialCaraCasa(caras.frente, houseGenericMat, sharedMaterials);
+  if (caras.trasera) mats[mapa.trasera] = crearMaterialCaraCasa(caras.trasera, houseGenericMat, sharedMaterials);
+  if (caras.izq) mats[mapa.izq] = crearMaterialCaraCasa(caras.izq, houseGenericMat, sharedMaterials);
+  if (caras.der) mats[mapa.der] = crearMaterialCaraCasa(caras.der, houseGenericMat, sharedMaterials);
+  if (caras.tejado) mats[2] = crearMaterialCaraCasa(caras.tejado, houseGenericMat, sharedMaterials);
+
+  return mats;
+}
+
 function colocarFachadaCasa(x, y, pDir, src, facadeGeo, sharedMaterials) {
   const mat = new THREE.MeshBasicMaterial({
     color: 0x9a5b24,
@@ -436,12 +586,16 @@ function reconstruirMundo3D(zId) {
   const postGeo = new THREE.CylinderGeometry(0.03, 0.035, 0.92, 6);
   const lampGeo = new THREE.SphereGeometry(0.075, 8, 8);
 
+  const muroTex = crearTexturaMuroPiedra(zId);
+  const casaTex = crearTexturaCasaGenerica(zId);
+
   const curbMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
+  const wallMat = new THREE.MeshStandardMaterial({ map: muroTex, color: 0xdbeafe, roughness: 0.85 });
   const stoneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
   const crownMat = new THREE.MeshStandardMaterial({ color: 0x1f6f3b, roughness: 0.8 });
-  const houseMat = new THREE.MeshStandardMaterial({ color: 0x9a5b24, roughness: 0.78 });
+  const houseMat = new THREE.MeshStandardMaterial({ map: casaTex, color: 0xffffff, roughness: 0.78 });
+  sharedMaterials.push(wallMat, houseMat);
   const stepMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.88 });
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.75 });
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.85 });
@@ -514,7 +668,8 @@ function reconstruirMundo3D(zId) {
         const srcFachada = obtenerSrcCasilla3D(zId, x, y);
         const pDir = puertaDeCasa(zId, x, y);
 
-        const casa = new THREE.Mesh(houseGeo, houseMat);
+        const matsCasa = construirMaterialesCasa(zId, x, y, pDir, houseMat, sharedMaterials);
+        const casa = new THREE.Mesh(houseGeo, matsCasa || houseMat);
         casa.position.set(x + 0.5, ALTO_CASA * 0.5, y + 0.5);
 
         const tejado = new THREE.Mesh(roofGeo, roofMat);
