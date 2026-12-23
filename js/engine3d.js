@@ -503,44 +503,65 @@ function construirMaterialesCasa(zId, x, y, pDir, houseGenericMat, sharedMateria
 }
 
 function colocarFachadaCasa(x, y, pDir, src, facadeGeo, sharedMaterials) {
-  const mat = new THREE.MeshBasicMaterial({
-    color: 0x9a5b24,
+  // Base marrón lisa de respaldo para que siempre haya un fondo sólido antes de cargar la textura
+  const baseGeo = new THREE.PlaneGeometry(ANCHO_CASA * 0.99, ALTO_CASA * 0.99);
+  const baseMat = new THREE.MeshBasicMaterial({
+    color: 0x7c4416,
     side: THREE.DoubleSide,
-    depthTest: true,
-    depthWrite: true,
     polygonOffset: true,
-    polygonOffsetFactor: -8,
-    polygonOffsetUnits: -8
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4
   });
-  sharedMaterials.push(mat);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.001,
+    polygonOffset: true,
+    polygonOffsetFactor: -12,
+    polygonOffsetUnits: -12
+  });
+  sharedMaterials.push(baseGeo, baseMat, mat);
 
-  const tex = crearTexturaFachada(src, (loadedTex) => {
-    mat.color.setHex(0xffffff);
+  const aplicarTextura = (loadedTex) => {
     mat.map = loadedTex;
+    mat.opacity = 1;
+    mat.transparent = false;
     mat.needsUpdate = true;
-  });
+  };
+
+  const tex = crearTexturaFachada(src, aplicarTextura);
   if (tex && tex.image) {
-    mat.color.setHex(0xffffff);
-    mat.map = tex;
-    mat.needsUpdate = true;
+    aplicarTextura(tex);
   }
+
+  const basePlano = new THREE.Mesh(baseGeo, baseMat);
   const plano = new THREE.Mesh(facadeGeo, mat);
-  plano.renderOrder = 3;
-  const offset = ANCHO_CASA * 0.5 + 0.022;
+  basePlano.renderOrder = 4;
+  plano.renderOrder = 5;
 
-  if (pDir === "norte") {
-    plano.position.set(x + 0.5, ALTO_CASA * 0.5, y + 0.5 - offset);
-    plano.rotation.y = Math.PI;
-  } else if (pDir === "este") {
-    plano.position.set(x + 0.5 + offset, ALTO_CASA * 0.5, y + 0.5);
-    plano.rotation.y = Math.PI / 2;
-  } else if (pDir === "oeste") {
-    plano.position.set(x + 0.5 - offset, ALTO_CASA * 0.5, y + 0.5);
-    plano.rotation.y = -Math.PI / 2;
-  } else {
-    plano.position.set(x + 0.5, ALTO_CASA * 0.5, y + 0.5 + offset);
-  }
+  const baseOffset = ANCHO_CASA * 0.5 + 0.016;
+  const frontOffset = ANCHO_CASA * 0.5 + 0.032;
 
+  const posicionar = (mesh, offset) => {
+    if (pDir === "norte") {
+      mesh.position.set(x + 0.5, ALTO_CASA * 0.5, y + 0.5 - offset);
+      mesh.rotation.y = Math.PI;
+    } else if (pDir === "este") {
+      mesh.position.set(x + 0.5 + offset, ALTO_CASA * 0.5, y + 0.5);
+      mesh.rotation.y = Math.PI / 2;
+    } else if (pDir === "oeste") {
+      mesh.position.set(x + 0.5 - offset, ALTO_CASA * 0.5, y + 0.5);
+      mesh.rotation.y = -Math.PI / 2;
+    } else {
+      mesh.position.set(x + 0.5, ALTO_CASA * 0.5, y + 0.5 + offset);
+    }
+  };
+
+  posicionar(basePlano, baseOffset);
+  posicionar(plano, frontOffset);
+
+  engine3d.worldGroup.add(basePlano);
   engine3d.worldGroup.add(plano);
 }
 
@@ -688,6 +709,7 @@ function reconstruirMundo3D(zId) {
         const matsCasa = construirMaterialesCasa(zId, x, y, pDir, houseMat, sharedMaterials);
         const casa = new THREE.Mesh(houseGeo, matsCasa || houseMat);
         casa.position.set(x + 0.5, ALTO_CASA * 0.5, y + 0.5);
+        casa.renderOrder = 1;
 
         const tejado = new THREE.Mesh(roofGeo, roofMat);
         tejado.position.set(x + 0.5, ALTO_CASA + 0.23, y + 0.5);
