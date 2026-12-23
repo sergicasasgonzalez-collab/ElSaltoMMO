@@ -392,6 +392,66 @@ export function toggleSubpanelCombate(nombrePanel) {
   }
 }
 
+function asegurarEstructuraCombateModal(modal) {
+  if (!modal) return;
+  if (modal.querySelector("#combatTitulo") && modal.querySelector("#combatLog")) return;
+  modal.innerHTML =
+    '<div class="combat-window">' +
+      '<div class="row" style="justify-content:space-between;align-items:center;border-bottom:1px solid #2c3e5e;padding-bottom:8px;">' +
+        '<div>' +
+          '<h3 id="combatTitulo" class="accent" style="margin:0;">Combate</h3>' +
+          '<div id="combatProbInfo" class="muted" style="font-size:12px;"></div>' +
+        '</div>' +
+        '<button type="button" class="mini-btn" onclick="combateIntentarHuir()">Huir</button>' +
+      '</div>' +
+      '<div class="combat-arena">' +
+        '<div class="combatant-card enemy">' +
+          '<div class="row" style="justify-content:space-between;">' +
+            '<strong id="enemyNombre">Enemigo</strong>' +
+            '<span id="enemyElemBadge" class="pill">Elem</span>' +
+          '</div>' +
+          '<div id="enemyStatsTxt" class="muted" style="font-size:12px;margin-top:4px;"></div>' +
+          '<div class="hp-bar-bg"><div id="enemyHpBar" class="hp-bar-fill" style="width:100%;"></div></div>' +
+        '</div>' +
+        '<div class="combatant-card">' +
+          '<div class="row" style="justify-content:space-between;">' +
+            '<strong id="playerCombatNombre">Jugador</strong>' +
+            '<span id="playerCombatNv" class="pill">Nv. 1</span>' +
+          '</div>' +
+          '<div id="playerCombatStatsTxt" class="muted" style="font-size:12px;margin-top:4px;"></div>' +
+          '<div class="hp-bar-bg"><div id="playerHpBar" class="hp-bar-fill" style="width:100%;"></div></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="combat-actions">' +
+        '<button type="button" class="main" onclick="combateAtacarNormal()">Atacar</button>' +
+        '<button type="button" onclick="combateGolpePesado()">Golpe pesado</button>' +
+        '<button type="button" onclick="combateUsarMagia()">Hechizo (6 PM)</button>' +
+        '<button type="button" onclick="toggleSubpanelCombate(\'items\')">Objetos</button>' +
+        '<button type="button" onclick="combateIntentarHuir()">Huir</button>' +
+      '</div>' +
+      '<div id="combatSubpanelItems" class="combat-subpanel hidden"><div id="combatItemsList"></div></div>' +
+      '<div id="combatLog" class="combat-log"></div>' +
+    '</div>';
+}
+
+function asegurarEstructuraResumenCombate(modal) {
+  if (!modal) return;
+  if (modal.querySelector("#summaryTitulo") && modal.querySelector("#summaryDropsTxt")) return;
+  modal.innerHTML =
+    '<div class="combat-window">' +
+      '<h3 id="summaryTitulo" class="accent" style="margin:0 0 4px;">Victoria</h3>' +
+      '<div id="summarySubtitulo" class="muted" style="font-size:12px;margin-bottom:10px;"></div>' +
+      '<div class="subbox" style="margin:0 0 10px;">' +
+        '<div><strong id="summaryXpTxt"></strong> · <span id="summaryNivelTxt"></span></div>' +
+        '<div style="margin-top:4px;"><strong id="summaryOroTxt"></strong> · <span id="summaryOroTotalTxt"></span></div>' +
+      '</div>' +
+      '<div id="summaryDropsTxt" class="subbox" style="margin:0 0 12px;font-size:13px;"></div>' +
+      '<div class="row" style="justify-content:flex-end;">' +
+        '<button type="button" class="main" onclick="cerrarResumenCombate()">Continuar</button>' +
+      '</div>' +
+    '</div>';
+}
+
 export function abrirVentanaCombate(zId, t, probPct) {
   normalizarFichaJugador();
   const enemigo = elegirEnemigoParaZona(zId);
@@ -407,7 +467,11 @@ export function abrirVentanaCombate(zId, t, probPct) {
     log: []
   };
   const modal = document.getElementById("combatModal");
-  if (modal) modal.classList.remove("hidden");
+  if (modal) {
+    if (modal.parentElement !== document.body) document.body.appendChild(modal);
+    asegurarEstructuraCombateModal(modal);
+    modal.classList.remove("hidden");
+  }
   const sub = document.getElementById("combatSubpanelItems");
   if (sub) sub.classList.add("hidden");
   escribirLogCombate("<strong>¡Apareció un " + enemigo.nombre + "!</strong> (Elemento: " + enemigo.elemento + ", PV: " + enemigo.maxHp + "). Elige cómo actuar.");
@@ -447,6 +511,8 @@ export function pintarVentanaCombate() {
 export function abrirResumenCombate(datos) {
   const modal = document.getElementById("combatSummaryModal");
   if (!modal) return;
+  if (modal.parentElement !== document.body) document.body.appendChild(modal);
+  asegurarEstructuraResumenCombate(modal);
   const yo = state.yo;
   document.getElementById("summaryTitulo").textContent = "¡Victoria frente a " + datos.enemigoNombre + "!";
   document.getElementById("summarySubtitulo").textContent =
@@ -879,6 +945,7 @@ export function accionCasilla() {
     const modalB = document.getElementById("combatModal");
     if (modalB) {
       if (modalB.parentElement !== document.body) document.body.appendChild(modalB);
+      asegurarEstructuraCombateModal(modalB);
       modalB.classList.remove("hidden");
     }
     const subB = document.getElementById("combatSubpanelItems");
