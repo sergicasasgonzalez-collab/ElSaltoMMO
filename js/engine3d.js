@@ -445,7 +445,7 @@ function obtenerCarasCasaPersonalizadas(zId, x, y) {
   const der = raw.der || raw.derecha || raw.right || "";
   const tejado = raw.tejado || raw.roof || "";
 
-  const tieneAlguna = Boolean(frente || trasera || izq || der || tejado);
+  const tieneAlguna = Boolean(trasera || izq || der || tejado);
   return { tieneAlguna, frente, trasera, izq, der, tejado };
 }
 
@@ -454,10 +454,7 @@ function crearMaterialCaraCasa(src, fallbackMat, sharedMaterials) {
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: fallbackMat.map || null,
-    roughness: 0.8,
-    polygonOffset: true,
-    polygonOffsetFactor: 2,
-    polygonOffsetUnits: 2
+    roughness: 0.8
   });
   sharedMaterials.push(mat);
 
@@ -506,33 +503,26 @@ function construirMaterialesCasa(zId, x, y, pDir, houseGenericMat, sharedMateria
 }
 
 function colocarFachadaCasa(x, y, pDir, src, facadeGeo, sharedMaterials) {
-  // Un único plano frontal ligeramente separado (0.04) sin doble capa ni transparencia inicial
   const mat = new THREE.MeshBasicMaterial({
-    color: 0x7c4416,
+    color: 0xffffff,
     side: THREE.DoubleSide,
-    depthTest: true,
-    depthWrite: false,
     polygonOffset: true,
-    polygonOffsetFactor: -16,
-    polygonOffsetUnits: -16
+    polygonOffsetFactor: -4
   });
   sharedMaterials.push(mat);
 
-  const aplicarTextura = (loadedTex) => {
+  const tex = crearTexturaFachada(src, (loadedTex) => {
     mat.map = loadedTex;
-    mat.color.setHex(0xffffff);
     mat.needsUpdate = true;
-  };
-
-  const tex = crearTexturaFachada(src, aplicarTextura);
+  });
   if (tex && tex.image) {
-    aplicarTextura(tex);
+    mat.map = tex;
+    mat.needsUpdate = true;
   }
 
   const plano = new THREE.Mesh(facadeGeo, mat);
-  plano.renderOrder = 10;
+  const offset = ANCHO_CASA * 0.5 + 0.006;
 
-  const offset = ANCHO_CASA * 0.5 + 0.04;
   if (pDir === "norte") {
     plano.position.set(x + 0.5, ALTO_CASA * 0.5, y + 0.5 - offset);
     plano.rotation.y = Math.PI;
