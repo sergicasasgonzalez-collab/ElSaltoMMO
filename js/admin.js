@@ -114,6 +114,50 @@ function asegurarControlCasaEntrable() {
   return chk;
 }
 
+function asegurarControlesCaras3DAdmin() {
+  let box = document.getElementById("wrapCaras3DAdmin");
+  if (box) return box;
+
+  const inpInt = document.getElementById("inpImgInterior");
+  const panel = document.getElementById("panelMaster");
+  const host = (inpInt && inpInt.parentElement) || panel;
+  if (!host) return null;
+
+  box = document.createElement("div");
+  box.id = "wrapCaras3DAdmin";
+  box.style.display = "none";
+  box.style.flexWrap = "wrap";
+  box.style.gap = "6px";
+  box.style.marginTop = "6px";
+  box.style.padding = "6px 8px";
+  box.style.border = "1px dashed rgba(148,163,184,0.45)";
+  box.style.borderRadius = "6px";
+
+  const campos = [
+    { id: "inpCaraTrasera3D", ph: "Trasera 3D (img/...)" },
+    { id: "inpCaraIzq3D", ph: "Lateral izq. 3D (img/...)" },
+    { id: "inpCaraDer3D", ph: "Lateral der. 3D (img/...)" },
+    { id: "inpCaraTejado3D", ph: "Tejado 3D (img/...)" }
+  ];
+
+  campos.forEach((c) => {
+    const inp = document.createElement("input");
+    inp.type = "text";
+    inp.id = c.id;
+    inp.placeholder = c.ph;
+    inp.style.flex = "1 1 160px";
+    inp.style.minWidth = "140px";
+    box.appendChild(inp);
+  });
+
+  if (inpInt && inpInt.parentElement === host && inpInt.nextSibling) {
+    host.insertBefore(box, inpInt.nextSibling);
+  } else {
+    host.appendChild(box);
+  }
+  return box;
+}
+
 function setCheckedInput(id, checked) {
   const el = id === "chkCasaEntrable" ? asegurarControlCasaEntrable() : document.getElementById(id);
   if (el) el.checked = Boolean(checked);
@@ -189,6 +233,12 @@ export function cargarCasillaActualEnEditor(x, y, forzar) {
   setValorInput("inpTituloCasilla", tituloActual);
   setValorInput("inpImgCasilla", srcActual);
   setValorInput("inpImgInterior", interiorActual);
+  asegurarControlesCaras3DAdmin();
+  const caras = (ed && ed.caras3D) || (punt && punt.caras3D) || {};
+  setValorInput("inpCaraTrasera3D", caras.trasera || caras.atras || "");
+  setValorInput("inpCaraIzq3D", caras.izq || caras.izquierda || "");
+  setValorInput("inpCaraDer3D", caras.der || caras.derecha || "");
+  setValorInput("inpCaraTejado3D", caras.tejado || "");
   setValorInput("inpAdminX", String(cx));
   setValorInput("inpAdminY", String(cy));
 
@@ -277,6 +327,8 @@ export function sincronizarBrocha() {
   const esCasa = Boolean(b && b.value === "casa");
   if (p) p.disabled = !esCasa;
   if (chkEntrable) chkEntrable.disabled = !esCasa;
+  const boxCaras = asegurarControlesCaras3DAdmin();
+  if (boxCaras) boxCaras.style.display = esCasa ? "flex" : "none";
 }
 
 export function previsualizarImgAdmin() {
@@ -390,13 +442,33 @@ export function aplicarBrochaCasilla(x, y) {
   if (srcVal) ed.src = srcVal;
   if (interiorVal) ed.interiorSrc = interiorVal;
 
+  let caras3D = null;
+  if (brocha === "casa") {
+    const trasera3D = ((document.getElementById("inpCaraTrasera3D") || {}).value || "").trim();
+    const izq3D = ((document.getElementById("inpCaraIzq3D") || {}).value || "").trim();
+    const der3D = ((document.getElementById("inpCaraDer3D") || {}).value || "").trim();
+    const tejado3D = ((document.getElementById("inpCaraTejado3D") || {}).value || "").trim();
+    const tmp = {};
+    if (srcVal) tmp.frente = srcVal;
+    if (trasera3D) tmp.trasera = trasera3D;
+    if (izq3D) tmp.izq = izq3D;
+    if (der3D) tmp.der = der3D;
+    if (tejado3D) tmp.tejado = tejado3D;
+    if (trasera3D || izq3D || der3D || tejado3D) {
+      caras3D = tmp;
+      ed.caras3D = tmp;
+    }
+  }
+
   state.EDICIONES_MAPA[key] = ed;
-  if (tituloVal || srcVal || interiorVal) {
-    state.IMAGENES_PUNTUALES[key] = {
+  if (tituloVal || srcVal || interiorVal || caras3D) {
+    const puntObj = {
       titulo: tituloVal || ("Casilla " + key),
       src: srcVal,
       interiorSrc: interiorVal
     };
+    if (caras3D) puntObj.caras3D = caras3D;
+    state.IMAGENES_PUNTUALES[key] = puntObj;
   } else {
     delete state.IMAGENES_PUNTUALES[key];
   }
