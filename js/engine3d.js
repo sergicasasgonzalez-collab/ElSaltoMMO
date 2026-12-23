@@ -440,12 +440,12 @@ function obtenerCarasCasaPersonalizadas(zId, x, y) {
   const raw = Object.assign({}, carasPunt || {}, carasEd || {});
 
   const frente = raw.frente || raw.frontal || (ed && (ed.fachadaSrc || ed.src)) || (punt && (punt.fachadaSrc || punt.src)) || "";
-  const trasera = raw.trasera || raw.atras || raw.back || "";
+  const trasera = raw.trasera || raw.atras || raw.posterior || raw.back || "";
   const izq = raw.izq || raw.izquierda || raw.left || "";
   const der = raw.der || raw.derecha || raw.right || "";
   const tejado = raw.tejado || raw.roof || "";
 
-  const tieneAlguna = Boolean(trasera || izq || der || tejado);
+  const tieneAlguna = Boolean(frente || trasera || izq || der || tejado);
   return { tieneAlguna, frente, trasera, izq, der, tejado };
 }
 
@@ -454,7 +454,10 @@ function crearMaterialCaraCasa(src, fallbackMat, sharedMaterials) {
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: fallbackMat.map || null,
-    roughness: 0.8
+    roughness: 0.8,
+    polygonOffset: true,
+    polygonOffsetFactor: 2,
+    polygonOffsetUnits: 2
   });
   sharedMaterials.push(mat);
 
@@ -503,30 +506,21 @@ function construirMaterialesCasa(zId, x, y, pDir, houseGenericMat, sharedMateria
 }
 
 function colocarFachadaCasa(x, y, pDir, src, facadeGeo, sharedMaterials) {
-  // Base marrón lisa de respaldo para que siempre haya un fondo sólido antes de cargar la textura
-  const baseGeo = new THREE.PlaneGeometry(ANCHO_CASA * 0.99, ALTO_CASA * 0.99);
-  const baseMat = new THREE.MeshBasicMaterial({
+  // Un único plano frontal ligeramente separado (0.04) sin doble capa ni transparencia inicial
+  const mat = new THREE.MeshBasicMaterial({
     color: 0x7c4416,
     side: THREE.DoubleSide,
+    depthTest: true,
+    depthWrite: false,
     polygonOffset: true,
-    polygonOffsetFactor: -4,
-    polygonOffsetUnits: -4
+    polygonOffsetFactor: -16,
+    polygonOffsetUnits: -16
   });
-  const mat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    side: THREE.DoubleSide,
-    transparent: true,
-    opacity: 0.001,
-    polygonOffset: true,
-    polygonOffsetFactor: -12,
-    polygonOffsetUnits: -12
-  });
-  sharedMaterials.push(baseGeo, baseMat, mat);
+  sharedMaterials.push(mat);
 
   const aplicarTextura = (loadedTex) => {
     mat.map = loadedTex;
-    mat.opacity = 1;
-    mat.transparent = false;
+    mat.color.setHex(0xffffff);
     mat.needsUpdate = true;
   };
 
@@ -535,33 +529,23 @@ function colocarFachadaCasa(x, y, pDir, src, facadeGeo, sharedMaterials) {
     aplicarTextura(tex);
   }
 
-  const basePlano = new THREE.Mesh(baseGeo, baseMat);
   const plano = new THREE.Mesh(facadeGeo, mat);
-  basePlano.renderOrder = 4;
-  plano.renderOrder = 5;
+  plano.renderOrder = 10;
 
-  const baseOffset = ANCHO_CASA * 0.5 + 0.016;
-  const frontOffset = ANCHO_CASA * 0.5 + 0.032;
+  const offset = ANCHO_CASA * 0.5 + 0.04;
+  if (pDir === "norte") {
+    plano.position.set(x + 0.5, ALTO_CASA * 0.5, y + 0.5 - offset);
+    plano.rotation.y = Math.PI;
+  } else if (pDir === "este") {
+    plano.position.set(x + 0.5 + offset, ALTO_CASA * 0.5, y + 0.5);
+    plano.rotation.y = Math.PI / 2;
+  } else if (pDir === "oeste") {
+    plano.position.set(x + 0.5 - offset, ALTO_CASA * 0.5, y + 0.5);
+    plano.rotation.y = -Math.PI / 2;
+  } else {
+    plano.position.set(x + 0.5, ALTO_CASA * 0.5, y + 0.5 + offset);
+  }
 
-  const posicionar = (mesh, offset) => {
-    if (pDir === "norte") {
-      mesh.position.set(x + 0.5, ALTO_CASA * 0.5, y + 0.5 - offset);
-      mesh.rotation.y = Math.PI;
-    } else if (pDir === "este") {
-      mesh.position.set(x + 0.5 + offset, ALTO_CASA * 0.5, y + 0.5);
-      mesh.rotation.y = Math.PI / 2;
-    } else if (pDir === "oeste") {
-      mesh.position.set(x + 0.5 - offset, ALTO_CASA * 0.5, y + 0.5);
-      mesh.rotation.y = -Math.PI / 2;
-    } else {
-      mesh.position.set(x + 0.5, ALTO_CASA * 0.5, y + 0.5 + offset);
-    }
-  };
-
-  posicionar(basePlano, baseOffset);
-  posicionar(plano, frontOffset);
-
-  engine3d.worldGroup.add(basePlano);
   engine3d.worldGroup.add(plano);
 }
 
