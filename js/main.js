@@ -188,6 +188,7 @@ export function entrarMundo() {
           try {
             localStorage.setItem(claveObjetivo, JSON.stringify(dataDb));
           } catch (e) {}
+          if (typeof window.invalidarCacheFachadas3D === "function") window.invalidarCacheFachadas3D();
           if (typeof window.pintarTodo === "function") window.pintarTodo();
         }
       })
