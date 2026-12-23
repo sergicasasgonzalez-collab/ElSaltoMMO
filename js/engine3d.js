@@ -624,34 +624,47 @@ function reconstruirMundo3D(zId) {
       }
 
       if (t === "wall") {
-        const muro = new THREE.Mesh(wallGeo, wallMat);
+        // Bloque limpio 1x1 sin juntas superpuestas para evitar Z-fighting
+        const muro = new THREE.Mesh(new THREE.BoxGeometry(1.002, 1.24, 1.002), wallMat);
         muro.position.set(x + 0.5, 0.62, y + 0.5);
         engine3d.worldGroup.add(muro);
 
-        const nWall = y > 0 && tipoCasilla(zId, x, y - 1) === "wall";
-        const sWall = y < 19 && tipoCasilla(zId, x, y + 1) === "wall";
-        const eWall = x < 19 && tipoCasilla(zId, x + 1, y) === "wall";
-        const wWall = x > 0 && tipoCasilla(zId, x - 1, y) === "wall";
+        const coordKeyWall = zId + ":" + x + "," + y;
+        const edWall = (state.EDICIONES_MAPA && state.EDICIONES_MAPA[coordKeyWall]) || null;
+        const puntWall = (state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[coordKeyWall]) || null;
+        const srcFrenteMuro = (edWall && (edWall.src || edWall.fachadaSrc)) || (puntWall && (puntWall.src || puntWall.fachadaSrc)) || "";
+        if (srcFrenteMuro) {
+          const dirFrenteMuro = (edWall && edWall.puerta) || "sur";
+          const panelGeo = new THREE.PlaneGeometry(0.92, 1.06);
+          const panelMat = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            side: THREE.DoubleSide,
+            polygonOffset: true,
+            polygonOffsetFactor: -3
+          });
+          sharedMaterials.push(panelGeo, panelMat);
 
-        if (nWall) {
-          const seamN = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.24, 0.14), wallMat);
-          seamN.position.set(x + 0.5, 0.62, y);
-          engine3d.worldGroup.add(seamN);
-        }
-        if (sWall) {
-          const seamS = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.24, 0.14), wallMat);
-          seamS.position.set(x + 0.5, 0.62, y + 1);
-          engine3d.worldGroup.add(seamS);
-        }
-        if (eWall) {
-          const seamE = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.24, 1.02), wallMat);
-          seamE.position.set(x + 1, 0.62, y + 0.5);
-          engine3d.worldGroup.add(seamE);
-        }
-        if (wWall) {
-          const seamW = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.24, 1.02), wallMat);
-          seamW.position.set(x, 0.62, y + 0.5);
-          engine3d.worldGroup.add(seamW);
+          const texMuro = crearTexturaFachada(srcFrenteMuro, (loadedTex) => {
+            panelMat.map = loadedTex;
+            panelMat.needsUpdate = true;
+          });
+          if (texMuro && texMuro.image) panelMat.map = texMuro;
+
+          const panel = new THREE.Mesh(panelGeo, panelMat);
+          const offsetMuro = 0.512;
+          if (dirFrenteMuro === "norte") {
+            panel.position.set(x + 0.5, 0.62, y + 0.5 - offsetMuro);
+            panel.rotation.y = Math.PI;
+          } else if (dirFrenteMuro === "este") {
+            panel.position.set(x + 0.5 + offsetMuro, 0.62, y + 0.5);
+            panel.rotation.y = Math.PI / 2;
+          } else if (dirFrenteMuro === "oeste") {
+            panel.position.set(x + 0.5 - offsetMuro, 0.62, y + 0.5);
+            panel.rotation.y = -Math.PI / 2;
+          } else {
+            panel.position.set(x + 0.5, 0.62, y + 0.5 + offsetMuro);
+          }
+          engine3d.worldGroup.add(panel);
         }
       } else if (t === "stone") {
         const piedra = new THREE.Mesh(stoneGeo, stoneMat);

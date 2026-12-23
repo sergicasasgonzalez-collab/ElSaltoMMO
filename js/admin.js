@@ -325,7 +325,8 @@ export function sincronizarBrocha() {
   const p = document.getElementById("selPuertaCasa");
   const chkEntrable = asegurarControlCasaEntrable();
   const esCasa = Boolean(b && b.value === "casa");
-  if (p) p.disabled = !esCasa;
+  const esMuro = Boolean(b && b.value === "muro");
+  if (p) p.disabled = !(esCasa || esMuro);
   if (chkEntrable) chkEntrable.disabled = !esCasa;
   const boxCaras = asegurarControlesCaras3DAdmin();
   if (boxCaras) boxCaras.style.display = esCasa ? "flex" : "none";
@@ -432,6 +433,8 @@ export function aplicarBrochaCasilla(x, y) {
   if (brocha === "casa") {
     ed.puerta = puerta;
     ed.entrable = entrable;
+  } else if (brocha === "muro" && srcVal) {
+    ed.puerta = puerta;
   }
   const ctrlTablonSave = asegurarControlTablonCasilla();
   if (ctrlTablonSave && ctrlTablonSave.chk.checked) {
