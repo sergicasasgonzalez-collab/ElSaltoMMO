@@ -447,21 +447,34 @@ function obtenerCarasCasaPersonalizadas(zId, x, y) {
   return { tieneAlguna, frente, trasera, izq, der, tejado };
 }
 
+function configurarTexturaCara(tex) {
+  if (!tex) return tex;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.flipY = true;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function crearMaterialCaraCasa(src, fallbackMat, sharedMaterials) {
   if (!src) return fallbackMat;
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: fallbackMat.map || null,
-    roughness: 0.8
+    roughness: 0.82,
+    metalness: 0.04,
+    side: THREE.DoubleSide
   });
   sharedMaterials.push(mat);
 
   const tex = crearTexturaFachada(src, (loadedTex) => {
+    configurarTexturaCara(loadedTex);
     mat.map = loadedTex;
     mat.color.setHex(0xffffff);
     mat.needsUpdate = true;
   });
   if (tex && tex.image) {
+    configurarTexturaCara(tex);
     mat.map = tex;
     mat.color.setHex(0xffffff);
     mat.needsUpdate = true;
@@ -483,10 +496,10 @@ function construirMaterialesCasa(zId, x, y, pDir, houseGenericMat, sharedMateria
   ];
 
   const slotPorDir = {
-    este: { frente: 0, trasera: 1, izq: 5, der: 4 },
-    oeste: { frente: 1, trasera: 0, izq: 4, der: 5 },
-    sur: { frente: 4, trasera: 5, izq: 0, der: 1 },
-    norte: { frente: 5, trasera: 4, izq: 1, der: 0 }
+    este: { frente: 0, trasera: 1, izq: 4, der: 5 },
+    oeste: { frente: 1, trasera: 0, izq: 5, der: 4 },
+    sur: { frente: 4, trasera: 5, izq: 1, der: 0 },
+    norte: { frente: 5, trasera: 4, izq: 0, der: 1 }
   };
   const mapa = slotPorDir[pDir] || slotPorDir.sur;
 
@@ -599,7 +612,7 @@ function reconstruirMundo3D(zId) {
   const stoneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
   const crownMat = new THREE.MeshStandardMaterial({ color: 0x1f6f3b, roughness: 0.8 });
-  const houseMat = new THREE.MeshStandardMaterial({ map: casaTex, color: 0xffffff, roughness: 0.78 });
+  const houseMat = new THREE.MeshStandardMaterial({ map: casaTex, color: 0xffffff, roughness: 0.78, side: THREE.DoubleSide });
   sharedMaterials.push(wallMat, houseMat);
   const stepMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.88 });
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.75 });
