@@ -185,23 +185,40 @@ export function abrirDrawerDerecho(panel) {
   }
 
   modal.classList.remove("hidden");
+  if (modal.parentElement !== document.body) {
+    document.body.appendChild(modal);
+  }
+  const win = modal.querySelector(".drawer-modal-window");
+  let header = document.getElementById("drawerModalHeader");
+  if (!header && win) {
+    header = document.createElement("div");
+    header.id = "drawerModalHeader";
+    header.style.cssText =
+      "display:flex;justify-content:space-between;align-items:center;gap:12px;" +
+      "padding:0 0 10px 0;margin-bottom:10px;border-bottom:1px solid #2c3e5e;";
+    header.innerHTML =
+      '<div style="display:flex;align-items:center;gap:8px;">' +
+        '<h3 id="drawerModalTitulo" class="accent" style="margin:0;"></h3>' +
+        '<span id="drawerModalBadge" class="pill"></span>' +
+      '</div>' +
+      '<button type="button" class="mini-btn" onclick="toggleDrawerDerecho(null)">Cerrar</button>';
+    win.insertBefore(header, win.firstChild);
+  }
+  const titAct = document.getElementById("drawerModalTitulo");
+  const badgeAct = document.getElementById("drawerModalBadge");
+
   pM.classList.toggle("hidden", panel !== "mochila");
   pB.classList.toggle("hidden", panel !== "bestiario");
   if (btnM) btnM.classList.toggle("active", panel === "mochila");
   if (btnB) btnB.classList.toggle("active", panel === "bestiario");
 
   if (panel === "mochila") {
-    if (tit) tit.textContent = "Mochila y Equipo";
-    if (badge) badge.textContent = "Inventario";
-    // Ocultar segundo botón de cerrar duplicado dentro del panel/modal dejando solo el de arriba
-    const extraCloses = modal.querySelectorAll(
-      "#panelMochilaDrawer button[onclick*='Cerrar'], #panelMochilaDrawer button[onclick*='cerrar'], #panelMochilaDrawer .btn-cerrar, .drawer-footer-close"
-    );
-    extraCloses.forEach((b) => { b.style.display = "none"; });
+    if (titAct) titAct.textContent = "Mochila y Equipo";
+    if (badgeAct) badgeAct.textContent = "Inventario";
     pintarMochilaYEquipo();
   } else if (panel === "bestiario") {
-    if (tit) tit.textContent = "Bestiario y Drops";
-    if (badge) badge.textContent = "Enciclopedia";
+    if (titAct) titAct.textContent = "Bestiario y Drops";
+    if (badgeAct) badgeAct.textContent = "Enciclopedia";
     pintarTablaEnemigosDrops();
   }
 }
