@@ -1,6 +1,7 @@
 // V0.53.0 Questeo — Sistema de tablones de misiones y tareas
 import { state, ganarXpYSubirNiveles } from "./state.js";
 import { guardarPartida } from "./db.js";
+import { esCasillaMercado } from "./combat.js";
 import { escapeHtml, logMensaje, mostrarAvisoSuceso, pintarTodo } from "./ui.js";
 
 export const MISIONES_BASE_V053 = [
@@ -121,8 +122,13 @@ export function registrarEventoMision(evento, payload = {}) {
     m.progreso.killsBosque = (m.progreso.killsBosque || 0) + 1;
     cambio = true;
   } else if (evento === "compra_mercado") {
-    m.progreso.comprasMercado = (m.progreso.comprasMercado || 0) + Math.max(1, Number(payload.cantidad || 1));
-    cambio = true;
+    const enLocal = typeof payload.enMercadoLocal === "boolean"
+      ? payload.enMercadoLocal
+      : esCasillaMercado(state.yo.zona, state.yo.x, state.yo.y);
+    if (enLocal) {
+      m.progreso.comprasMercado = (m.progreso.comprasMercado || 0) + Math.max(1, Number(payload.cantidad || 1));
+      cambio = true;
+    }
   } else if (evento === "mover_casilla") {
     const q = MISIONES_BASE_V053.find((x) => x.id === "q_patrulla_cruce");
     if (q && payload.zona === q.zona && Number(payload.x) === q.coords.x && Number(payload.y) === q.coords.y) {

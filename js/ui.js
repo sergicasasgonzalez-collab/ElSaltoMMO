@@ -22,6 +22,7 @@ import {
   state,
   xpNecesariaParaNivel
 } from "./state.js";
+import { registrarEventoMision } from "./quests.js";
 import {
   guardarPartida,
   rutaChatGlobalDb,
@@ -586,6 +587,11 @@ export function comprarObjetoTienda(idx) {
   }
   state.yo.oro -= item.precio;
   state.yo.mochila.push(item.nombre);
+  registrarEventoMision("compra_mercado", {
+    cantidad: 1,
+    item: item.nombre,
+    enMercadoLocal: esCasillaMercado(state.yo.zona, state.yo.x, state.yo.y)
+  });
   if (msg) msg.textContent = "Compraste «" + item.nombre + "» por " + item.precio + " oro.";
   pintarTodo();
   pintarTienda();
@@ -836,40 +842,4 @@ export function pintarTodo() {
   if (typeof window.actualizarEscena3D === "function") {
     window.actualizarEscena3D();
   }
-}
-
-export function abrirMercadoModal() {
-  const modal = document.getElementById("mercadoModal");
-  const titulo = document.getElementById("mercadoModalTitulo");
-  const sub = document.getElementById("mercadoModalSub");
-  const listaComprar = document.getElementById("listaTiendaComprar");
-  if (!modal) return;
-
-  if (titulo) {
-    titulo.textContent = (typeof obtenerNombreMercadoActual === "function" && obtenerNombreMercadoActual()) || "Mercado";
-  }
-  if (sub) sub.textContent = "Puestos y tratos de la zona";
-
-  modal.classList.remove("hidden");
-  if (typeof seleccionarTabTienda === "function") {
-    seleccionarTabTienda(state.tabTiendaActiva || "comprar");
-  }
-
-  if (listaComprar && (!Array.isArray(TIENDA_STOCK) || TIENDA_STOCK.length === 0)) {
-    listaComprar.innerHTML =
-      '<div class="mercado-empty-box">' +
-        '<strong>Puestos vacíos por ahora</strong>' +
-        '<div class="muted" style="margin-top:4px;">No hay artículos cargados en este mercado.</div>' +
-      '</div>';
-  }
-}
-
-export function cerrarMercadoModal() {
-  const modal = document.getElementById("mercadoModal");
-  if (modal) modal.classList.add("hidden");
-}
-
-if (typeof window !== "undefined") {
-  window.abrirMercadoModal = abrirMercadoModal;
-  window.cerrarMercadoModal = cerrarMercadoModal;
 }
