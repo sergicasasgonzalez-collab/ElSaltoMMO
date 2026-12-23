@@ -44,12 +44,15 @@ export function sincronizarArteDesdeEdiciones() {
     const intNorm = normalizarRutaImg(ed.interiorSrc || ed.imagenInterior || ed.interior || "");
     if (srcNorm) ed.src = srcNorm;
     if (intNorm) ed.interiorSrc = intNorm;
-    if (ed.titulo || srcNorm || intNorm) {
-      state.IMAGENES_PUNTUALES[key] = {
+    const carasNorm = (ed.caras3D && typeof ed.caras3D === "object") ? ed.caras3D : null;
+    if (ed.titulo || srcNorm || intNorm || carasNorm) {
+      const punt = {
         titulo: ed.titulo || ("Casilla " + key),
         src: srcNorm,
         interiorSrc: intNorm
       };
+      if (carasNorm) punt.caras3D = carasNorm;
+      state.IMAGENES_PUNTUALES[key] = punt;
     } else {
       delete state.IMAGENES_PUNTUALES[key];
     }
@@ -232,9 +235,17 @@ export function sincronizarMundoDesdeDb(onDone) {
           if (typeof onDone === "function") onDone();
           return;
         }
-        const prevJson = JSON.stringify(state.EDICIONES_MAPA || {});
-        const nextJson = JSON.stringify(data);
-        state.EDICIONES_MAPA = data;
+        const prevMap = (state.EDICIONES_MAPA && typeof state.EDICIONES_MAPA === "object") ? state.EDICIONES_MAPA : {};
+        const prevJson = JSON.stringify(prevMap);
+        const merged = Object.assign({}, data);
+        Object.keys(prevMap).forEach((k) => {
+          const prevEd = prevMap[k];
+          if (prevEd && prevEd.caras3D && (!merged[k] || !merged[k].caras3D)) {
+            merged[k] = Object.assign({}, merged[k] || prevEd, { caras3D: prevEd.caras3D });
+          }
+        });
+        const nextJson = JSON.stringify(merged);
+        state.EDICIONES_MAPA = merged;
         try {
           localStorage.setItem(EDICIONES_MAPA_KEY, nextJson);
         } catch (e) {}
