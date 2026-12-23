@@ -445,16 +445,16 @@ function obtenerCarasCasaPersonalizadas(zId, x, y) {
   const der = raw.der || raw.derecha || raw.lateral_der || raw.right || "";
   const tejado = raw.tejado || raw.roof || "";
 
-  const tieneAlguna = Boolean(trasera || izq || der || tejado);
+  const tieneAlguna = Boolean(frente || trasera || izq || der || tejado);
   return { tieneAlguna, frente, trasera, izq, der, tejado };
 }
 
 function crearMaterialCaraCasa(src, fallbackMat, sharedMaterials) {
   if (!src) return fallbackMat;
   const mat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    map: fallbackMat.map || null,
-    roughness: 0.8
+    color: 0x8d5524,
+    map: null,
+    roughness: 0.85
   });
   sharedMaterials.push(mat);
 
@@ -625,48 +625,9 @@ function reconstruirMundo3D(zId) {
       }
 
       if (t === "wall") {
-        // Bloque limpio 1x1 sin juntas superpuestas para evitar Z-fighting
-        const muro = new THREE.Mesh(new THREE.BoxGeometry(1.002, 1.24, 1.002), wallMat);
+        const muro = new THREE.Mesh(wallGeo, wallMat);
         muro.position.set(x + 0.5, 0.62, y + 0.5);
         engine3d.worldGroup.add(muro);
-
-        const coordKeyWall = zId + ":" + x + "," + y;
-        const edWall = (state.EDICIONES_MAPA && state.EDICIONES_MAPA[coordKeyWall]) || null;
-        const puntWall = (state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[coordKeyWall]) || null;
-        const srcFrenteMuro = (edWall && (edWall.src || edWall.fachadaSrc)) || (puntWall && (puntWall.src || puntWall.fachadaSrc)) || "";
-        if (srcFrenteMuro) {
-          const dirFrenteMuro = (edWall && edWall.puerta) || "sur";
-          const panelGeo = new THREE.PlaneGeometry(0.92, 1.06);
-          const panelMat = new THREE.MeshBasicMaterial({
-            color: 0xffffff,
-            side: THREE.DoubleSide,
-            polygonOffset: true,
-            polygonOffsetFactor: -3
-          });
-          sharedMaterials.push(panelGeo, panelMat);
-
-          const texMuro = crearTexturaFachada(srcFrenteMuro, (loadedTex) => {
-            panelMat.map = loadedTex;
-            panelMat.needsUpdate = true;
-          });
-          if (texMuro && texMuro.image) panelMat.map = texMuro;
-
-          const panel = new THREE.Mesh(panelGeo, panelMat);
-          const offsetMuro = 0.512;
-          if (dirFrenteMuro === "norte") {
-            panel.position.set(x + 0.5, 0.62, y + 0.5 - offsetMuro);
-            panel.rotation.y = Math.PI;
-          } else if (dirFrenteMuro === "este") {
-            panel.position.set(x + 0.5 + offsetMuro, 0.62, y + 0.5);
-            panel.rotation.y = Math.PI / 2;
-          } else if (dirFrenteMuro === "oeste") {
-            panel.position.set(x + 0.5 - offsetMuro, 0.62, y + 0.5);
-            panel.rotation.y = -Math.PI / 2;
-          } else {
-            panel.position.set(x + 0.5, 0.62, y + 0.5 + offsetMuro);
-          }
-          engine3d.worldGroup.add(panel);
-        }
       } else if (t === "stone") {
         const piedra = new THREE.Mesh(stoneGeo, stoneMat);
         piedra.position.set(x + 0.5, 0.28, y + 0.5);
@@ -682,6 +643,7 @@ function reconstruirMundo3D(zId) {
         const srcFachada = obtenerSrcCasilla3D(zId, x, y);
         const pDir = puertaDeCasa(zId, x, y);
 
+        const carasPers = obtenerCarasCasaPersonalizadas(zId, x, y);
         const matsCasa = construirMaterialesCasa(zId, x, y, pDir, houseMat, sharedMaterials);
         const casa = new THREE.Mesh(houseGeo, matsCasa || houseMat);
         casa.position.set(x + 0.5, ALTO_CASA * 0.5, y + 0.5);
