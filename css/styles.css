@@ -447,6 +447,51 @@ button.main:hover { background: #fbbf24; }
 .combat-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 12px 0; }
 .combat-subpanel { background: #0b1019; border: 1px solid #2b3e5e; border-radius: 10px; padding: 10px; margin-bottom: 10px; }
 .combat-log { background: #090d14; border: 1px solid #24334d; border-radius: 8px; padding: 10px; max-height: 145px; overflow-y: auto; font-size: 13px; }
+
+/* Barra superior de Vida (HP) y escudo temporal de posada */
+.top-hp-bar-wrap {
+  background: #101826;
+  border: 1px solid #2b4c3b;
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-top: 10px;
+}
+.top-hp-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+.hp-label { color: #4ade80; }
+.hp-track {
+  position: relative;
+  width: 100%;
+  height: 12px;
+  background: #090e17;
+  border: 1px solid #263754;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #16a34a 0%, #4ade80 100%);
+  transition: width 0.25s ease, background 0.25s ease;
+}
+.hp-fill.mid { background: linear-gradient(90deg, #d97706 0%, #fbbf24 100%); }
+.hp-fill.low { background: linear-gradient(90deg, #dc2626 0%, #f87171 100%); }
+.hp-shield-fill {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  background: rgba(56, 189, 248, 0.55);
+  border-left: 1px solid #7dd3fc;
+  transition: width 0.25s ease;
+}
+
 .top-xp-bar-wrap { background: #101826; border: 1px solid #304568; border-radius: 10px; padding: 8px 12px; margin-top: 10px; }
 .top-xp-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; margin-bottom: 5px; }
 .xp-track { width: 100%; height: 11px; background: #090e17; border: 1px solid #263754; border-radius: 999px; overflow: hidden; }
