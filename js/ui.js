@@ -134,6 +134,36 @@ export function obtenerArteCasilla(zId, x, y, t) {
   };
 }
 
+export function actualizarBarraHpTop(yoArg) {
+  normalizarFichaJugador();
+  const yo = yoArg || state.yo;
+  if (!yo) return;
+  const hpMax = Math.max(1, Number(calcularVidaMaxima() || yo.hpMax || 100));
+  const hp = Math.max(0, Math.min(hpMax, Number(yo.hp ?? hpMax)));
+  const pct = Math.round((hp / hpMax) * 100);
+  const escudo = Math.max(0, Number(yo.escudoPosada || 0));
+  const escudoPct = Math.min(100, Math.round((escudo / hpMax) * 100));
+
+  const fill = document.getElementById("topHpFill");
+  const shield = document.getElementById("topHpShieldFill");
+  const valTxt = document.getElementById("topHpValorTxt");
+  const detTxt = document.getElementById("topHpDetalleTxt");
+
+  if (fill) {
+    fill.style.width = pct + "%";
+    fill.classList.toggle("mid", pct > 25 && pct <= 60);
+    fill.classList.toggle("low", pct <= 25);
+  }
+  if (shield) {
+    shield.classList.toggle("hidden", escudo <= 0);
+    shield.style.width = escudoPct + "%";
+  }
+  if (valTxt) valTxt.textContent = hp + " / " + hpMax;
+  if (detTxt) {
+    detTxt.textContent = escudo > 0 ? (pct + "% · +" + escudo + " escudo") : (pct + "%");
+  }
+}
+
 export function actualizarBarraXpSuperior() {
   normalizarFichaJugador();
   const yo = state.yo;
@@ -844,6 +874,7 @@ export function pintarTodo() {
       : "Jugadores en esta zona: solo tú por ahora";
   }
 
+  actualizarBarraHpTop(yo);
   actualizarBarraXpSuperior();
   pintarFichaStats();
   pintarMochilaYEquipo();
