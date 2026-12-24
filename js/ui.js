@@ -778,7 +778,8 @@ export function pintarTodo() {
   lblZ.textContent = z.nombre;
   lblZ.className = "pill " + (z.segura ? "safe" : "hostile");
   document.getElementById("lblCoords").textContent = "(" + yo.x + ", " + yo.y + ")";
-  document.getElementById("lblHp").textContent = "HP " + yo.hp + "/" + maxHp;
+  const escudo = Math.max(0, Number(yo.escudoPosada) || 0);
+  document.getElementById("lblHp").textContent = "HP " + yo.hp + "/" + maxHp + (escudo > 0 ? " (+" + escudo + " esc.)" : "");
   document.getElementById("lblOro").textContent = "Oro " + yo.oro;
 
   const tActual = tipoCasilla(yo.zona, yo.x, yo.y);

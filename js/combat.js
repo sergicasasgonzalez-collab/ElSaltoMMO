@@ -340,6 +340,101 @@ export function cerrarMercadoModal() {
   if (modal) modal.classList.add("hidden");
 }
 
+export function obtenerEscudoPosada() {
+  return Math.max(0, Number(state.yo && state.yo.escudoPosada) || 0);
+}
+
+export function abrirPosadaModal() {
+  let modal = document.getElementById("posadaModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "posadaModal";
+    modal.className = "modal hidden";
+    modal.innerHTML =
+      '<div class="combat-window" style="max-width:460px;">' +
+        '<div class="row" style="justify-content:space-between;align-items:center;border-bottom:1px solid #2c3e5e;padding-bottom:8px;">' +
+          '<div>' +
+            '<h3 class="accent" style="margin:0;">Cantina del Elfito · Posada</h3>' +
+            '<div id="posadaEstadoTxt" class="muted" style="font-size:12px;"></div>' +
+          '</div>' +
+          '<button type="button" class="mini-btn" onclick="cerrarPosadaModal()">Cerrar</button>' +
+        '</div>' +
+        '<div style="display:flex;flex-direction:column;gap:8px;margin:12px 0;">' +
+          '<button type="button" class="shop-item" style="width:100%;text-align:left;" onclick="elegirOpcionPosada(\'comer\')">' +
+            '<div><strong>Beber y comer</strong><div class="muted" style="font-size:12px;">Recupera el 50% de tu vida máxima.</div></div>' +
+            '<span class="price-tag">2 oro</span>' +
+          '</button>' +
+          '<button type="button" class="shop-item" style="width:100%;text-align:left;" onclick="elegirOpcionPosada(\'sencilla\')">' +
+            '<div><strong>Habitación sencilla</strong><div class="muted" style="font-size:12px;">Pasas la noche y recuperas el 100% de tu vida.</div></div>' +
+            '<span class="price-tag">4 oro</span>' +
+          '</button>' +
+          '<button type="button" class="shop-item" style="width:100%;text-align:left;" onclick="elegirOpcionPosada(\'lujo\')">' +
+            '<div><strong>Habitación de lujo</strong><div class="muted" style="font-size:12px;">100% de vida + escudo temporal del 20% para el próximo combate.</div></div>' +
+            '<span class="price-tag">5 oro</span>' +
+          '</button>' +
+        '</div>' +
+        '<div id="msgPosadaModal" class="subbox" style="font-size:12px;">El Elfito te señala una mesa libre o las llaves de arriba.</div>' +
+      '</div>';
+    document.body.appendChild(modal);
+  }
+  const yo = state.yo;
+  const maxHp = calcularVidaMaxima();
+  const escudo = obtenerEscudoPosada();
+  const st = document.getElementById("posadaEstadoTxt");
+  if (st) {
+    st.textContent = "Oro: " + (yo.oro || 0) + " · HP: " + yo.hp + "/" + maxHp + (escudo > 0 ? " · Escudo: +" + escudo : "");
+  }
+  modal.classList.remove("hidden");
+}
+
+export function cerrarPosadaModal() {
+  const modal = document.getElementById("posadaModal");
+  if (modal) modal.classList.add("hidden");
+}
+
+export function elegirOpcionPosada(opcion) {
+  normalizarFichaJugador();
+  const yo = state.yo;
+  const maxHp = calcularVidaMaxima();
+  const msgEl = document.getElementById("msgPosadaModal");
+
+  const config = {
+    comer:    { coste: 2, label: "Beber y comer",       ratioHp: 0.5, escudoRatio: 0,   noche: false },
+    sencilla: { coste: 4, label: "Habitación sencilla", ratioHp: 1.0, escudoRatio: 0,   noche: true  },
+    lujo:     { coste: 5, label: "Habitación de lujo",  ratioHp: 1.0, escudoRatio: 0.2, noche: true  }
+  }[opcion];
+  if (!config) return;
+
+  if ((yo.oro || 0) < config.coste) {
+    if (msgEl) msgEl.textContent = "No tienes suficiente oro (" + config.coste + " oro necesarios).";
+    return;
+  }
+
+  yo.oro -= config.coste;
+  const curacion = Math.ceil(maxHp * config.ratioHp);
+  yo.hp = Math.min(maxHp, Math.max(yo.hp, curacion));
+  if (config.ratioHp === 1.0) yo.hp = maxHp;
+
+  let escudoTxt = "";
+  if (config.escudoRatio > 0) {
+    const escudoNuevo = Math.max(1, Math.round(maxHp * config.escudoRatio));
+    yo.escudoPosada = Math.max(obtenerEscudoPosada(), escudoNuevo);
+    escudoTxt = " y ganas un escudo temporal de +" + yo.escudoPosada + " HP";
+  }
+
+  if (config.noche) {
+    yo.diasJugados = (Number(yo.diasJugados) || 1) + 1;
+  }
+
+  const resumen = config.label + ": vida en " + yo.hp + "/" + maxHp + escudoTxt + (config.noche ? " (amanece el día " + yo.diasJugados + ")" : "") + ".";
+  if (msgEl) msgEl.textContent = resumen;
+  if (typeof window.logMensaje === "function") {
+    window.logMensaje("Posada", "«¡A tu salud, " + yo.nombre + "!», dice el Elfito. " + resumen);
+  }
+  if (typeof window.pintarTodo === "function") window.pintarTodo();
+  guardarPartida();
+}
+
 export function elegirEnemigoParaZona(zId) {
   const pool = obtenerEnemigosZona(zId);
   const plantilla = pool[Math.floor(Math.random() * pool.length)];
@@ -503,7 +598,8 @@ export function pintarVentanaCombate() {
 
   document.getElementById("playerCombatNombre").textContent = yo.nombre;
   document.getElementById("playerCombatNv").textContent = "Nv. " + yo.nivel;
-  document.getElementById("playerCombatStatsTxt").textContent = "HP: " + Math.max(0, yo.hp) + "/" + maxHp + " · PM: " + state.estadoCombate.pm + "/" + state.estadoCombate.maxPm;
+  const escudoCombate = obtenerEscudoPosada();
+  document.getElementById("playerCombatStatsTxt").textContent = "HP: " + Math.max(0, yo.hp) + "/" + maxHp + (escudoCombate > 0 ? " (+" + escudoCombate + " esc.)" : "") + " · PM: " + state.estadoCombate.pm + "/" + state.estadoCombate.maxPm;
   document.getElementById("playerHpBar").style.width = Math.max(0, Math.min(100, Math.round((yo.hp / maxHp) * 100))) + "%";
   if (typeof window.pintarItemsCombate === "function") window.pintarItemsCombate();
 }
@@ -636,8 +732,16 @@ export function turnoEnemigoCombate() {
     const reduccionAgil = Math.floor((agil - 1) * 0.25);
     const reduccionRes = Math.min(Math.floor(baseDano * 0.65), Math.floor(resTotal * 0.12));
     const dano = Math.max(2, baseDano - reduccionAgil - reduccionRes - bonosEq.reduccionDano);
-    yo.hp = yo.hp - dano;
-    escribirLogCombate("<strong>" + en.nombre + "</strong> te golpea con " + elem + " por <strong>-" + dano + " HP</strong>.");
+    let danoRestante = dano;
+    const escudoActual = obtenerEscudoPosada();
+    if (escudoActual > 0) {
+      const absorbido = Math.min(escudoActual, danoRestante);
+      yo.escudoPosada = escudoActual - absorbido;
+      danoRestante -= absorbido;
+      escribirLogCombate("El <strong>escudo de la posada</strong> absorbe <strong>" + absorbido + "</strong> de daño.");
+    }
+    yo.hp = yo.hp - danoRestante;
+    escribirLogCombate("<strong>" + en.nombre + "</strong> te golpea con " + elem + " por <strong>-" + danoRestante + " HP</strong>.");
   }
 
   if (yo.hp <= 0) {
@@ -919,6 +1023,11 @@ export function accionCasilla() {
     abrirMercadoModal();
     return;
   }
+  const esCantina = t === "cantina" || (z && z.cantina && z.cantina[0] === yo.x && z.cantina[1] === yo.y);
+  if (esCantina && !info.esMercado && !esTablonAqui) {
+    abrirPosadaModal();
+    return;
+  }
   const maxHp = calcularVidaMaxima();
   if (t === "cantina" || z.segura) {
     const bonosEq = calcularBonosEquipo();
@@ -957,4 +1066,10 @@ export function accionCasilla() {
     pintarVentanaCombate();
   }
   guardarPartida();
+}
+
+if (typeof window !== "undefined") {
+  window.abrirPosadaModal = abrirPosadaModal;
+  window.cerrarPosadaModal = cerrarPosadaModal;
+  window.elegirOpcionPosada = elegirOpcionPosada;
 }
