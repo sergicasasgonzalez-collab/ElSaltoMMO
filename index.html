@@ -1,45 +1,160 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Villa Robledal · MMO Grid</title>
-  <link rel="stylesheet" href="./styles.css" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ElSaltoMMO V0.52 — Interiores</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+    }
+  }
+  </script>
+  <style>
+    .version-badge-link {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 11px;
+      border-radius: 999px;
+      border: 1px solid #38bdf8;
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      font-size: 12px;
+      font-weight: 800;
+      text-decoration: none;
+    }
+    .version-badge-link:hover { background: rgba(56, 189, 248, 0.25); }
+    .portada-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 0.9fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+    @media (max-width: 860px) { .portada-grid { grid-template-columns: 1fr; } }
+    .portada-galeria {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+    @media (max-width: 600px) { .portada-galeria { grid-template-columns: 1fr; } }
+    .portada-foto {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #33486b;
+      background: #0d1420;
+      aspect-ratio: 16 / 9;
+      margin: 0;
+    }
+    .portada-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .portada-foto figcaption {
+      position: absolute;
+      inset: auto 0 0 0;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      background: linear-gradient(transparent, rgba(9, 13, 20, 0.92));
+    }
+  </style>
 </head>
 <body>
+
+  <!-- LOGIN -->
   <div id="screenLogin" class="box">
-    <h1 class="accent">Villa Robledal</h1>
-    <p class="muted">Entra con tu nombre y contraseña para cargar o crear tu partida.</p>
-    <div class="row" style="margin-top:10px;">
-      <input id="inpNombre" type="text" placeholder="Nombre" value="TuristaAladin" />
-      <input id="inpPass" type="password" placeholder="Contraseña" />
-      <select id="selEstilo">
-        <option value="Regateador">Regateador</option>
-        <option value="Parroquiano">Parroquiano</option>
-        <option value="Explorador">Explorador</option>
-      </select>
-      <button type="button" class="main" onclick="entrarMundo()">Entrar</button>
+    <div class="portada-grid">
+      <div class="subbox" style="margin-top:0;">
+        <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+          <div>
+            <h1 class="accent">ElSaltoMMO</h1>
+            <div class="muted">El zoco de 3 EUR, el elfito que no es genio y el deseo de no morir nunca</div>
+          </div>
+          <a id="versionBadgeLogin" href="./changelog.html" class="version-badge-link" title="Ver historial de versiones">V0.52 · Interiores</a>
+        </div>
+
+        <div class="portada-galeria">
+          <figure class="portada-foto">
+            <img src="img/interiormercado002.jpg" alt="Interior del mercado" onerror="this.style.display='none';" />
+            <figcaption>Mercado</figcaption>
+          </figure>
+          <figure class="portada-foto">
+            <img src="img/interiorcantinaelfito002.jpg" alt="Interior de la cantina" onerror="this.style.display='none';" />
+            <figcaption>Cantina</figcaption>
+          </figure>
+          <figure class="portada-foto">
+            <img src="img/interiorgremio001.jpg" alt="Interior del gremio" onerror="this.style.display='none';" />
+            <figcaption>Gremio</figcaption>
+          </figure>
+        </div>
+
+        <div class="row" style="margin-top:12px;">
+          <button type="button" onclick="abrirIntro()">Ver Intro (Zoco y Elfito)</button>
+        </div>
+      </div>
+
+      <div class="subbox" style="margin-top:0;">
+        <h2 style="margin-top:0;">Acceso</h2>
+        <div class="row" style="margin:10px 0; flex-direction:column; align-items:stretch;">
+          <div>
+            <div class="muted">Nombre del viajero</div>
+            <input id="inpNombre" type="text" value="TuristaAladin" maxlength="20" style="width:100%;" />
+          </div>
+          <div>
+            <div class="muted">Pass</div>
+            <input id="inpPass" type="password" placeholder="Tu pass" maxlength="30" style="width:100%;" />
+          </div>
+          <div>
+            <div class="muted">Estilo inicial</div>
+            <select id="selEstilo" style="width:100%;">
+              <option value="Regateador">Regateador (+oro en tratos y botin)</option>
+              <option value="Explorador">Explorador (+botin en zonas hostiles)</option>
+              <option value="Parroquiano">Parroquiano (+curacion en cantina)</option>
+            </select>
+          </div>
+          <div style="margin-top:6px;">
+            <button class="main" type="button" onclick="entrarMundo()" style="width:100%;">Login y Entrar</button>
+          </div>
+        </div>
+        <div id="loginMsg" class="muted" style="margin-bottom:4px;">Introduce nombre y pass para guardar y sincronizar tu partida en este navegador y en la nube.</div>
+      </div>
     </div>
-    <div id="loginMsg" class="muted" style="margin-top:8px;"></div>
+
+    <div id="introBox" class="subbox hidden">
+      <div class="row" style="justify-content:space-between;">
+        <span id="introBadge" class="pill">Escena 1 / 5</span>
+        <button type="button" onclick="cerrarIntro()">Cerrar</button>
+      </div>
+      <h3 id="introTitulo" class="accent" style="margin-top:8px;"></h3>
+      <p id="introTexto"></p>
+      <div id="introFrase" class="quote"></div>
+      <div class="row">
+        <button type="button" onclick="anteriorIntro()">Anterior</button>
+        <button class="main" type="button" onclick="siguienteIntro()">Siguiente</button>
+      </div>
+    </div>
   </div>
 
+  <!-- JUEGO -->
   <div id="screenJuego" class="box hidden">
-    <div class="row" style="justify-content:space-between;align-items:center;">
+    <div class="row" style="justify-content:space-between; padding-bottom:10px; border-bottom:1px solid #2a3a54;">
       <div class="row">
-        <span id="lblJugador" class="pill">Jugador</span>
-        <span id="lblZona" class="pill safe">Zona</span>
-        <span id="lblCoords" class="pill">(10, 10)</span>
-        <span id="lblHp" class="pill">HP 100/100</span>
-        <span id="lblOro" class="pill">Oro 25</span>
+        <strong id="lblJugador" class="accent" style="font-size:16px;"></strong>
+        <a href="./changelog.html" class="version-badge-link" title="Ver Changelog V0.52">V0.52 · Interiores</a>
+        <span id="lblZona" class="pill safe"></span>
+        <span id="lblCoords" class="pill"></span>
+        <span id="lblHp" class="pill"></span>
+        <span id="lblOro" class="pill"></span>
       </div>
       <div class="row">
-        <button type="button" onclick="abrirIntro()">Historia</button>
+        <button id="btnModoMaster" class="hidden" type="button" onclick="toggleModoMaster()">Master: OFF</button>
+        <button type="button" onclick="abrirIntro()">Intro</button>
         <button type="button" onclick="salirMundo()">Salir</button>
       </div>
     </div>
-
-    <!-- Barra superior de Vida (HP) + escudo temporal de posada -->
-    <div id="topHpBarWrap" class="top-hp-bar-wrap">
+        <div id="topHpBarWrap" class="top-hp-bar-wrap">
       <div class="top-hp-header">
         <span><strong class="hp-label">Vida (HP):</strong> <span id="topHpValorTxt">100 / 100</span></span>
         <span id="topHpDetalleTxt" class="muted">100%</span>
@@ -49,11 +164,9 @@
         <div id="topHpShieldFill" class="hp-shield-fill hidden" style="width:0%;"></div>
       </div>
     </div>
-
-    <!-- Barra superior de Experiencia (XP) -->
-    <div id="topXpBarWrap" class="top-xp-bar-wrap">
+<div id="topXpBarWrap" class="top-xp-bar-wrap">
       <div class="top-xp-header">
-        <span><strong id="topXpNivelTxt">Nivel 1 / 10</strong></span>
+        <span><strong class="accent">Progreso de Nivel:</strong> <span id="topXpNivelTxt">Nivel 1 / 100</span></span>
         <span id="topXpDetalleTxt" class="muted">XP: 0 / 100 (0%) · Pts libres: 0</span>
       </div>
       <div class="xp-track">
@@ -63,184 +176,351 @@
 
     <div id="avisoSucesoBanner" class="event-banner hidden">
       <span id="avisoSucesoTexto"></span>
-      <button type="button" class="mini-btn" onclick="ocultarAvisoSuceso()">Cerrar</button>
+      <button class="mini-btn" type="button" onclick="ocultarAvisoSuceso()">OK</button>
     </div>
 
-    <div id="introBox" class="subbox hidden">
-      <div class="row" style="justify-content:space-between;">
-        <span id="introBadge" class="pill">Escena 1 / 1</span>
-        <button type="button" class="mini-btn" onclick="cerrarIntro()">Cerrar</button>
-      </div>
-      <h3 id="introTitulo" class="accent" style="margin-top:8px;"></h3>
-      <p id="introTexto"></p>
-      <div id="introFrase" class="quote"></div>
-      <div class="row">
-        <button type="button" onclick="anteriorIntro()">Anterior</button>
-        <button type="button" class="main" onclick="siguienteIntro()">Siguiente</button>
-      </div>
-    </div>
-
-    <div class="n1-n2-row" style="margin-top:14px;">
-      <div class="top-left-stack">
-        <div id="panelN1" class="level1-banner">
-          <div>
-            <div class="muted">Casilla actual</div>
-            <div id="n1Codigo" class="level1-code">Villa Robledal</div>
-            <div id="n1Detalle" class="level1-sub"></div>
+    <!-- FRANJA 1: Vista 3D Nivel 1 (Izquierda) y Mapa 20x20 + Botones Mochila/Bestiario (Derecha) -->
+    <div class="n1-n2-row">
+      <div id="nivel1Box" class="level1-banner">
+        <div>
+          <div class="row" style="justify-content:space-between;">
+            <span class="muted" style="text-transform:uppercase; font-size:11px; letter-spacing:1px;">Vista 3D · Nivel 1 desde tu posición</span>
+            <span id="n1RumboBadge" class="pill">Rumbo: Norte</span>
           </div>
-          <div class="row">
-            <button id="btnAccionN1" type="button" class="main" onclick="accionCasilla()">Actuar en este punto</button>
-            <button type="button" onclick="mostrarNivel(2)">Ver mapa</button>
+          <div id="n1Codigo" class="level1-code">Camino</div>
+          <div id="n1Detalle" class="level1-sub">Villa Robledal · Sendero principal del pueblo</div>
+
+          <div id="vista3dContainer" class="scene-3d-wrap">
+            <canvas id="vista3dCanvas" class="scene-3d-canvas"></canvas>
+            <div id="vista3dFadeNiebla" style="position:absolute; inset:0; z-index:6; pointer-events:none; opacity:0; transition:opacity 0.3s ease; background:radial-gradient(circle at center, rgba(203,213,225,0.92) 0%, rgba(15,23,42,0.98) 100%);"></div>
+            <div id="vista3dImagenFrente" class="hidden" style="position:absolute; inset:0; z-index:4; background:#090d16; align-items:center; justify-content:center;">
+              <img id="vista3dImagenFrenteImg" alt="" style="width:100%; height:100%; object-fit:cover; display:block;" />
+              <div style="position:absolute; bottom:0; left:0; right:0; background:linear-gradient(to top, rgba(6,10,18,0.92), rgba(6,10,18,0)); padding:10px 12px; display:flex; justify-content:space-between; align-items:flex-end; gap:8px;">
+                <div>
+                  <div id="vista3dImagenFrenteTitulo" style="font-weight:800; font-size:13px; color:#fde68a;"></div>
+                  <div id="vista3dImagenFrenteSub" class="muted" style="font-size:11px;"></div>
+                </div>
+                <span class="pill" style="border-color:#f59e0b; color:#fde68a; background:rgba(15,23,42,0.85);">Vista frontal</span>
+              </div>
+            </div>
+            <div class="scene-3d-hud" style="z-index:5;">
+              <span id="hud3dCoords" class="scene-3d-chip">Pos (10, 10)</span>
+              <span id="hud3dFrente" class="scene-3d-chip">Frente: --</span>
+            </div>
+            <div id="vista3dFallback" class="scene-3d-fallback hidden">
+              <div id="n1ArtPreview" class="scene-art-thumb" style="margin-bottom:8px;"></div>
+              <div id="n1ArtTitulo" style="font-weight:700; font-size:13px; color:#fde68a;">Dibujo genérico: Camino</div>
+              <div id="n1ArtClave" class="muted" style="font-size:11px;">Respaldo 2D activo</div>
+            </div>
+          </div>
+          <p id="n1PuntoDesc" class="muted" style="margin:6px 0 0 0; font-size:12px;">Mundo 3D generado desde la cuadrícula 20x20 y tus ediciones.</p>
+
+          <div class="scene-3d-controls-bar">
+            <button type="button" class="mini-btn" onclick="girarCamara3D(-1)">⟲ Girar Izq (Z)</button>
+            <button type="button" class="mini-btn" onclick="girarCamara3D(1)">⟳ Girar Der (X)</button>
+            <button type="button" class="mini-btn" onclick="alternarModoCamara3D()">Cámara: <span id="lblModoCam3D">Primera Persona</span></button>
+            <button type="button" class="mini-btn" onclick="centrarCamara3D()">Centrar</button>
           </div>
         </div>
-
-        <div class="subbox chat-top-box">
-          <div>
-            <div class="row" style="justify-content:space-between;">
-              <h3 class="accent" style="margin:0;">Crónica y Chat</h3>
-              <span id="chatCanalInfo" class="muted">Canal: Todo + Crónica</span>
-            </div>
-            <div class="chat-tabs">
-              <button id="btnCanal-casilla" type="button" class="chat-tab-btn" onclick="seleccionarCanalChat('casilla')">Casilla</button>
-              <button id="btnCanal-zona" type="button" class="chat-tab-btn" onclick="seleccionarCanalChat('zona')">Zona</button>
-              <button id="btnCanal-global" type="button" class="chat-tab-btn" onclick="seleccionarCanalChat('global')">Global</button>
-              <button id="btnCanal-todo" type="button" class="chat-tab-btn active" onclick="seleccionarCanalChat('todo')">Todo</button>
-            </div>
-          </div>
-          <div id="chatLog" class="log" style="margin-top:8px;"></div>
-          <div class="row">
-            <input id="chatInp" type="text" style="flex:1;" placeholder="Escribe un mensaje..." onkeydown="if(event.key==='Enter')enviarChat()" />
-            <button type="button" class="main" onclick="enviarChat()">Enviar</button>
-          </div>
+        <div class="row">
+          <button id="tab1" type="button" onclick="mostrarNivel(1)">Detalle del punto</button>
+          <button id="btnAccionN1" class="main" type="button" onclick="accionCasilla()">Actuar en este punto</button>
+          <button id="btnSalirInterior" class="hidden" type="button" onclick="salirInteriorCasa()">Salir a la calle</button>
         </div>
       </div>
 
       <div class="top-right-stack">
-        <div class="level2-card">
-          <div class="row" style="justify-content:space-between;">
-            <strong id="n2Resumen">Villa Robledal (10, 10)</strong>
-            <span id="lblCasillaInfo" class="muted"></span>
+        <div id="nivel2Box" class="level2-card">
+          <div>
+            <div class="row" style="justify-content:space-between;">
+              <span class="muted" style="text-transform:uppercase; font-size:11px; letter-spacing:1px;">Mapa 20x20</span>
+              <span id="n2Resumen" class="muted" style="font-weight:700; color:#93c5fd;">Villa Robledal (10, 10)</span>
+            </div>
+            <div id="grid20" class="grid20"></div>
+            <div id="n2Detalle" class="muted">Haz clic en una casilla o usa los botones para moverte</div>
+            <div id="n2JugadoresZona" class="muted" style="font-size:12px; color:#7dd3fc; margin-top:4px;">Jugadores en esta zona: solo tú por ahora</div>
           </div>
-          <div id="grid20" class="grid20"></div>
-          <div id="n2JugadoresZona" class="muted"></div>
-          <div class="row">
-            <button type="button" onclick="moverA(yo.x, yo.y - 1)">N</button>
-            <button type="button" onclick="moverA(yo.x, yo.y + 1)">S</button>
-            <button type="button" onclick="moverA(yo.x - 1, yo.y)">O</button>
-            <button type="button" onclick="moverA(yo.x + 1, yo.y)">E</button>
-          </div>
-        </div>
+          <div class="quick-drawer-bar" style="margin-top:6px;">
+            <button id="btnDrawer-mochila" class="drawer-toggle-btn" type="button" onclick="toggleDrawerDerecho('mochila')">
+              <span class="drawer-toggle-head">
+                <span>Mochila y Equipo</span>
+                <span id="badgeDrawerMochila" class="pill">3 obj · 0/6</span>
+              </span>
+              <span id="subDrawerMochila" class="drawer-toggle-sub">Abrir ventana central</span>
+            </button>
 
-        <div class="quick-drawer-bar">
-          <button id="btnDrawer-mochila" type="button" class="drawer-toggle-btn" onclick="toggleDrawerDerecho('mochila')">
-            <div class="drawer-toggle-head">
-              <span>Mochila</span>
-              <span id="badgeDrawerMochila" class="pill">0 obj</span>
-            </div>
-            <span class="drawer-toggle-sub">Inventario y equipo</span>
-          </button>
-          <button id="btnDrawer-bestiario" type="button" class="drawer-toggle-btn" onclick="toggleDrawerDerecho('bestiario')">
-            <div class="drawer-toggle-head">
-              <span>Bestiario</span>
-              <span id="badgeDrawerBestiario" class="pill">0/0</span>
-            </div>
-            <span class="drawer-toggle-sub">Enemigos y drops</span>
-          </button>
+            <button id="btnDrawer-bestiario" class="drawer-toggle-btn" type="button" onclick="toggleDrawerDerecho('bestiario')">
+              <span class="drawer-toggle-head">
+                <span>Bestiario y Drops</span>
+                <span id="badgeDrawerBestiario" class="pill">0/3</span>
+              </span>
+              <span id="subDrawerBestiario" class="drawer-toggle-sub">Abrir ventana central</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
-  </div>
 
-  <!-- Modales -->
-  <div id="mercadoModal" class="mercado-backdrop hidden">
-    <div class="mercado-window">
-      <div class="modal-header-bar">
-        <h3 id="mercadoTitulo" class="accent" style="margin:0;">Mercado</h3>
-        <button type="button" class="close-x-btn" onclick="cerrarMercadoModal()">&times;</button>
-      </div>
-      <div id="msgMercadoModal" class="muted" style="margin-bottom:8px;"></div>
-      <div class="shop-tabs">
-        <button id="btnShopTab-comprar" type="button" class="chat-tab-btn active" onclick="seleccionarTabTienda('comprar')">Comprar</button>
-        <button id="btnShopTab-vender" type="button" class="chat-tab-btn" onclick="seleccionarTabTienda('vender')">Vender</button>
-        <button id="btnShopTab-apuesta" type="button" class="chat-tab-btn" onclick="seleccionarTabTienda('apuesta')">Regatear</button>
-      </div>
-      <div id="shopPanel-comprar" class="shop-list"><div id="listaTiendaComprar"></div></div>
-      <div id="shopPanel-vender" class="shop-list hidden"><div id="listaTiendaVender"></div></div>
-      <div id="shopPanel-apuesta" class="subbox hidden">
+    <!-- PANEL MASTER / ADMIN (DESPLEGABLE JUSTO DEBAJO DE NIVEL 1 Y NIVEL 2) -->
+    <div id="panelMaster" class="subbox hidden" style="margin-top:0; margin-bottom:14px; border-color:#f59e0b;">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <div>
+          <strong class="accent">Panel Master / Admin</strong>
+          <span class="muted" style="font-size:12px;"> · Estado: <strong id="lblPintarEstado">OFF</strong></span>
+          <span id="msgMaster" class="muted" style="font-size:12px; margin-left:8px;"></span>
+        </div>
         <div class="row">
-          <input id="inpOroComercio" type="number" min="1" value="5" style="width:90px;" />
-          <button type="button" class="main" onclick="comerciarOro()">Apostar oro</button>
-          <button type="button" onclick="regatearObjeto()">Regateo (10 oro)</button>
+          <button id="btnModoPintar" type="button" onclick="toggleModoPintar()">Pintar al clic: OFF</button>
+          <button type="button" onclick="toggleModoMaster()">Cerrar</button>
         </div>
       </div>
+
+      <div class="row" style="margin-bottom:8px;">
+        <button type="button" onclick="moderarCurarFull()">Curar 100% HP</button>
+        <button type="button" onclick="moderarDarOro()">+50 Oro</button>
+        <button type="button" onclick="moderarVolverSpawn()">Volver a Spawn</button>
+        <button type="button" onclick="moderarLimpiarChat()">Limpiar Chat</button>
+        <button type="button" onclick="usarRutaCasa001EnCasillaActual()">Casa001 aquí</button>
+        <button type="button" onclick="limpiarEdicionesZonaActual()">Limpiar ediciones zona</button>
+      </div>
+
+      <div class="row" style="margin-bottom:8px;">
+        <label class="muted">Brocha:
+          <select id="selBrocha" onchange="sincronizarBrocha()">
+            <option value="auto">Auto (sin edición)</option>
+            <option value="camino">Camino</option>
+            <option value="casa">Casa / Cantina</option>
+            <option value="mercado">Mercado</option>
+            <option value="bosque">Bosque</option>
+            <option value="piedra">Piedra</option>
+            <option value="duna">Duna</option>
+            <option value="hierba">Hierba</option>
+            <option value="portal">Portal</option>
+            <option value="muro">Muro</option>
+          </select>
+        </label>
+        <label class="muted">Puerta:
+          <select id="selPuertaCasa">
+            <option value="norte">Norte</option>
+            <option value="sur">Sur</option>
+            <option value="este">Este</option>
+            <option value="oeste">Oeste</option>
+          </select>
+        </label>
+        <button type="button" onclick="aplicarBrochaCasilla()">Aplicar en casilla actual</button>
+        <label class="muted">X: <input id="inpAdminX" type="number" min="0" max="19" style="width:62px;" /></label>
+        <label class="muted">Y: <input id="inpAdminY" type="number" min="0" max="19" style="width:62px;" /></label>
+        <button type="button" onclick="adminSaltarACoordenadas()">Ir</button>
+        <button type="button" onclick="adminEditarCoordenadasDirecto()">Guardar coords</button>
+      </div>
+
+      <div class="row" style="margin-bottom:8px;">
+        <input id="inpTituloCasilla" type="text" placeholder="Título / nombre de casilla..." style="width:210px;" />
+        <input id="inpImgCasilla" type="text" placeholder="Ruta/URL fachada..." style="flex:1; min-width:170px;" oninput="previsualizarImgAdmin()" />
+        <input id="inpImgInterior" type="text" placeholder="Ruta/URL interior..." style="flex:1; min-width:170px;" oninput="previsualizarImgInteriorAdmin()" />
+        <label class="mini-btn" style="cursor:pointer;">Subir fachada <input id="inpArchivoFachada" type="file" accept="image/*" class="hidden" onchange="cargarArchivoFachadaAdmin(this)" /></label>
+        <label class="mini-btn" style="cursor:pointer;">Subir interior <input id="inpArchivoInterior" type="file" accept="image/*" class="hidden" onchange="cargarArchivoInteriorAdmin(this)" /></label>
+      </div>
+
+      <div class="row" style="margin-bottom:8px; gap:12px;">
+        <img id="prevImgAdmin" alt="Vista previa fachada" class="hidden" style="height:56px; border-radius:6px; border:1px solid #33486b; object-fit:cover;" />
+        <img id="prevImgInteriorAdmin" alt="Vista previa interior" class="hidden" style="height:56px; border-radius:6px; border:1px solid #33486b; object-fit:cover;" />
+      </div>
+
+      <div class="row" style="margin-bottom:8px;">
+        <button type="button" onclick="subirMapaLocalANube()">Subir mapa a nube</button>
+        <button type="button" onclick="exportarEdicionesMapa()">Exportar JSON</button>
+        <input id="inpImportarJsonMapa" type="text" placeholder="Pega JSON del mapa para importar..." style="flex:1; min-width:180px;" />
+        <button type="button" onclick="importarJsonMapaANube()">Importar JSON</button>
+        <input id="inpAvisoMaster" type="text" placeholder="Aviso global del Master..." style="width:210px;" />
+        <button class="main" type="button" onclick="enviarAvisoMaster()">Enviar aviso</button>
+      </div>
+      <pre id="outJsonMapa" class="hidden" style="max-height:180px; overflow:auto; background:#090d16; padding:8px; border-radius:8px; font-size:11px;"></pre>
+
+      <div class="row">
+        <select id="selEnemigoZona" onchange="actualizarListaEnemigosAdmin()">
+          <option value="bosque">Bosque</option>
+          <option value="dunas">Dunas</option>
+        </select>
+        <select id="selEnemigoExistente" onchange="cargarEnemigoEnEditor()">
+          <option value="__nuevo__">+ Nuevo enemigo...</option>
+        </select>
+        <input id="inpEnemigoNombre" type="text" placeholder="Nombre enemigo" style="width:160px;" />
+        <select id="selEnemigoElemento">
+          <option value="fuego">Fuego</option>
+          <option value="frio">Frío</option>
+          <option value="viento">Viento</option>
+          <option value="agua">Agua</option>
+          <option value="luz">Luz</option>
+          <option value="electrico">Eléctrico</option>
+        </select>
+        <input id="inpEnemigoHp" type="number" placeholder="HP" style="width:68px;" />
+        <input id="inpEnemigoAtq" type="number" placeholder="ATQ" style="width:68px;" />
+        <input id="inpEnemigoXp" type="number" placeholder="XP" style="width:68px;" />
+        <input id="inpEnemigoOro" type="number" placeholder="Oro" style="width:68px;" />
+        <input id="inpEnemigoProb" type="number" placeholder="Prob %" style="width:72px;" />
+        <input id="inpEnemigoDrop" type="text" placeholder="Drop" style="width:150px;" />
+        <input id="inpEnemigoResBonus" type="number" placeholder="Res +" style="width:68px;" />
+        <button type="button" onclick="guardarEnemigoDesdeAdmin()">Guardar enemigo</button>
+        <button type="button" onclick="eliminarEnemigoDesdeAdmin()">Eliminar</button>
+      </div>
+    </div>
+
+    <!-- FRANJA 2: Chat Multijugador & Crónica -->
+    <div class="subbox chat-top-box" style="margin-top:0; margin-bottom:14px;">
+      <div>
+        <div class="row" style="justify-content:space-between;">
+          <strong>Chat Multijugador & Crónica</strong>
+          <span id="chatCanalInfo" class="muted" style="font-size:11px; color:#93c5fd;">Canal: Zona (Nivel 2)</span>
+        </div>
+        <div class="chat-tabs">
+          <button id="btnCanal-casilla" class="chat-tab-btn" type="button" onclick="seleccionarCanalChat('casilla')">Casilla (x,y)</button>
+          <button id="btnCanal-zona" class="chat-tab-btn active" type="button" onclick="seleccionarCanalChat('zona')">Zona (Nivel 2)</button>
+          <button id="btnCanal-global" class="chat-tab-btn" type="button" onclick="seleccionarCanalChat('global')">Global</button>
+          <button id="btnCanal-todo" class="chat-tab-btn" type="button" onclick="seleccionarCanalChat('todo')">Todo + Crónica</button>
+        </div>
+      </div>
+      <div id="chatLog" class="log" style="margin-top:8px;"></div>
+      <div class="row">
+        <input id="chatInp" type="text" placeholder="Escribe en Zona (Nivel 2)..." style="flex:1;" onkeydown="if(event.key==='Enter') enviarChat();" />
+        <button class="main" type="button" onclick="enviarChat()">Enviar</button>
+      </div>
+    </div>
+
+    <div id="panelN1" class="subbox hidden" style="margin-bottom:12px;">
+      <h3>Punto Concreto · Tu Personaje en la Escena</h3>
+      <p id="n1Descripcion" class="muted"></p>
+      <div class="row" style="margin-top:8px;">
+        <button type="button" onclick="moverA(yo.x, yo.y - 1)">Norte (W)</button>
+        <button type="button" onclick="moverA(yo.x, yo.y + 1)">Sur (S)</button>
+        <button type="button" onclick="moverA(yo.x - 1, yo.y)">Oeste (A)</button>
+        <button type="button" onclick="moverA(yo.x + 1, yo.y)">Este (D)</button>
+        <button class="main" type="button" onclick="accionCasilla()">Actuar aqui</button>
+        <button type="button" onclick="mostrarNivel(2)">Ver Mapa 20x20</button>
+      </div>
+    </div>
+
+    <div class="row hidden" id="navNivelesSuperiores" style="margin:12px 0;">
+      <button id="tab3" type="button" onclick="mostrarNivel(3)">Zonas</button>
+      <button id="tab4" type="button" onclick="mostrarNivel(4)">Continentes</button>
+    </div>
+
+    <div id="panelN3" class="subbox hidden">
+      <h3>Nivel 3 · Zonas del Mundo</h3>
+      <p class="muted">Elige a que zona saltar.</p>
+      <div class="row" style="margin-top:8px;">
+        <button type="button" onclick="cambiarZona('villa')">Villa Robledal (Segura · Cantina)</button>
+        <button type="button" onclick="cambiarZona('bosque')">Bosque Susurrante (Hostil)</button>
+        <button type="button" onclick="cambiarZona('dunas')">Dunas del Espejismo (Hostil)</button>
+      </div>
+    </div>
+
+    <div id="panelN4" class="subbox hidden">
+      <h3>Nivel 4 · Continentes</h3>
+      <p class="muted">Grandes regiones conectadas.</p>
+      <div class="row" style="margin-top:8px;">
+        <button type="button" onclick="cambiarZona('villa')">Continente de Solaria</button>
+        <button type="button" onclick="cambiarZona('dunas')">Tierras de Levante</button>
+      </div>
+    </div>
+
+    <!-- FRANJA 3: Ficha de Personaje -->
+    <div class="middle-hub-row single-panel">
+      <div id="panelFicha" class="ficha-panel">
+        <div class="row" style="justify-content:space-between;">
+          <div>
+            <strong style="color:#fbbf24;">Ficha de Personaje · Nivel 1–100 · Stats (1 – 9999)</strong>
+            <div id="resumenFicha" class="muted" style="font-size:12px;">Nivel 1/100 · XP 0/100 · Puntos de atributo libres: 0</div>
+          </div>
+          <span id="badgeNivelXp" class="pill">Nv. 1 · 0 / 100 XP</span>
+        </div>
+        <div class="ficha-grid">
+          <div class="stat-box">
+            <div class="stat-row"><span>Fuerza</span><span id="stat-fuerza" class="stat-val">1</span></div>
+            <div class="stat-row"><span>Agilidad</span><span id="stat-agilidad" class="stat-val">1</span></div>
+            <div class="stat-row"><span>Sabiduría</span><span id="stat-sabiduria" class="stat-val">1</span></div>
+            <div class="stat-row"><span>Concentración</span><span id="stat-concentracion" class="stat-val">1</span></div>
+            <div class="stat-row"><span>Suerte</span><span id="stat-suerte" class="stat-val">1</span></div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-row"><span>Fuego</span><span id="res-fuego" class="res-val">0</span></div>
+            <div class="stat-row"><span>Frío</span><span id="res-frio" class="res-val">0</span></div>
+            <div class="stat-row"><span>Viento</span><span id="res-viento" class="res-val">0</span></div>
+            <div class="stat-row"><span>Agua</span><span id="res-agua" class="res-val">0</span></div>
+            <div class="stat-row"><span>Luz</span><span id="res-luz" class="res-val">0</span></div>
+            <div class="stat-row"><span>Eléctrico</span><span id="res-electrico" class="res-val">0</span></div>
+          </div>
+        </div>
+        <div id="msgFicha" class="muted" style="margin-top:4px; font-size:12px;"></div>
+      </div>
+    </div>
+
+    <div class="elfito-footer-box">
+      <strong>Pistas del Elfito</strong>
+      <div class="muted" style="margin-top:4px;">
+        • En <strong>Villa Robledal</strong> la casilla <strong>[C]</strong> es la cantina y en <strong>(11, 8)</strong> tienes el Mercado.
+      </div>
     </div>
   </div>
 
-  <div id="posadaModal" class="mercado-backdrop hidden">
-    <div class="mercado-window" style="max-width:480px;">
-      <div class="modal-header-bar">
-        <h3 class="accent" style="margin:0;">Posada del Elfito</h3>
-        <button type="button" class="close-x-btn" onclick="cerrarPosadaModal()">&times;</button>
-      </div>
-      <div id="posadaAvisoFullHp" class="event-banner hidden" style="margin-bottom:10px;">
-        <span>Ya tienes la vida al máximo.</span>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:8px;">
-        <button type="button" class="shop-item" onclick="descansarPosada('beber_comer')">
-          <div><strong>Beber y comer</strong><div class="muted">Recupera ~50% de vida</div></div>
-          <span class="price-tag">2 oro</span>
-        </button>
-        <button type="button" class="shop-item" onclick="descansarPosada('sencilla')">
-          <div><strong>Habitación sencilla</strong><div class="muted">Recupera 100% de vida</div></div>
-          <span class="price-tag">4 oro</span>
-        </button>
-        <button type="button" class="shop-item" onclick="descansarPosada('lujo')">
-          <div><strong>Habitación de lujo</strong><div class="muted">100% vida + 20% escudo temporal</div></div>
-          <span class="price-tag">5 oro</span>
-        </button>
-      </div>
-      <div id="msgPosadaModal" class="muted" style="margin-top:10px;"></div>
-    </div>
-  </div>
-
-  <div id="tablonMisionesModal" class="mercado-backdrop hidden">
-    <div class="modal-card">
-      <div class="modal-header-bar">
-        <h3 class="accent" style="margin:0;">Tablón de misiones</h3>
-        <button type="button" class="close-x-btn" onclick="cerrarTablonMisiones()">&times;</button>
-      </div>
-      <div id="tablonMisionesContenido"></div>
-    </div>
-  </div>
-
-  <div id="drawerModal" class="drawer-modal-backdrop hidden">
+  <!-- VENTANA MODAL CENTRADA: MOCHILA / BESTIARIO -->
+  <div id="drawerModal" class="drawer-modal-backdrop hidden" role="dialog" aria-modal="true" onclick="if(event.target===this) toggleDrawerDerecho(null);">
     <div class="drawer-modal-window">
-      <div id="panelMochilaDrawer" class="subbox hidden">
+      <div id="panelMochilaDrawer" class="subbox">
         <div id="mochilaTxt" class="muted"></div>
         <div id="listaMochilaDetallada" class="inv-list"></div>
-        <div id="msgAbsorcion" class="muted" style="margin-top:8px;"></div>
       </div>
       <div id="panelBestiario" class="bestiary-panel hidden">
-        <table class="bestiary-table">
-          <thead>
-            <tr>
-              <th>Arte</th>
-              <th>Enemigo</th>
-              <th>Zona</th>
-              <th>XP</th>
-              <th>Drops</th>
-              <th>Absorción</th>
-            </tr>
-          </thead>
+        <table class="bestiary-table" id="tablaEnemigosDrops">
           <tbody id="tbodyEnemigosDrops"></tbody>
         </table>
       </div>
     </div>
   </div>
 
+  <!-- MODALES -->
   <div id="combatModal" class="combat-backdrop hidden"></div>
   <div id="combatSummaryModal" class="summary-backdrop hidden"></div>
-
-  <script type="module" src="./main.js"></script>
+  <div id="mercadoModal" class="mercado-backdrop hidden" role="dialog" aria-modal="true" onclick="if(event.target===this) cerrarMercadoModal();">
+    <div class="modal-card">
+      <div class="modal-header-bar">
+        <div>
+          <h3 id="mercadoModalTitulo" class="accent" style="margin:0;">Mercado</h3>
+          <div id="mercadoModalSub" class="muted" style="font-size:12px;">Puestos y tratos de la zona</div>
+        </div>
+        <button type="button" onclick="cerrarMercadoModal()">Cerrar</button>
+      </div>
+      <div id="mercadoModalBody">
+        <div id="shopPanel-comprar">
+          <div id="listaTiendaComprar" class="shop-list"></div>
+        </div>
+        <div id="shopPanel-vender" class="hidden">
+          <div id="listaTiendaVender" class="shop-list"></div>
+        </div>
+        <div id="shopPanel-apuesta" class="hidden">
+          <div class="row" style="margin-top:6px;">
+            <input id="inpOroComercio" type="number" min="1" value="5" style="width:90px;" />
+            <button class="main" type="button" onclick="comerciarOro()">Apostar oro</button>
+            <button type="button" onclick="regatearObjeto()">Regatear (10 oro)</button>
+          </div>
+        </div>
+        <div id="msgMercadoModal" class="muted" style="margin-top:10px;"></div>
+      </div>
+    </div>
+  </div>
+  <div id="tablonModal" class="mercado-backdrop hidden" role="dialog" aria-modal="true" onclick="if(event.target===this) cerrarTablonModal();">
+    <div class="modal-card">
+      <div class="row" style="justify-content:space-between; align-items:center; padding-bottom:10px; border-bottom:1px solid #2a3a54; margin-bottom:12px;">
+        <div>
+          <h3 id="tablonModalTitulo" class="accent" style="margin:0;">Tablón de misiones</h3>
+          <div id="tablonModalSub" class="muted" style="font-size:12px;">Encargos disponibles en esta zona</div>
+        </div>
+        <button type="button" onclick="cerrarTablonModal()">Cerrar</button>
+      </div>
+      <div id="tablonModalBody"></div>
+    </div>
+  </div>
+  <script type="module" src="js/main.js"></script>
+  <script src="./js/interiors_manager.js"></script>
 </body>
 </html>
