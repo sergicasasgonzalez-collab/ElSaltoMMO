@@ -219,17 +219,19 @@
   }
 
   function abrirPosadaDesdeInterior() {
-    if (typeof window.abrirPosadaModal === "function") {
+    const fn = window.abrirPosadaModal || window.abrirPosada;
+    if (typeof fn === "function") {
       try {
-        window.abrirPosadaModal();
+        fn();
         return true;
       } catch (_) {}
     }
-    const modal = document.getElementById("posadaModal");
+    const modal = document.getElementById("posadaModal") || document.getElementById("modalPosada");
     if (modal) {
       modal.classList.remove("hidden");
       return true;
     }
+    console.warn("[Interiores] No se encontró abrirPosadaModal ni el modal de Posada");
     return false;
   }
 
@@ -369,15 +371,6 @@
       }
 
       if (btnSalir) btnSalir.classList.toggle("hidden", !activo);
-      if (btnAccion && puedeEntrar && !hayCombateActivo()) {
-        if (!activo) {
-          btnAccion.textContent = esCantina ? "Beber y Descansar" : (esMercado ? "Entrar al Mercado" : "Entrar al interior");
-        } else if (esCantina) {
-          btnAccion.textContent = "Abrir Posada";
-        } else if (esMercado) {
-          btnAccion.textContent = "Abrir mostrador";
-        }
-      }
 
       if (!activo) {
         if (canvas) canvas.style.visibility = "visible";
