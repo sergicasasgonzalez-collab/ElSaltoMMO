@@ -235,6 +235,29 @@
     return false;
   }
 
+  function sincronizarBotonesInferioresInterior(ocultar) {
+    const ids = ["btnDetallePunto", "btnAccionN1", "btnSalirInterior"];
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = ocultar ? "none" : "";
+    });
+
+    const box = document.getElementById("vista3dImagenFrente");
+    const scope = (box && box.parentElement) || document;
+    const candidatos = scope.querySelectorAll("button");
+    candidatos.forEach((btn) => {
+      if (btn.closest && btn.closest("#interioresOverlayControls")) return;
+      const txt = (btn.textContent || "").trim().toLowerCase();
+      if (
+        txt === "detalle del punto" ||
+        txt === "abrir mostrador" ||
+        txt === "salir a la calle"
+      ) {
+        btn.style.display = ocultar ? "none" : "";
+      }
+    });
+  }
+
   function asegurarControlesOverlay(box, esMercado, esCantina) {
     if (!box) return;
 
@@ -351,7 +374,6 @@
       const canvas = document.getElementById("vista3dCanvas");
       const fallback = document.getElementById("vista3dFallback");
       const btnSalir = document.getElementById("btnSalirInterior");
-      const btnAccion = document.getElementById("btnAccionN1");
 
       const puedeEntrar = esEdificioInteriorizable(yo.zona, yo.x, yo.y);
       const esCantina = esCantinaEnCasilla(yo.zona, yo.x, yo.y);
@@ -371,6 +393,7 @@
       }
 
       if (btnSalir) btnSalir.classList.toggle("hidden", !activo);
+      sincronizarBotonesInferioresInterior(activo);
 
       if (!activo) {
         if (canvas) canvas.style.visibility = "visible";
