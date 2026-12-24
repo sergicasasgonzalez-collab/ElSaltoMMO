@@ -108,6 +108,16 @@ import {
   moverRelativoCamara3D
 } from "./engine3d.js";
 
+export function abrirPosadaModal() {
+  const modal = document.getElementById("posadaModal");
+  if (modal) modal.classList.remove("hidden");
+}
+
+export function cerrarPosadaModal() {
+  const modal = document.getElementById("posadaModal");
+  if (modal) modal.classList.add("hidden");
+}
+
 function completarEntradaConPartida(guardada, nombre, estilo) {
   if (guardada && typeof guardada === "object") {
     aplicarPayloadPartida(guardada, nombre, estilo);
@@ -208,6 +218,7 @@ export function salirMundo() {
   cerrarResumenCombate();
   cerrarMercadoModal();
   cerrarTablonMisiones();
+  cerrarPosadaModal();
   document.getElementById("screenJuego")?.classList.add("hidden");
   document.getElementById("screenLogin")?.classList.remove("hidden");
   const msg = document.getElementById("loginMsg");
@@ -241,6 +252,8 @@ function registrarFuncionesGlobales() {
     accionCasilla,
     abrirMercadoModal,
     cerrarMercadoModal,
+    abrirPosadaModal,
+    cerrarPosadaModal,
     abrirTablonMisiones,
     cerrarTablonMisiones,
     aceptarMision,
@@ -321,6 +334,11 @@ document.addEventListener("keydown", (ev) => {
     const mMerc = document.getElementById("mercadoModal");
     if (mMerc && !mMerc.classList.contains("hidden")) {
       cerrarMercadoModal();
+      return;
+    }
+    const mPos = document.getElementById("posadaModal");
+    if (mPos && !mPos.classList.contains("hidden")) {
+      cerrarPosadaModal();
       return;
     }
     const mTab = document.getElementById("tablonMisionesModal");
