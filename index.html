@@ -154,28 +154,25 @@
         <button type="button" onclick="salirMundo()">Salir</button>
       </div>
     </div>
-    <div class="top-bars-dual-row" style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin-top:8px;">
-      <div id="topHpBarWrap" class="top-hp-bar-wrap" style="position:relative; overflow:hidden; margin-top:0; min-height:34px; display:flex; align-items:center;">
-        <div class="hp-track" style="position:absolute; inset:0; height:100%; margin:0; z-index:0;">
-          <div id="topHpFill" class="hp-fill" style="width:100%; height:100%;"></div>
-          <div id="topHpShieldFill" class="hp-shield-fill hidden" style="width:0%; height:100%;"></div>
-        </div>
-        <div class="top-hp-header" style="position:relative; z-index:2; width:100%; padding:0 10px; margin:0; color:#ffffff; text-shadow:0 1px 2px rgba(0,0,0,0.95), 0 0 6px rgba(0,0,0,0.85);">
-          <span><strong class="hp-label" style="color:#ffffff;">Vida (HP):</strong> <span id="topHpValorTxt">100 / 100</span></span>
-          <span id="topHpDetalleTxt" style="color:#ffffff; font-weight:700;">100%</span>
-        </div>
+    <div id="topHpBarWrap" class="top-hp-bar-wrap" style="position:relative; overflow:hidden; margin-top:8px; min-height:28px; display:flex; align-items:center;">
+      <div class="hp-track" style="position:absolute; inset:0; height:100%; margin:0; z-index:0;">
+        <div id="topHpFill" class="hp-fill" style="width:100%; height:100%;"></div>
+        <div id="topHpShieldFill" class="hp-shield-fill hidden" style="width:0%; height:100%;"></div>
       </div>
-      <div id="topXpBarWrap" class="top-xp-bar-wrap" style="position:relative; overflow:hidden; margin-top:0; min-height:34px; display:flex; align-items:center;">
-        <div class="xp-track" style="position:absolute; inset:0; height:100%; margin:0; z-index:0;">
-          <div id="topXpFill" class="xp-fill" style="width:0%; height:100%;"></div>
-        </div>
-        <div class="top-xp-header" style="position:relative; z-index:2; width:100%; padding:0 10px; margin:0; color:#ffffff; text-shadow:0 1px 2px rgba(0,0,0,0.95), 0 0 6px rgba(0,0,0,0.85);">
-          <span><strong class="accent" style="color:#ffffff;">Nivel:</strong> <span id="topXpNivelTxt">Nivel 1 / 100</span></span>
-          <span id="topXpDetalleTxt" style="color:#ffffff; font-weight:700;">XP: 0 / 100 (0%) · Pts libres: 0</span>
-        </div>
+      <div class="top-hp-header" style="position:relative; z-index:2; width:100%; padding:0 10px; margin:0; color:#ffffff; text-shadow:0 1px 2px rgba(0,0,0,0.95), 0 0 6px rgba(0,0,0,0.85);">
+        <span><strong class="hp-label" style="color:#ffffff;">Vida (HP):</strong> <span id="topHpValorTxt">100 / 100</span></span>
+        <span id="topHpDetalleTxt" style="color:#ffffff; font-weight:700;">100%</span>
       </div>
     </div>
-
+    <div id="topXpBarWrap" class="top-xp-bar-wrap" style="position:relative; overflow:hidden; margin-top:6px; min-height:28px; display:flex; align-items:center;">
+      <div class="xp-track" style="position:absolute; inset:0; height:100%; margin:0; z-index:0;">
+        <div id="topXpFill" class="xp-fill" style="width:0%; height:100%;"></div>
+      </div>
+      <div class="top-xp-header" style="position:relative; z-index:2; width:100%; padding:0 10px; margin:0; color:#ffffff; text-shadow:0 1px 2px rgba(0,0,0,0.95), 0 0 6px rgba(0,0,0,0.85);">
+        <span><strong class="accent" style="color:#ffffff;">Progreso de Nivel:</strong> <span id="topXpNivelTxt">Nivel 1 / 100</span></span>
+        <span id="topXpDetalleTxt" style="color:#ffffff; font-weight:700;">XP: 0 / 100 (0%) · Pts libres: 0</span>
+      </div>
+    </div>
     <div id="avisoSucesoBanner" class="event-banner hidden">
       <span id="avisoSucesoTexto"></span>
       <button class="mini-btn" type="button" onclick="ocultarAvisoSuceso()">OK</button>
