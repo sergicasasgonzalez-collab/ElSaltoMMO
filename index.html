@@ -479,6 +479,35 @@
   </div>
 
   <!-- MODALES -->
+  <div id="posadaModal" class="mercado-backdrop hidden" role="dialog" aria-modal="true" onclick="if(event.target===this) cerrarPosadaModal();">
+    <div class="modal-card" style="max-width:480px;">
+      <div class="modal-header-bar">
+        <div>
+          <h3 class="accent" style="margin:0;">Cantina del Elfito · Posada</h3>
+          <div id="posadaEstadoTxt" class="muted" style="font-size:12px;">Elige cómo descansar</div>
+        </div>
+        <button type="button" class="close-x-btn" onclick="cerrarPosadaModal()">&times;</button>
+      </div>
+      <div id="posadaAvisoFullHp" class="event-banner hidden" style="margin-bottom:10px;">
+        <span>Ya tienes la vida al máximo.</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button type="button" class="shop-item" onclick="descansarPosada('beber_comer')">
+          <div><strong>Beber y comer</strong><div class="muted">Recupera ~50% de vida</div></div>
+          <span class="price-tag">2 oro</span>
+        </button>
+        <button type="button" class="shop-item" onclick="descansarPosada('sencilla')">
+          <div><strong>Habitación sencilla</strong><div class="muted">Recupera 100% de vida</div></div>
+          <span class="price-tag">4 oro</span>
+        </button>
+        <button type="button" class="shop-item" onclick="descansarPosada('lujo')">
+          <div><strong>Habitación de lujo</strong><div class="muted">100% vida + 20% escudo temporal</div></div>
+          <span class="price-tag">5 oro</span>
+        </button>
+      </div>
+      <div id="msgPosadaModal" class="muted" style="margin-top:10px;"></div>
+    </div>
+  </div>
   <div id="combatModal" class="combat-backdrop hidden"></div>
   <div id="combatSummaryModal" class="summary-backdrop hidden"></div>
   <div id="mercadoModal" class="mercado-backdrop hidden" role="dialog" aria-modal="true" onclick="if(event.target===this) cerrarMercadoModal();">
