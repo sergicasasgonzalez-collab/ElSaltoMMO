@@ -14,7 +14,6 @@
     "interior"
   ]);
 
-  // Rutas por defecto de interior si una casilla interiorizable no tiene ruta explícita
   const INTERIORES_POR_DEFECTO = {
     mercado: "img/mercado_interior.jpg",
     tienda: "img/mercado_interior.jpg",
@@ -114,6 +113,23 @@
     return (ed && ed.tipo) || "";
   }
 
+  function esCantinaEnCasilla(zona, x, y) {
+    if (typeof window.esCasillaCantinaExacta === "function") {
+      try {
+        if (window.esCasillaCantinaExacta(zona, x, y)) return true;
+      } catch (_) {}
+    }
+    const ed = getEdicion(zona, x, y);
+    const punt = getPuntual(zona, x, y);
+    const tipo = String(getTipoActual(zona, x, y) || "").toLowerCase();
+    const tipoEd = String((ed && ed.tipo) || "").toLowerCase();
+    const titulo = String((ed && ed.titulo) || (punt && punt.titulo) || "").toLowerCase();
+    if (tipo === "cantina" || tipoEd === "cantina" || tipoEd === "posada" || tipoEd === "taberna") {
+      return !esMercadoEnCasilla(zona, x, y);
+    }
+    return /(cantina|posada|taberna|elfito)/.test(titulo);
+  }
+
   function esMercadoEnCasilla(zona, x, y) {
     if (typeof window.esCasillaMercado === "function") {
       try {
@@ -123,10 +139,10 @@
     const ed = getEdicion(zona, x, y);
     const punt = getPuntual(zona, x, y);
     const tipo = String(getTipoActual(zona, x, y) || "").toLowerCase();
+    const tipoEd = String((ed && ed.tipo) || "").toLowerCase();
     const titulo = String((ed && ed.titulo) || (punt && punt.titulo) || "").toLowerCase();
-    if (tipo === "mercado" || tipo === "tienda") return true;
+    if (tipo === "mercado" || tipo === "tienda" || tipoEd === "mercado" || tipoEd === "tienda") return true;
     if (/(mercado|tienda|bazar|zoco)/.test(titulo)) return true;
-    if (zona === "villa" && Number(x) === 11 && Number(y) === 8) return true;
     return false;
   }
 
@@ -138,7 +154,7 @@
     const titulo = String((ed && ed.titulo) || (punt && punt.titulo) || "").toLowerCase();
 
     if (TIPOS_INTERIOR.has(tipo) || TIPOS_INTERIOR.has(tipoEd)) return true;
-    if (esMercadoEnCasilla(zona, x, y)) return true;
+    if (esMercadoEnCasilla(zona, x, y) || esCantinaEnCasilla(zona, x, y)) return true;
     if (ed && (ed.interiorSrc || ed.imagenInterior || ed.interior || ed.esInterior || ed.entrable)) return true;
     if (punt && (punt.interiorSrc || punt.imagenInterior || punt.interior || punt.esInterior)) return true;
     if (/(cantina|casa|mercado|posada|taberna|tienda|mes[oó]n|forja|herrero|almac[eé]n|interior)/.test(titulo)) {
@@ -158,25 +174,30 @@
     if (normalizada) return normalizada;
 
     if (esMercadoEnCasilla(zona, x, y)) return INTERIORES_POR_DEFECTO.mercado;
+    if (esCantinaEnCasilla(zona, x, y)) return INTERIORES_POR_DEFECTO.cantina;
     const tipo = String(getTipoActual(zona, x, y) || (ed && ed.tipo) || "").toLowerCase();
     if (INTERIORES_POR_DEFECTO[tipo]) return INTERIORES_POR_DEFECTO[tipo];
 
     const titulo = String((ed && ed.titulo) || (punt && punt.titulo) || "").toLowerCase();
-    if (/cantina|taberna|posada|mes[oó]n/.test(titulo)) return INTERIORES_POR_DEFECTO.cantina;
+    if (/cantina|taberna|posada|mes[oó]n|elfito/.test(titulo)) return INTERIORES_POR_DEFECTO.cantina;
     if (/mercado|tienda|bazar|zoco/.test(titulo)) return INTERIORES_POR_DEFECTO.mercado;
     if (/casa/.test(titulo)) return INTERIORES_POR_DEFECTO.casa;
     return "";
   }
 
-  function cerrarMercadoSiAbierto() {
+  function cerrarModalesInterior() {
     if (typeof window.cerrarMercadoModal === "function") {
-      try {
-        window.cerrarMercadoModal();
-        return;
-      } catch (_) {}
+      try { window.cerrarMercadoModal(); } catch (_) {}
+    } else {
+      const modal = document.getElementById("mercadoModal");
+      if (modal) modal.classList.add("hidden");
     }
-    const modal = document.getElementById("mercadoModal");
-    if (modal) modal.classList.add("hidden");
+    if (typeof window.cerrarPosadaModal === "function") {
+      try { window.cerrarPosadaModal(); } catch (_) {}
+    } else {
+      const pModal = document.getElementById("posadaModal");
+      if (pModal) pModal.classList.add("hidden");
+    }
     const tabModal = document.getElementById("tablonModal");
     if (tabModal) tabModal.classList.add("hidden");
   }
@@ -197,7 +218,22 @@
     return false;
   }
 
-  function asegurarControlesOverlay(box, esMercado) {
+  function abrirPosadaDesdeInterior() {
+    if (typeof window.abrirPosadaModal === "function") {
+      try {
+        window.abrirPosadaModal();
+        return true;
+      } catch (_) {}
+    }
+    const modal = document.getElementById("posadaModal");
+    if (modal) {
+      modal.classList.remove("hidden");
+      return true;
+    }
+    return false;
+  }
+
+  function asegurarControlesOverlay(box, esMercado, esCantina) {
     if (!box) return;
 
     let wrap = document.getElementById("interioresOverlayControls");
@@ -215,6 +251,30 @@
       ].join(";");
       box.appendChild(wrap);
     }
+
+    let btnPosada = document.getElementById("interioresOverlayPosadaBtn");
+    if (!btnPosada) {
+      btnPosada = document.createElement("button");
+      btnPosada.id = "interioresOverlayPosadaBtn";
+      btnPosada.type = "button";
+      btnPosada.textContent = "Posada / Descansar";
+      btnPosada.style.cssText = [
+        "padding:6px 12px",
+        "border-radius:8px",
+        "border:1px solid #34d399",
+        "background:rgba(15,23,42,0.92)",
+        "color:#a7f3d0",
+        "font-weight:700",
+        "font-size:12px",
+        "cursor:pointer"
+      ].join(";");
+      btnPosada.addEventListener("click", (e) => {
+        e.stopPropagation();
+        abrirPosadaDesdeInterior();
+      });
+      wrap.appendChild(btnPosada);
+    }
+    btnPosada.style.display = esCantina ? "inline-flex" : "none";
 
     let btnMercado = document.getElementById("interioresOverlayMercadoBtn");
     if (!btnMercado) {
@@ -266,7 +326,10 @@
 
   function aplicarVersionBadge() {
     const badge = document.getElementById("versionBadgeLogin");
-    if (badge) badge.textContent = "V0.52 · Interiores"; if (badge.tagName === "A" && !badge.getAttribute("href")) badge.setAttribute("href", "./changelog.html");
+    if (badge) {
+      badge.textContent = "V0.52 · Interiores";
+      if (badge.tagName === "A" && !badge.getAttribute("href")) badge.setAttribute("href", "./changelog.html");
+    }
     document.title = "ElSaltoMMO V0.52 — Interiores";
   }
 
@@ -289,7 +352,8 @@
       const btnAccion = document.getElementById("btnAccionN1");
 
       const puedeEntrar = esEdificioInteriorizable(yo.zona, yo.x, yo.y);
-      const esMercado = esMercadoEnCasilla(yo.zona, yo.x, yo.y);
+      const esCantina = esCantinaEnCasilla(yo.zona, yo.x, yo.y);
+      const esMercado = !esCantina && esMercadoEnCasilla(yo.zona, yo.x, yo.y);
       const src = puedeEntrar ? resolverImagenInterior(yo.zona, yo.x, yo.y) : "";
 
       const bloqueadoPorSalidaManual = salidaManualCoord === coordKey;
@@ -307,7 +371,9 @@
       if (btnSalir) btnSalir.classList.toggle("hidden", !activo);
       if (btnAccion && puedeEntrar && !hayCombateActivo()) {
         if (!activo) {
-          btnAccion.textContent = esMercado ? "Entrar al Mercado" : "Entrar al interior";
+          btnAccion.textContent = esCantina ? "Beber y Descansar" : (esMercado ? "Entrar al Mercado" : "Entrar al interior");
+        } else if (esCantina) {
+          btnAccion.textContent = "Abrir Posada";
         } else if (esMercado) {
           btnAccion.textContent = "Abrir mostrador";
         }
@@ -324,7 +390,7 @@
         return;
       }
 
-      asegurarControlesOverlay(box, esMercado);
+      asegurarControlesOverlay(box, esMercado, esCantina);
       if (fallback) fallback.classList.add("hidden");
       if (canvas) canvas.style.visibility = "hidden";
 
@@ -333,7 +399,7 @@
       const nombreEdificio =
         (ed && ed.titulo) ||
         (punt && punt.titulo) ||
-        (esMercado ? "Mercado de Villa Robledal" : "Edificio");
+        (esCantina ? "Cantina del Elfito" : (esMercado ? "Mercado de Villa Robledal" : "Edificio"));
 
       if (box) {
         box.classList.remove("hidden");
@@ -356,7 +422,9 @@
 
       if (tit) tit.textContent = `Interior · ${nombreEdificio}`;
       if (sub) {
-        if (esMercado) {
+        if (esCantina) {
+          sub.textContent = `${yo.zona} (${yo.x}, ${yo.y}) — Interior activo: pulsa «Posada / Descansar» o «Salir al exterior»`;
+        } else if (esMercado) {
           sub.textContent = `${yo.zona} (${yo.x}, ${yo.y}) — Interior activo: pulsa «Abrir Mercado» o «Salir al exterior»`;
         } else {
           sub.textContent = `${yo.zona} (${yo.x}, ${yo.y}) — Interior activo: pulsa «Salir al exterior» para volver a la calle`;
@@ -374,11 +442,14 @@
     salidaManualCoord = "";
     setEnInterior(true);
     if (typeof window.mostrarNivel === "function") {
-      try {
-        window.mostrarNivel(1);
-      } catch (_) {}
+      try { window.mostrarNivel(1); } catch (_) {}
     }
     aplicarVistaInterior();
+    if (esCantinaEnCasilla(yo.zona, yo.x, yo.y)) {
+      abrirPosadaDesdeInterior();
+    } else if (esMercadoEnCasilla(yo.zona, yo.x, yo.y)) {
+      abrirMercadoDesdeInterior();
+    }
     return true;
   }
 
@@ -386,12 +457,10 @@
     const yo = getYo();
     salidaManualCoord = yo ? getCoordKey(yo.zona, yo.x, yo.y) : "";
     setEnInterior(false);
-    cerrarMercadoSiAbierto();
+    cerrarModalesInterior();
     aplicarVistaInterior();
     if (typeof window.actualizarEscena3D === "function") {
-      try {
-        window.actualizarEscena3D();
-      } catch (_) {}
+      try { window.actualizarEscena3D(); } catch (_) {}
     }
   }
 
@@ -416,7 +485,7 @@
       salidaManualCoord = "";
       if (getEnInterior()) {
         setEnInterior(false);
-        cerrarMercadoSiAbierto();
+        cerrarModalesInterior();
       }
     }
     ultimaCoord = coord;
@@ -436,6 +505,13 @@
         ev.preventDefault();
         ev.stopImmediatePropagation();
         entrarInterior();
+        return;
+      }
+
+      if (esCantinaEnCasilla(yo.zona, yo.x, yo.y)) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        abrirPosadaDesdeInterior();
         return;
       }
 
@@ -464,9 +540,11 @@
     releaseTag: "Interiores",
     entrar: entrarInterior,
     salir: salirInterior,
+    abrirPosada: abrirPosadaDesdeInterior,
     abrirMercado: abrirMercadoDesdeInterior,
     refrescar: aplicarVistaInterior,
     esInteriorizable: esEdificioInteriorizable,
+    esCantina: esCantinaEnCasilla,
     esMercado: esMercadoEnCasilla,
     resolverImagen: resolverImagenInterior,
     estaDentro: getEnInterior
