@@ -110,12 +110,59 @@ import {
 
 export function abrirPosadaModal() {
   const modal = document.getElementById("posadaModal");
+  const aviso = document.getElementById("posadaAvisoFullHp");
+  const msgEl = document.getElementById("msgPosadaModal");
+  const hpMax = Number(state.yo?.hpMax || 100);
+  if (aviso) aviso.classList.toggle("hidden", Number(state.yo?.hp || 0) < hpMax);
+  if (msgEl) msgEl.textContent = "";
   if (modal) modal.classList.remove("hidden");
 }
 
 export function cerrarPosadaModal() {
   const modal = document.getElementById("posadaModal");
   if (modal) modal.classList.add("hidden");
+}
+
+export function descansarPosada(opcion) {
+  const yo = state.yo;
+  const msgEl = document.getElementById("msgPosadaModal");
+  if (!yo) return;
+
+  const hpMax = Number(yo.hpMax || 100);
+  const bonoParroquiano = yo.estilo === "Parroquiano" ? 1.15 : 1;
+
+  const tarifas = {
+    beber_comer: { coste: 2, tipo: "parcial" },
+    sencilla: { coste: 4, tipo: "completa" },
+    lujo: { coste: 5, tipo: "lujo" }
+  };
+
+  const cfg = tarifas[opcion];
+  if (!cfg) return;
+
+  if ((yo.oro || 0) < cfg.coste) {
+    if (msgEl) msgEl.textContent = "No tienes suficiente oro para esa opción.";
+    return;
+  }
+
+  yo.oro -= cfg.coste;
+
+  if (cfg.tipo === "parcial") {
+    const curacion = Math.round(hpMax * 0.5 * bonoParroquiano);
+    yo.hp = Math.min(hpMax, (yo.hp || 0) + curacion);
+    logMensaje("Elfito", "«Un trago rápido y un plato caliente para " + yo.nombre + ". Sin siestas largas.»");
+  } else if (cfg.tipo === "completa") {
+    yo.hp = hpMax;
+    logMensaje("Elfito", "«Habitación sencilla lista. Duerme a pierna suelta, que mañana el camino no perdona.»");
+  } else if (cfg.tipo === "lujo") {
+    yo.hp = hpMax;
+    yo.escudoPosada = Math.max(1, Math.round(hpMax * 0.2));
+    logMensaje("Elfito", "«¡De lujo, " + yo.nombre + "! Sábanas limpias y un colchón de escudo temporal hasta el próximo descanso o golpe.»");
+  }
+
+  guardarPartida();
+  if (typeof window.pintarTodo === "function") window.pintarTodo();
+  cerrarPosadaModal();
 }
 
 function completarEntradaConPartida(guardada, nombre, estilo) {
@@ -254,6 +301,7 @@ function registrarFuncionesGlobales() {
     cerrarMercadoModal,
     abrirPosadaModal,
     cerrarPosadaModal,
+    descansarPosada,
     abrirTablonMisiones,
     cerrarTablonMisiones,
     aceptarMision,
