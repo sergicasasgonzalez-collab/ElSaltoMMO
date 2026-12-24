@@ -367,6 +367,10 @@ export function abrirMercadoModal() {
   if (titEl) titEl.textContent = obtenerNombreMercadoActual();
   if (msgM) msgM.textContent = "Estás dentro del mercado. El elfo tendero te atiende en el mostrador.";
   if (typeof window.pintarTienda === "function") window.pintarTienda();
+  if (modal.parentElement !== document.body) {
+    document.body.appendChild(modal);
+  }
+  modal.style.zIndex = "9999";
   modal.classList.remove("hidden");
 }
 
@@ -939,6 +943,7 @@ export function moverA(nx, ny) {
   if (estabaEnInterior && (yo.x !== tx || yo.y !== ty)) {
     state.enInteriorCasa = false;
     cerrarMercadoModal();
+    cerrarPosadaModal();
   }
 
   yo.x = tx;
@@ -967,7 +972,9 @@ export function moverA(nx, ny) {
     if (typeof window.logMensaje === "function") {
       window.logMensaje("Interior", "Entras en " + (infoLlegada.titulo || "el interior") + " (" + yo.x + ", " + yo.y + ").");
     }
-    if (esCasillaMercado(yo.zona, yo.x, yo.y) && !esCasillaCantinaExacta(yo.zona, yo.x, yo.y)) {
+    if (esCasillaCantinaExacta(yo.zona, yo.x, yo.y) && !esCasillaMercado(yo.zona, yo.x, yo.y)) {
+      abrirPosadaModal();
+    } else if (esCasillaMercado(yo.zona, yo.x, yo.y) && !esCasillaCantinaExacta(yo.zona, yo.x, yo.y)) {
       abrirMercadoModal();
     }
     guardarPartida();
