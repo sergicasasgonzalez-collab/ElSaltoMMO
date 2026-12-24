@@ -515,15 +515,21 @@
       <div class="row" style="justify-content:space-between; align-items:center; padding-bottom:10px; border-bottom:1px solid #2a3a54; margin-bottom:12px;">
         <div>
           <h3 id="posadaModalTitulo" class="accent" style="margin:0;">Cantina del Elfito · Posada</h3>
-          <div id="posadaModalSub" class="muted" style="font-size:12px;">Descansa o toma algo para recuperar vida</div>
+          <div id="posadaModalSub" class="muted" style="font-size:12px;">Descansa, come algo o pasa la noche</div>
         </div>
         <button type="button" onclick="cerrarPosadaModal()">Cerrar</button>
       </div>
       <div id="posadaModalBody">
+        <div id="posadaAvisoFullHp" class="muted hidden" style="margin-bottom:10px; color:#fde68a;">
+          Ya tienes la vida al máximo. Puedes elegir igual si quieres el rol o el escudo de lujo.
+        </div>
         <div class="row" style="gap:8px; flex-wrap:wrap;">
-          <button class="main" type="button" onclick="moderarCurarFull(); cerrarPosadaModal();">Descansar (100% HP)</button>
+          <button type="button" onclick="descansarPosada('beber_comer')">Beber y comer (2 oro · +50% HP)</button>
+          <button class="main" type="button" onclick="descansarPosada('sencilla')">Habitación sencilla (4 oro · 100% HP)</button>
+          <button type="button" onclick="descansarPosada('lujo')">Habitación de lujo (5 oro · 100% HP + 20% escudo)</button>
           <button type="button" onclick="cerrarPosadaModal()">Salir</button>
         </div>
+        <div id="msgPosadaModal" class="muted" style="margin-top:10px;"></div>
       </div>
     </div>
   </div>
