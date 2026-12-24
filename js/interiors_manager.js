@@ -235,118 +235,9 @@
     return false;
   }
 
-  function sincronizarBotonesInferioresInterior(ocultar) {
-    const ids = ["btnDetallePunto", "btnAccionN1", "btnSalirInterior"];
-    ids.forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.style.display = ocultar ? "none" : "";
-    });
-
-    const box = document.getElementById("vista3dImagenFrente");
-    const scope = (box && box.parentElement) || document;
-    const candidatos = scope.querySelectorAll("button");
-    candidatos.forEach((btn) => {
-      if (btn.closest && btn.closest("#interioresOverlayControls")) return;
-      const txt = (btn.textContent || "").trim().toLowerCase();
-      if (
-        txt === "detalle del punto" ||
-        txt === "abrir mostrador" ||
-        txt === "salir a la calle"
-      ) {
-        btn.style.display = ocultar ? "none" : "";
-      }
-    });
-  }
-
-  function asegurarControlesOverlay(box, esMercado, esCantina) {
-    if (!box) return;
-
-    let wrap = document.getElementById("interioresOverlayControls");
-    if (!wrap) {
-      wrap = document.createElement("div");
-      wrap.id = "interioresOverlayControls";
-      wrap.style.cssText = [
-        "position:absolute",
-        "top:10px",
-        "right:10px",
-        "z-index:20",
-        "display:flex",
-        "gap:8px",
-        "align-items:center"
-      ].join(";");
-      box.appendChild(wrap);
-    }
-
-    let btnPosada = document.getElementById("interioresOverlayPosadaBtn");
-    if (!btnPosada) {
-      btnPosada = document.createElement("button");
-      btnPosada.id = "interioresOverlayPosadaBtn";
-      btnPosada.type = "button";
-      btnPosada.textContent = "Posada / Descansar";
-      btnPosada.style.cssText = [
-        "padding:6px 12px",
-        "border-radius:8px",
-        "border:1px solid #34d399",
-        "background:rgba(15,23,42,0.92)",
-        "color:#a7f3d0",
-        "font-weight:700",
-        "font-size:12px",
-        "cursor:pointer"
-      ].join(";");
-      btnPosada.addEventListener("click", (e) => {
-        e.stopPropagation();
-        abrirPosadaDesdeInterior();
-      });
-      wrap.appendChild(btnPosada);
-    }
-    btnPosada.style.display = esCantina ? "inline-flex" : "none";
-
-    let btnMercado = document.getElementById("interioresOverlayMercadoBtn");
-    if (!btnMercado) {
-      btnMercado = document.createElement("button");
-      btnMercado.id = "interioresOverlayMercadoBtn";
-      btnMercado.type = "button";
-      btnMercado.textContent = "Abrir Mercado";
-      btnMercado.style.cssText = [
-        "padding:6px 12px",
-        "border-radius:8px",
-        "border:1px solid #38bdf8",
-        "background:rgba(15,23,42,0.92)",
-        "color:#bae6fd",
-        "font-weight:700",
-        "font-size:12px",
-        "cursor:pointer"
-      ].join(";");
-      btnMercado.addEventListener("click", (e) => {
-        e.stopPropagation();
-        abrirMercadoDesdeInterior();
-      });
-      wrap.appendChild(btnMercado);
-    }
-    btnMercado.style.display = esMercado ? "inline-flex" : "none";
-
-    let btnSalir = document.getElementById("interioresOverlaySalirBtn");
-    if (!btnSalir) {
-      btnSalir = document.createElement("button");
-      btnSalir.id = "interioresOverlaySalirBtn";
-      btnSalir.type = "button";
-      btnSalir.textContent = "Salir al exterior";
-      btnSalir.style.cssText = [
-        "padding:6px 12px",
-        "border-radius:8px",
-        "border:1px solid #f59e0b",
-        "background:rgba(15,23,42,0.92)",
-        "color:#fde68a",
-        "font-weight:700",
-        "font-size:12px",
-        "cursor:pointer"
-      ].join(";");
-      btnSalir.addEventListener("click", (e) => {
-        e.stopPropagation();
-        salirInterior();
-      });
-      wrap.appendChild(btnSalir);
-    }
+  function eliminarOverlaySiExiste() {
+    const wrap = document.getElementById("interioresOverlayControls");
+    if (wrap && wrap.parentElement) wrap.parentElement.removeChild(wrap);
   }
 
   function aplicarVersionBadge() {
@@ -393,9 +284,9 @@
       }
 
       if (btnSalir) btnSalir.classList.toggle("hidden", !activo);
-      sincronizarBotonesInferioresInterior(activo);
 
       if (!activo) {
+        eliminarOverlaySiExiste();
         if (canvas) canvas.style.visibility = "visible";
         if (box) {
           box.classList.add("hidden");
@@ -406,7 +297,7 @@
         return;
       }
 
-      asegurarControlesOverlay(box, esMercado, esCantina);
+      eliminarOverlaySiExiste();
       if (fallback) fallback.classList.add("hidden");
       if (canvas) canvas.style.visibility = "hidden";
 
@@ -438,13 +329,7 @@
 
       if (tit) tit.textContent = `Interior · ${nombreEdificio}`;
       if (sub) {
-        if (esCantina) {
-          sub.textContent = `${yo.zona} (${yo.x}, ${yo.y}) — Interior activo: pulsa «Posada / Descansar» o «Salir al exterior»`;
-        } else if (esMercado) {
-          sub.textContent = `${yo.zona} (${yo.x}, ${yo.y}) — Interior activo: pulsa «Abrir Mercado» o «Salir al exterior»`;
-        } else {
-          sub.textContent = `${yo.zona} (${yo.x}, ${yo.y}) — Interior activo: pulsa «Salir al exterior» para volver a la calle`;
-        }
+        sub.textContent = `${yo.zona} (${yo.x}, ${yo.y})`;
       }
     } finally {
       actualizandoVista = false;
