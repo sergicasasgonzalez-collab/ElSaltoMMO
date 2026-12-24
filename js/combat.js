@@ -300,17 +300,52 @@ export function esCasillaInterior(zId, x, y, tipoConcreto) {
   return false;
 }
 
-export function esCasillaMercado(zId, x, y) {
+
+export function esCasillaCantinaExacta(zId, x, y) {
   const nx = Number(x);
   const ny = Number(y);
   const z = ZONAS[zId];
-  if (z && z.mercado && Number(z.mercado[0]) === nx && Number(z.mercado[1]) === ny) return true;
-  if (zId === "villa" && nx === 11 && ny === 8) return true;
+  if (z && Array.isArray(z.cantina) && Number(z.cantina[0]) === nx && Number(z.cantina[1]) === ny) {
+    return true;
+  }
+  const coordKey = zId + ":" + nx + "," + ny;
+  const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[coordKey];
+  const punt = state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[coordKey];
+  if (ed && (ed.tipo === "cantina" || ed.tipo === "posada" || ed.tipo === "taberna")) return true;
+  const tit = ((ed && ed.titulo) || (punt && punt.titulo) || "").toLowerCase();
+  return tit.includes("cantina") || tit.includes("posada") || tit.includes("elfito");
+}
+
+export function esCasillaTablonExacta(zId, x, y) {
+  const nx = Number(x);
+  const ny = Number(y);
+  if (esCasillaCantinaExacta(zId, nx, ny) || esCasillaMercado(zId, nx, ny)) {
+    return false;
+  }
   const coordKey = zId + ":" + nx + "," + ny;
   const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[coordKey];
   const punt = state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[coordKey];
   const tit = ((ed && ed.titulo) || (punt && punt.titulo) || "").toLowerCase();
-  return tit.indexOf("mercado") !== -1;
+  if (tit.includes("tablon") || tit.includes("tablón") || tit.includes("gremio") || tit.includes("misiones")) {
+    return true;
+  }
+  return (
+    esTablonDeGremioEnInterior(zId, nx, ny, Boolean(state.enInteriorCasa)) ||
+    esTablonMurallaPoblado(zId, nx, ny)
+  );
+}
+
+export function esCasillaMercado(zId, x, y) {
+  const nx = Number(x);
+  const ny = Number(y);
+  const z = ZONAS[zId];
+  if (z && Array.isArray(z.mercado) && Number(z.mercado[0]) === nx && Number(z.mercado[1]) === ny) return true;
+  const coordKey = zId + ":" + nx + "," + ny;
+  const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[coordKey];
+  const punt = state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[coordKey];
+  if (ed && (ed.tipo === "mercado" || ed.tipo === "tienda")) return true;
+  const tit = ((ed && ed.titulo) || (punt && punt.titulo) || "").toLowerCase();
+  return tit.includes("mercado");
 }
 
 export function obtenerNombreMercadoActual() {
@@ -932,7 +967,7 @@ export function moverA(nx, ny) {
     if (typeof window.logMensaje === "function") {
       window.logMensaje("Interior", "Entras en " + (infoLlegada.titulo || "el interior") + " (" + yo.x + ", " + yo.y + ").");
     }
-    if (infoLlegada.esMercado) {
+    if (esCasillaMercado(yo.zona, yo.x, yo.y) && !esCasillaCantinaExacta(yo.zona, yo.x, yo.y)) {
       abrirMercadoModal();
     }
     guardarPartida();
@@ -992,9 +1027,9 @@ export function accionCasilla() {
     atravesarPortalActual(true);
     return;
   }
-  const esTablonAqui =
-    esTablonDeGremioEnInterior(yo.zona, yo.x, yo.y, Boolean(state.enInteriorCasa)) ||
-    esTablonMurallaPoblado(yo.zona, yo.x, yo.y);
+  const esCantinaAqui = esCasillaCantinaExacta(yo.zona, yo.x, yo.y);
+  const esMercadoAqui = !esCantinaAqui && esCasillaMercado(yo.zona, yo.x, yo.y);
+  const esTablonAqui = !esCantinaAqui && !esMercadoAqui && esCasillaTablonExacta(yo.zona, yo.x, yo.y);
 
   if (info.esInteriorizable && !state.enInteriorCasa) {
     state.enInteriorCasa = true;
@@ -1007,25 +1042,26 @@ export function accionCasilla() {
     if (typeof window.logMensaje === "function") {
       window.logMensaje("Interior", yo.nombre + " entra en " + (info.titulo || "el edificio") + " (" + yo.x + ", " + yo.y + ").");
     }
-    if (esTablonDeGremioEnInterior(yo.zona, yo.x, yo.y, true)) {
-      abrirTablonMisiones(yo.zona);
-    } else if (info.esMercado) {
+    if (esCantinaAqui) {
+      abrirPosadaModal();
+    } else if (esMercadoAqui) {
       abrirMercadoModal();
+    } else if (esTablonAqui) {
+      abrirTablonMisiones(yo.zona);
     }
     guardarPartida();
     return;
   }
-  if (esTablonAqui) {
-    abrirTablonMisiones(yo.zona);
+  if (esCantinaAqui) {
+    abrirPosadaModal();
     return;
   }
-  if (info.esMercado) {
+  if (esMercadoAqui) {
     abrirMercadoModal();
     return;
   }
-  const esCantina = t === "cantina" || (z && z.cantina && z.cantina[0] === yo.x && z.cantina[1] === yo.y);
-  if (esCantina && !info.esMercado && !esTablonAqui) {
-    abrirPosadaModal();
+  if (esTablonAqui) {
+    abrirTablonMisiones(yo.zona);
     return;
   }
   const maxHp = calcularVidaMaxima();

@@ -29,7 +29,9 @@ import {
   sincronizarChatDesdeDb
 } from "./db.js";
 import {
+  esCasillaCantinaExacta,
   esCasillaMercado,
+  esCasillaTablonExacta,
   obtenerDestinoPortalActual,
   obtenerNombreMercadoActual,
   puertaDeCasa,
@@ -790,25 +792,17 @@ export function pintarTodo() {
 
   const btnAcc = document.getElementById("btnAccionN1");
   if (btnAcc) {
-    const coordKey = yo.zona + ":" + yo.x + "," + yo.y;
-    const edActual = state.EDICIONES_MAPA && state.EDICIONES_MAPA[coordKey];
-    const esCantinaElfito =
-      (z && z.cantina && Number(z.cantina[0]) === Number(yo.x) && Number(z.cantina[1]) === Number(yo.y)) ||
-      Boolean(edActual && edActual.tipo === "cantina");
-    const tieneTablon =
-      !esCantinaElfito &&
-      (
-        esTablonDeGremioEnInterior(yo.zona, yo.x, yo.y, Boolean(state.enInteriorCasa)) ||
-        esTablonMurallaPoblado(yo.zona, yo.x, yo.y)
-      );
+    const esCantinaElfito = esCasillaCantinaExacta(yo.zona, yo.x, yo.y);
+    const esMercadoAqui = !esCantinaElfito && esCasillaMercado(yo.zona, yo.x, yo.y);
+    const tieneTablon = !esCantinaElfito && !esMercadoAqui && esCasillaTablonExacta(yo.zona, yo.x, yo.y);
     if (tActual === "portal") {
       btnAcc.textContent = "Atravesar portal";
-    } else if (tieneTablon) {
-      btnAcc.textContent = "Mirar tablón de misiones";
-    } else if (esCasillaMercado(yo.zona, yo.x, yo.y)) {
-      btnAcc.textContent = "Entrar al Mercado";
     } else if (esCantinaElfito) {
       btnAcc.textContent = "Beber y Descansar";
+    } else if (esMercadoAqui) {
+      btnAcc.textContent = "Entrar al Mercado";
+    } else if (tieneTablon) {
+      btnAcc.textContent = "Mirar tablón de misiones";
     } else if (tActual === "path") {
       btnAcc.textContent = "Actuar en este punto";
     } else {
