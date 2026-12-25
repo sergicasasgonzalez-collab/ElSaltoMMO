@@ -324,11 +324,18 @@ export function salirMundo() {
   state.esMasterActivo = false;
   state.pintarAlClicActivo = false;
   state.claveCuentaActiva = "";
-  abrirDrawerDerecho(null);
+  state.drawerDerechoActivo = null;
+
+  const drawerModal = document.getElementById("drawerModal");
+  if (drawerModal) drawerModal.classList.add("hidden");
+  document.getElementById("btnDrawer-mochila")?.classList.remove("active");
+  document.getElementById("btnDrawer-bestiario")?.classList.remove("active");
+
   cerrarResumenCombate();
   cerrarMercadoModal();
   cerrarTablonMisiones();
   cerrarPosadaModal();
+
   document.getElementById("screenJuego")?.classList.add("hidden");
   document.getElementById("screenLogin")?.classList.remove("hidden");
   const msg = document.getElementById("loginMsg");
