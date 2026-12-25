@@ -27,7 +27,7 @@ function ensureModalDom() {
 
       <div class="elfito-respawn-top">
         <div id="elfitoRetratoBox" class="elfito-portrait-box" aria-label="Retrato del Elfito">
-          <img id="elfitoRetratoImg" src="img/elfito_respawn.jpg" alt="Elfito" class="hidden" onload="this.classList.remove('hidden'); document.getElementById('elfitoRetratoPlaceholder')?.classList.add('hidden');" onerror="this.classList.add('hidden');" />
+          <img id="elfitoRetratoImg" src="img/elfito_respawn.jpg" alt="Elfito" class="hidden" style="width:112px;height:148px;object-fit:cover;object-position:center 20%;" onload="this.classList.remove('hidden'); document.getElementById('elfitoRetratoPlaceholder')?.classList.add('hidden');" onerror="this.classList.add('hidden');" />
           <div id="elfitoRetratoPlaceholder" class="elfito-portrait-placeholder">
             <strong>RETRATO ELFITO</strong>
             <span>img/elfito_respawn.jpg</span>
