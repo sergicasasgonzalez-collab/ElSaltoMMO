@@ -207,17 +207,23 @@
       </div>
 
       <div class="subbox" style="margin-top:0;">
-        <h2 style="margin-top:0;">Acceso</h2>
+        <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <h2 style="margin:0;">Acceso</h2>
+          <div class="row" style="gap:6px;">
+            <button id="btnModoLoginEntrar" class="main mini-btn" type="button" onclick="setModoAcceso('login')">Entrar</button>
+            <button id="btnModoLoginRegistro" class="mini-btn" type="button" onclick="setModoAcceso('registro')">Crear cuenta</button>
+          </div>
+        </div>
         <div class="row" style="margin:10px 0; flex-direction:column; align-items:stretch;">
           <div>
             <div class="muted">Nombre del viajero</div>
-            <input id="inpNombre" type="text" value="TuristaAladin" maxlength="20" style="width:100%;" />
+            <input id="inpNombre" type="text" placeholder="Ej. TuristaAladin" maxlength="20" style="width:100%;" />
           </div>
           <div>
             <div class="muted">Pass</div>
             <input id="inpPass" type="password" placeholder="Tu pass" maxlength="30" style="width:100%;" />
           </div>
-          <div>
+          <div id="wrapEstiloLogin">
             <div class="muted">Estilo inicial</div>
             <select id="selEstilo" style="width:100%;">
               <option value="Regateador">Regateador (+oro en tratos y botin)</option>
@@ -226,10 +232,10 @@
             </select>
           </div>
           <div style="margin-top:6px;">
-            <button class="main" type="button" onclick="entrarMundo()" style="width:100%;">Login y Entrar</button>
+            <button id="btnAccionAcceso" class="main" type="button" onclick="entrarMundo()" style="width:100%;">Entrar</button>
           </div>
         </div>
-        <div id="loginMsg" class="muted" style="margin-bottom:4px;">Introduce nombre y pass para guardar y sincronizar tu partida en este navegador y en la nube.</div>
+        <div id="loginMsg" class="muted" style="margin-bottom:4px;">Un nombre = una cuenta. Si el nombre ya existe, debes usar su pass correcta.</div>
       </div>
     </div>
 
