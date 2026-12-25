@@ -785,19 +785,27 @@ export function turnoEnemigoCombate() {
 
   if (yo.hp <= 0) {
     const enNombre = en.nombre;
-    escribirLogCombate("<strong>Has caído en combate</strong> frente a " + enNombre + ". El Elfito activa tu deseo a medias...");
-    yo.hp = calcularVidaMaxima();
-    yo.zona = "villa";
-    yo.x = 10;
-    yo.y = 10;
-    const avisoRespawn = "Caíste ante <strong>" + enNombre + "</strong>. El Elfito te devolvió a <strong>Villa Robledal (10, 10)</strong> con " + yo.hp + " HP (Nivel actual: " + yo.nivel + ").";
-    if (typeof window.logMensaje === "function") {
-      window.logMensaje("Elfito", "«¡Te dije que no morías! " + enNombre + " te dejó sin fuerzas, así que vuelves a Villa Robledal, " + yo.nombre + ".»");
-    }
-    if (typeof window.mostrarAvisoSuceso === "function") {
-      window.mostrarAvisoSuceso(avisoRespawn, true);
-    }
+    const zonaOrigen = state.estadoCombate ? state.estadoCombate.zId : yo.zona;
+    escribirLogCombate("<strong>Has caído en combate</strong> frente a " + enNombre + ". El Elfito viene a cobrarse el rescate...");
     cerrarVentanaCombate();
+    if (typeof window.abrirDialogoElfitoRespawn === "function") {
+      window.abrirDialogoElfitoRespawn({
+        zonaOrigen,
+        enemigoNombre: enNombre
+      });
+    } else {
+      yo.hp = calcularVidaMaxima();
+      yo.zona = "villa";
+      yo.x = 10;
+      yo.y = 10;
+      const avisoRespawn = "Caíste ante <strong>" + enNombre + "</strong>. El Elfito te devolvió a <strong>Villa Robledal (10, 10)</strong> con " + yo.hp + " HP (Nivel actual: " + yo.nivel + ").";
+      if (typeof window.logMensaje === "function") {
+        window.logMensaje("Elfito", "«¡Te dije que no morías! " + enNombre + " te dejó sin fuerzas, así que vuelves a Villa Robledal, " + yo.nombre + ".»");
+      }
+      if (typeof window.mostrarAvisoSuceso === "function") {
+        window.mostrarAvisoSuceso(avisoRespawn, true);
+      }
+    }
     return;
   }
 

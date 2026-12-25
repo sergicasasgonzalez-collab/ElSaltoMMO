@@ -1,3 +1,4 @@
+import { abrirDialogoElfitoRespawn, resolverTratoElfito } from "./elfito_respawn.js";
 import {
   atributosPorDefecto,
   claveDeCuenta,
