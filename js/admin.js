@@ -15,6 +15,10 @@ import {
   puertaDeCasa,
   tipoCasilla
 } from "./combat.js";
+import {
+  montarPanelCatalogoAdmin,
+  refrescarListaCatalogoAdmin
+} from "./admin_catalogo.js";
 
 let _ultimoKeyCargadoAdmin = "";
 
@@ -280,6 +284,8 @@ export function actualizarUiMaster() {
   if (autorizado && state.esMasterActivo && state.yo) {
     asegurarControlCasaEntrable();
     asegurarControlTablonCasilla();
+    montarPanelCatalogoAdmin();
+    refrescarListaCatalogoAdmin();
     cargarCasillaActualEnEditor(state.yo.x, state.yo.y, false);
   }
 }
@@ -301,6 +307,8 @@ export function toggleModoMaster() {
   if (state.esMasterActivo) {
     asegurarControlCasaEntrable();
     asegurarControlTablonCasilla();
+    montarPanelCatalogoAdmin();
+    refrescarListaCatalogoAdmin();
     cargarCasillaActualEnEditor(state.yo.x, state.yo.y, true);
     actualizarListaEnemigosAdmin();
     setMsgAdmin("Modo Master activado: campos cargados con la casilla actual.");

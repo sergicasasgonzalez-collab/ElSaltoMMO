@@ -1,0 +1,363 @@
+import { CATALOGO_OBJETOS, SLOTS_EQUIPO, TIENDA_STOCK, ZONAS } from "./data.js";
+import { state, normalizarFichaJugador } from "./state.js";
+import { guardarPartida } from "./db.js";
+
+const STORAGE_KEY = "elsaltommo_catalogo_admin_v1";
+
+function normalizarZonas(zonas) {
+  if (Array.isArray(zonas)) {
+    return zonas.map((z) => String(z || "").trim().toLowerCase()).filter(Boolean);
+  }
+  if (typeof zonas === "string") {
+    const parts = zonas.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+    return parts.length ? parts : ["todas"];
+  }
+  return ["todas"];
+}
+
+export function normalizarEntradaCatalogo(nombre, raw = {}) {
+  const peso = Math.max(0, Number(raw.peso ?? raw.weight ?? 1) || 0);
+  const precioCompra = Math.max(0, Number(raw.precioCompra ?? raw.precio ?? 5) || 0);
+  const precioVenta = Math.max(0, Number(raw.precioVenta ?? Math.max(1, Math.floor(precioCompra * 0.5)) ?? 3) || 0);
+  const zonas = normalizarZonas(raw.zonas || raw.zona || ["todas"]);
+  const slot = raw.slot || "misc";
+  const tipo = raw.tipo || (slot === "misc" ? "misc" : "equipo");
+  const atributos = Object.assign(
+    { fuerza: 0, agilidad: 0, sabiduria: 0, concentracion: 0, suerte: 0 },
+    raw.atributos || {}
+  );
+  const resistencias = Object.assign(
+    { fuego: 0, frio: 0, viento: 0, agua: 0, luz: 0, electrico: 0 },
+    raw.resistencias || {}
+  );
+  return {
+    nombre: String(nombre || "").trim(),
+    tipo,
+    slot,
+    peso,
+    precioCompra,
+    precioVenta,
+    zonas,
+    desc: String(raw.desc || "").trim(),
+    atributos,
+    resistencias,
+    enMercado: raw.enMercado !== false,
+    esCustom: Boolean(raw.esCustom)
+  };
+}
+
+export function asegurarCatalogoAdminState() {
+  if (!state.CATALOGO_CUSTOM || typeof state.CATALOGO_CUSTOM !== "object") {
+    state.CATALOGO_CUSTOM = {};
+  }
+  if (!state.STOCK_POR_ZONA || typeof state.STOCK_POR_ZONA !== "object") {
+    state.STOCK_POR_ZONA = {};
+  }
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved && Object.keys(state.CATALOGO_CUSTOM).length === 0) {
+      const parsed = JSON.parse(saved);
+      if (parsed && typeof parsed.items === "object") {
+        state.CATALOGO_CUSTOM = parsed.items;
+      }
+      if (parsed && typeof parsed.stockPorZona === "object") {
+        state.STOCK_POR_ZONA = parsed.stockPorZona;
+      }
+    }
+  } catch (_) {}
+}
+
+export function persistirCatalogoAdmin() {
+  asegurarCatalogoAdminState();
+  try {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        items: state.CATALOGO_CUSTOM,
+        stockPorZona: state.STOCK_POR_ZONA
+      })
+    );
+  } catch (_) {}
+}
+
+export function obtenerCatalogoEfectivo() {
+  asegurarCatalogoAdminState();
+  const out = {};
+  Object.keys(CATALOGO_OBJETOS || {}).forEach((nombre) => {
+    out[nombre] = normalizarEntradaCatalogo(nombre, { ...CATALOGO_OBJETOS[nombre], esCustom: false });
+  });
+  Object.keys(state.CATALOGO_CUSTOM || {}).forEach((nombre) => {
+    const base = out[nombre] || {};
+    out[nombre] = normalizarEntradaCatalogo(nombre, { ...base, ...state.CATALOGO_CUSTOM[nombre], esCustom: true });
+  });
+  return out;
+}
+
+export function obtenerStockMercadoZona(zId = "villa") {
+  asegurarCatalogoAdminState();
+  const zonaKey = String(zId || "villa").toLowerCase();
+  const catalogo = obtenerCatalogoEfectivo();
+  const lista = [];
+
+  // Stock base compatible con TIENDA_STOCK
+  (TIENDA_STOCK || []).forEach((entry) => {
+    const meta = catalogo[entry.nombre] || normalizarEntradaCatalogo(entry.nombre, entry);
+    const zonasPermitidas = meta.zonas || ["todas"];
+    const valeZona = zonasPermitidas.includes("todas") || zonasPermitidas.includes(zonaKey);
+    if (valeZona && meta.enMercado !== false) {
+      lista.push({
+        nombre: entry.nombre,
+        precio: Number(entry.precio ?? meta.precioCompra ?? 5),
+        peso: meta.peso,
+        zonas: zonasPermitidas
+      });
+    }
+  });
+
+  // Items añadidos/editados por Admin para mercado
+  Object.keys(state.CATALOGO_CUSTOM || {}).forEach((nombre) => {
+    const meta = catalogo[nombre];
+    if (!meta || meta.enMercado === false) return;
+    const zonasPermitidas = meta.zonas || ["todas"];
+    const valeZona = zonasPermitidas.includes("todas") || zonasPermitidas.includes(zonaKey);
+    if (!valeZona) return;
+    const idxExistente = lista.findIndex((x) => x.nombre === nombre);
+    const itemObj = {
+      nombre,
+      precio: meta.precioCompra,
+      peso: meta.peso,
+      zonas: zonasPermitidas
+    };
+    if (idxExistente >= 0) lista[idxExistente] = itemObj;
+    else lista.push(itemObj);
+  });
+
+  // Stock explícito por zona si el Admin lo configuró
+  const extraZona = state.STOCK_POR_ZONA[zonaKey];
+  if (Array.isArray(extraZona)) {
+    extraZona.forEach((entry) => {
+      if (!entry || !entry.nombre) return;
+      const meta = catalogo[entry.nombre] || normalizarEntradaCatalogo(entry.nombre, entry);
+      const itemObj = {
+        nombre: entry.nombre,
+        precio: Number(entry.precio ?? meta.precioCompra ?? 5),
+        peso: meta.peso,
+        zonas: [zonaKey]
+      };
+      const idx = lista.findIndex((x) => x.nombre === entry.nombre);
+      if (idx >= 0) lista[idx] = itemObj;
+      else lista.push(itemObj);
+    });
+  }
+
+  return lista;
+}
+
+export function calcularPesoMaxMochila(jugador = state.yo) {
+  normalizarFichaJugador();
+  const yo = jugador || state.yo;
+  const fue = Number((yo.atributos && yo.atributos.fuerza) || 1);
+  return 25 + Math.max(0, (fue - 1) * 2.5);
+}
+
+export function calcularPesoActualMochila(jugador = state.yo) {
+  const yo = jugador || state.yo;
+  const catalogo = obtenerCatalogoEfectivo();
+  let total = 0;
+
+  (yo.mochila || []).forEach((nombre) => {
+    const meta = catalogo[nombre];
+    total += meta ? Number(meta.peso || 0) : 1;
+  });
+
+  const eq = (yo.equipo && typeof yo.equipo === "object") ? yo.equipo : {};
+  Object.keys(eq).forEach((slot) => {
+    const nombre = eq[slot];
+    if (!nombre) return;
+    const meta = catalogo[nombre];
+    total += meta ? Number(meta.peso || 0) : 1.5;
+  });
+
+  return Math.round(total * 100) / 100;
+}
+
+export function puedeAnadirPeso(nombreObj, cantidad = 1, jugador = state.yo) {
+  const catalogo = obtenerCatalogoEfectivo();
+  const meta = catalogo[nombreObj] || { peso: 1 };
+  const actual = calcularPesoActualMochila(jugador);
+  const max = calcularPesoMaxMochila(jugador);
+  const extra = Math.max(0, Number(meta.peso || 0)) * Math.max(1, Number(cantidad || 1));
+  return {
+    ok: actual + extra <= max,
+    actual,
+    max,
+    extra,
+    futuro: Math.round((actual + extra) * 100) / 100
+  };
+}
+
+export function guardarItemCatalogoAdmin(payload) {
+  asegurarCatalogoAdminState();
+  const nombre = String((payload && payload.nombre) || "").trim();
+  if (!nombre) return { ok: false, error: "Debes indicar un nombre de objeto." };
+
+  const entrada = normalizarEntradaCatalogo(nombre, {
+    tipo: payload.tipo || "equipo",
+    slot: payload.slot || "cinturon",
+    peso: payload.peso,
+    precioCompra: payload.precioCompra,
+    precioVenta: payload.precioVenta,
+    zonas: payload.zonas || ["todas"],
+    desc: payload.desc || "",
+    atributos: payload.atributos || {},
+    resistencias: payload.resistencias || {},
+    enMercado: payload.enMercado !== false,
+    esCustom: true
+  });
+
+  state.CATALOGO_CUSTOM[nombre] = entrada;
+  if (CATALOGO_OBJETOS) {
+    CATALOGO_OBJETOS[nombre] = entrada;
+  }
+
+  persistirCatalogoAdmin();
+  guardarPartida();
+  return { ok: true, item: entrada };
+}
+
+export function eliminarItemCustomAdmin(nombre) {
+  asegurarCatalogoAdminState();
+  if (!nombre || !state.CATALOGO_CUSTOM[nombre]) return false;
+  delete state.CATALOGO_CUSTOM[nombre];
+  persistirCatalogoAdmin();
+  guardarPartida();
+  return true;
+}
+
+export function exportarCatalogoCustomJson() {
+  asegurarCatalogoAdminState();
+  return JSON.stringify(
+    {
+      items: state.CATALOGO_CUSTOM,
+      stockPorZona: state.STOCK_POR_ZONA
+    },
+    null,
+    2
+  );
+}
+
+export function importarCatalogoCustomJson(textoJson) {
+  const parsed = JSON.parse(textoJson);
+  asegurarCatalogoAdminState();
+  if (parsed && typeof parsed.items === "object") {
+    state.CATALOGO_CUSTOM = { ...state.CATALOGO_CUSTOM, ...parsed.items };
+  }
+  if (parsed && typeof parsed.stockPorZona === "object") {
+    state.STOCK_POR_ZONA = { ...state.STOCK_POR_ZONA, ...parsed.stockPorZona };
+  }
+  persistirCatalogoAdmin();
+  guardarPartida();
+}
+
+export function montarPanelCatalogoAdmin() {
+  const cont = document.getElementById("panelAdminCatalogo") || document.getElementById("panelMaster");
+  if (!cont || document.getElementById("adminCatalogoBox")) return;
+
+  const zonasOpts = ["todas", ...Object.keys(ZONAS || { villa: {}, bosque: {}, dunas: {} })];
+  const slotsOpts = Array.isArray(SLOTS_EQUIPO) && SLOTS_EQUIPO.length
+    ? SLOTS_EQUIPO.map((s) => `<option value="${s.id}">${s.nombre}</option>`).join("")
+    : `
+      <option value="casco">Casco</option>
+      <option value="collar">Collar</option>
+      <option value="hombreras">Hombreras</option>
+      <option value="pecho">Pechera</option>
+      <option value="mano_derecha">Mano derecha</option>
+      <option value="mano_izquierda">Mano izquierda</option>
+      <option value="cinturon">Cinturón</option>
+      <option value="pantalones">Pantalones</option>
+      <option value="rodilleras">Rodilleras</option>
+      <option value="botas">Botas</option>
+      <option value="misc">Consumible / Misc</option>
+    `;
+
+  const box = document.createElement("div");
+  box.id = "adminCatalogoBox";
+  box.className = "subbox";
+  box.style.marginTop = "12px";
+  box.innerHTML = `
+    <h4 class="accent" style="margin:0 0 8px;">Admin · Catálogo, Peso y Zonas de Mercado</h4>
+    <div class="row" style="flex-wrap:wrap;gap:6px;">
+      <input id="admItemNombre" type="text" placeholder="Nombre del ítem (ej. Cinturón de cuero)" style="flex:1;min-width:180px;" />
+      <select id="admItemSlot">${slotsOpts}</select>
+      <input id="admItemPeso" type="number" step="0.1" min="0" value="1.5" placeholder="Peso" style="width:90px;" />
+      <input id="admItemPrecio" type="number" min="0" value="12" placeholder="Compra" style="width:90px;" />
+      <input id="admItemVenta" type="number" min="0" value="6" placeholder="Venta" style="width:90px;" />
+    </div>
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px;">
+      <select id="admItemZona">
+        ${zonasOpts.map((z) => `<option value="${z}">Zona: ${z}</option>`).join("")}
+      </select>
+      <input id="admItemDesc" type="text" placeholder="Descripción / efecto" style="flex:1;min-width:200px;" />
+      <label style="font-size:12px;display:flex;align-items:center;gap:4px;">
+        <input id="admItemEnMercado" type="checkbox" checked /> En mercado
+      </label>
+      <button type="button" class="mini-btn main" onclick="adminGuardarCatalogoDesdeUi()">Guardar ítem</button>
+    </div>
+    <div id="admCatalogoMsg" class="muted" style="font-size:12px;margin-top:6px;"></div>
+    <div id="admCatalogoLista" style="margin-top:8px;max-height:180px;overflow-y:auto;"></div>
+  `;
+  cont.appendChild(box);
+  refrescarListaCatalogoAdmin();
+}
+
+export function refrescarListaCatalogoAdmin() {
+  const el = document.getElementById("admCatalogoLista");
+  if (!el) return;
+  const cat = obtenerCatalogoEfectivo();
+  const keys = Object.keys(cat).sort();
+  el.innerHTML = keys.map((k) => {
+    const it = cat[k];
+    const zTxt = (it.zonas || ["todas"]).join(", ");
+    const tag = it.esCustom ? " [Custom]" : "";
+    const btnDel = it.esCustom
+      ? `<button type="button" class="mini-btn" onclick="adminBorrarCatalogoCustom('${k.replace(/'/g, "\\'")}')">Borrar</button>`
+      : "";
+    return `<div class="inv-item"><div><strong>${k}</strong>${tag} <span class="muted">(${it.slot} · ${it.peso} kg · ${it.precioCompra} oro · Zonas: ${zTxt})</span></div><div>${btnDel}</div></div>`;
+  }).join("");
+}
+
+if (typeof window !== "undefined") {
+  window.adminGuardarCatalogoDesdeUi = () => {
+    const nombre = document.getElementById("admItemNombre")?.value || "";
+    const slot = document.getElementById("admItemSlot")?.value || "cinturon";
+    const peso = Number(document.getElementById("admItemPeso")?.value ?? 1);
+    const precioCompra = Number(document.getElementById("admItemPrecio")?.value ?? 5);
+    const precioVenta = Number(document.getElementById("admItemVenta")?.value ?? 2);
+    const zona = document.getElementById("admItemZona")?.value || "todas";
+    const desc = document.getElementById("admItemDesc")?.value || "";
+    const enMercado = Boolean(document.getElementById("admItemEnMercado")?.checked);
+
+    const res = guardarItemCatalogoAdmin({
+      nombre,
+      slot,
+      peso,
+      precioCompra,
+      precioVenta,
+      zonas: [zona],
+      desc,
+      enMercado
+    });
+    const msg = document.getElementById("admCatalogoMsg");
+    if (msg) msg.textContent = res.ok ? `Guardado «${res.item.nombre}» (${res.item.peso} kg, zona: ${zona}).` : res.error;
+    refrescarListaCatalogoAdmin();
+    if (typeof window.pintarTienda === "function") window.pintarTienda();
+    if (typeof window.pintarTodo === "function") window.pintarTodo();
+  };
+
+  window.adminBorrarCatalogoCustom = (nombre) => {
+    eliminarItemCustomAdmin(nombre);
+    refrescarListaCatalogoAdmin();
+    if (typeof window.pintarTienda === "function") window.pintarTienda();
+    if (typeof window.pintarTodo === "function") window.pintarTodo();
+  };
+}

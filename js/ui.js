@@ -42,6 +42,13 @@ import {
   esTablonMurallaPoblado
 } from "./quests.js";
 import { actualizarUiMaster } from "./admin.js";
+import {
+  calcularPesoActualMochila,
+  calcularPesoMaxMochila,
+  obtenerCatalogoEfectivo,
+  obtenerStockMercadoZona,
+  puedeAnadirPeso
+} from "./admin_catalogo.js";
 
 export function escapeHtml(str) {
   return String(str || "")
@@ -367,7 +374,9 @@ export function pintarMochilaYEquipo() {
   const panel = document.getElementById("panelMochilaDrawer");
   const lista = document.getElementById("listaMochilaDetallada");
   const mochTxt = document.getElementById("mochilaTxt");
-  if (mochTxt) mochTxt.textContent = "Objetos en bolsa: " + (yo.mochila || []).length;
+  const pesoAct = calcularPesoActualMochila(yo);
+  const pesoMax = calcularPesoMaxMochila(yo);
+  if (mochTxt) mochTxt.textContent = "Objetos en bolsa: " + (yo.mochila || []).length + " · Peso: " + pesoAct + " / " + pesoMax + " kg";
 
   if (panel && lista && mochTxt) {
     let layout = document.getElementById("mochilaSplitLayout");
@@ -404,16 +413,18 @@ export function pintarMochilaYEquipo() {
     if (!yo.mochila || yo.mochila.length === 0) {
       lista.innerHTML = '<div class="muted">Tu mochila está vacía.</div>';
     } else {
+      const catEf = obtenerCatalogoEfectivo();
       lista.innerHTML = yo.mochila.map((obj, idx) => {
-        const meta = infoObjeto(obj);
+        const meta = catEf[obj] || infoObjeto(obj);
         const slotId = resolverSlotEquipo(obj, meta);
         const slotMeta = PAPERDOLL_SLOTS.find((s) => s.id === slotId);
         const abs = esObjetoAbsorbible(obj);
+        const pesoTxt = typeof meta.peso === "number" ? (meta.peso + " kg · ") : "";
         return (
           '<div class="inv-item">' +
             '<div>' +
               '<strong>' + escapeHtml(obj) + '</strong>' +
-              '<div class="inv-item-meta">' + escapeHtml((slotMeta ? slotMeta.nombre + " · " : "") + (meta.desc || "")) + '</div>' +
+              '<div class="inv-item-meta">' + escapeHtml((slotMeta ? slotMeta.nombre + " · " : "") + pesoTxt + (meta.desc || "")) + '</div>' +
             '</div>' +
             '<div class="row" style="gap:4px;">' +
               (abs ? '<button class="mini-btn" type="button" onclick="absorberObjetoMochila(' + idx + ')">Absorber</button>' : '') +
@@ -434,7 +445,8 @@ export function equiparObjeto(idx) {
   asegurarSlotsEquipoJugador(yo);
   if (!Array.isArray(yo.mochila) || idx < 0 || idx >= yo.mochila.length) return;
   const obj = yo.mochila[idx];
-  const meta = infoObjeto(obj);
+  const catEf = obtenerCatalogoEfectivo();
+  const meta = catEf[obj] || infoObjeto(obj);
   const slotId = resolverSlotEquipo(obj, meta);
   const prev = yo.equipo[slotId] || null;
 
@@ -616,12 +628,19 @@ export function pintarTienda() {
   const yo = state.yo;
   const lc = document.getElementById("listaTiendaComprar");
   const lv = document.getElementById("listaTiendaVender");
+  const catEf = obtenerCatalogoEfectivo();
+  const stockZona = obtenerStockMercadoZona(yo.zona || "villa");
+
   if (lc) {
-    lc.innerHTML = TIENDA_STOCK.map((item, idx) => {
-      const meta = CATALOGO_OBJETOS[item.nombre] || {};
+    const pesoAct = calcularPesoActualMochila(yo);
+    const pesoMax = calcularPesoMaxMochila(yo);
+    const cabeceraPeso = '<div class="muted" style="font-size:11px;margin-bottom:6px;">Mercado de ' + escapeHtml(yo.zona || "villa") + ' · Carga: ' + pesoAct + ' / ' + pesoMax + ' kg</div>';
+    lc.innerHTML = cabeceraPeso + stockZona.map((item, idx) => {
+      const meta = catEf[item.nombre] || CATALOGO_OBJETOS[item.nombre] || {};
+      const pesoVal = typeof item.peso === "number" ? item.peso : (meta.peso ?? 1);
       return (
         '<div class="shop-item">' +
-          '<div><strong>' + escapeHtml(item.nombre) + '</strong><div class="muted" style="font-size:11px;">' + escapeHtml(meta.desc || "") + '</div></div>' +
+          '<div><strong>' + escapeHtml(item.nombre) + '</strong><div class="muted" style="font-size:11px;">' + escapeHtml((pesoVal + " kg · ") + (meta.desc || "")) + '</div></div>' +
           '<div class="row"><span class="price-tag">' + item.precio + ' oro</span><button class="mini-btn main" type="button" onclick="comprarObjetoTienda(' + idx + ')">Comprar</button></div>' +
         '</div>'
       );
@@ -632,11 +651,12 @@ export function pintarTienda() {
       lv.innerHTML = '<div class="muted">No tienes objetos en la mochila para vender.</div>';
     } else {
       lv.innerHTML = yo.mochila.map((obj, idx) => {
-        const meta = CATALOGO_OBJETOS[obj] || {};
+        const meta = catEf[obj] || CATALOGO_OBJETOS[obj] || {};
         const pv = meta.precioVenta || 3;
+        const pesoVal = typeof meta.peso === "number" ? meta.peso : 1;
         return (
           '<div class="shop-item">' +
-            '<span><strong>' + escapeHtml(obj) + '</strong></span>' +
+            '<span><strong>' + escapeHtml(obj) + '</strong> <span class="muted" style="font-size:11px;">(' + pesoVal + ' kg)</span></span>' +
             '<div class="row"><span class="price-tag">+' + pv + ' oro</span><button class="mini-btn" type="button" onclick="venderObjetoMochila(' + idx + ')">Vender</button></div>' +
           '</div>'
         );
@@ -646,11 +666,17 @@ export function pintarTienda() {
 }
 
 export function comprarObjetoTienda(idx) {
-  const item = TIENDA_STOCK[idx];
+  const stockZona = obtenerStockMercadoZona(state.yo.zona || "villa");
+  const item = stockZona[idx] || TIENDA_STOCK[idx];
   const msg = document.getElementById("msgMercadoModal");
   if (!item) return;
   if ((state.yo.oro || 0) < item.precio) {
     if (msg) msg.textContent = "No tienes suficiente oro para comprar " + item.nombre + ".";
+    return;
+  }
+  const chkPeso = puedeAnadirPeso(item.nombre, 1, state.yo);
+  if (!chkPeso.ok) {
+    if (msg) msg.textContent = "No cabe en tu mochila (" + chkPeso.futuro + " / " + chkPeso.max + " kg).";
     return;
   }
   state.yo.oro -= item.precio;
@@ -671,7 +697,8 @@ export function venderObjetoMochila(idx) {
   const msg = document.getElementById("msgMercadoModal");
   if (!yo.mochila || idx < 0 || idx >= yo.mochila.length) return;
   const obj = yo.mochila[idx];
-  const meta = CATALOGO_OBJETOS[obj] || {};
+  const catEf = obtenerCatalogoEfectivo();
+  const meta = catEf[obj] || CATALOGO_OBJETOS[obj] || {};
   const pv = (meta.precioVenta || 3) + calcularBonosEquipo().extraOroTrato;
   yo.mochila.splice(idx, 1);
   yo.oro = (yo.oro || 0) + pv;
