@@ -63,6 +63,117 @@
 </head>
 <body>
 
+  <!-- PANTALLA PREVIA DE INTRO (SALTABLES · 5 IMÁGENES) -->
+  <div id="introSplashOverlay" role="dialog" aria-modal="true" aria-label="Introducción visual" style="position:fixed; inset:0; z-index:20000; background:#060911; display:flex; flex-direction:column; justify-content:space-between; padding:18px 22px; gap:14px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span id="introSplashCounter" style="padding:4px 12px; border-radius:999px; border:1px solid #38bdf8; background:rgba(56,189,248,0.14); color:#7dd3fc; font-size:12px; font-weight:800;">Escena 1 / 5</span>
+        <span id="introSplashCaption" style="color:#cbd5e1; font-size:13px;">El zoco de 3 EUR</span>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" onclick="introSplashPrev()">Anterior</button>
+        <button type="button" onclick="introSplashNext()">Siguiente</button>
+        <button id="btnSaltarIntroSplash" type="button" class="main" onclick="cerrarIntroSplash()">Saltar intro &rarr;</button>
+      </div>
+    </div>
+
+    <div style="position:relative; flex:1; min-height:0; border-radius:14px; overflow:hidden; border:1px solid #2a3a54; background:#090d16; display:flex; align-items:center; justify-content:center;">
+      <img id="introSplashImg" src="img/Intro001.jpg" alt="Introducción 1" style="width:100%; height:100%; object-fit:contain; display:block; transition:opacity 0.35s ease;" />
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <div id="introSplashDots" style="display:flex; gap:8px; justify-content:center;">
+        <button type="button" data-idx="0" onclick="introSplashIrA(0)" style="width:36px; height:8px; padding:0; border-radius:999px; border:none; background:#38bdf8; cursor:pointer;" aria-label="Imagen 1"></button>
+        <button type="button" data-idx="1" onclick="introSplashIrA(1)" style="width:36px; height:8px; padding:0; border-radius:999px; border:none; background:#33486b; cursor:pointer;" aria-label="Imagen 2"></button>
+        <button type="button" data-idx="2" onclick="introSplashIrA(2)" style="width:36px; height:8px; padding:0; border-radius:999px; border:none; background:#33486b; cursor:pointer;" aria-label="Imagen 3"></button>
+        <button type="button" data-idx="3" onclick="introSplashIrA(3)" style="width:36px; height:8px; padding:0; border-radius:999px; border:none; background:#33486b; cursor:pointer;" aria-label="Imagen 4"></button>
+        <button type="button" data-idx="4" onclick="introSplashIrA(4)" style="width:36px; height:8px; padding:0; border-radius:999px; border:none; background:#33486b; cursor:pointer;" aria-label="Imagen 5"></button>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const IMAGENES = [
+        { src: "img/Intro001.jpg", titulo: "El zoco de 3 EUR" },
+        { src: "img/Intro002.jpg", titulo: "El elfito que no es genio" },
+        { src: "img/Intro003.jpg", titulo: "Rumbo a Villa Robledal" },
+        { src: "img/Intro004.jpg", titulo: "La Cantina del Elfito" },
+        { src: "img/Intro005.jpg", titulo: "El deseo de no morir nunca" }
+      ];
+      const DURACION_MS = 3200;
+      let idx = 0;
+      let timer = null;
+      let cerrada = false;
+
+      function render() {
+        const img = document.getElementById("introSplashImg");
+        const counter = document.getElementById("introSplashCounter");
+        const caption = document.getElementById("introSplashCaption");
+        const dots = document.querySelectorAll("#introSplashDots button");
+        const item = IMAGENES[idx];
+        if (!img || !item) return;
+        img.style.opacity = "0.25";
+        img.onload = function () { img.style.opacity = "1"; };
+        img.onerror = function () { img.style.opacity = "1"; };
+        img.src = item.src;
+        img.alt = item.titulo;
+        if (counter) counter.textContent = "Escena " + (idx + 1) + " / " + IMAGENES.length;
+        if (caption) caption.textContent = item.titulo;
+        dots.forEach(function (d, i) {
+          d.style.background = i === idx ? "#38bdf8" : "#33486b";
+        });
+      }
+
+      function detenerTimer() {
+        if (timer) { clearTimeout(timer); timer = null; }
+      }
+
+      function programarSiguiente() {
+        detenerTimer();
+        if (cerrada) return;
+        timer = setTimeout(function () {
+          if (idx < IMAGENES.length - 1) {
+            idx += 1;
+            render();
+            programarSiguiente();
+          } else {
+            window.cerrarIntroSplash();
+          }
+        }, DURACION_MS);
+      }
+
+      window.introSplashIrA = function (nuevoIdx) {
+        idx = ((nuevoIdx % IMAGENES.length) + IMAGENES.length) % IMAGENES.length;
+        render();
+        programarSiguiente();
+      };
+      window.introSplashNext = function () { window.introSplashIrA(idx + 1); };
+      window.introSplashPrev = function () { window.introSplashIrA(idx - 1); };
+      window.cerrarIntroSplash = function () {
+        cerrada = true;
+        detenerTimer();
+        const el = document.getElementById("introSplashOverlay");
+        if (el) el.remove();
+      };
+
+      document.addEventListener("keydown", function onKey(e) {
+        if (cerrada) return;
+        if (e.key === "Escape" || e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          window.cerrarIntroSplash();
+          document.removeEventListener("keydown", onKey);
+        } else if (e.key === "ArrowRight") {
+          window.introSplashNext();
+        } else if (e.key === "ArrowLeft") {
+          window.introSplashPrev();
+        }
+      });
+
+      render();
+      programarSiguiente();
+    })();
+  </script>
+
   <!-- LOGIN -->
   <div id="screenLogin" class="box">
     <div class="portada-grid">
