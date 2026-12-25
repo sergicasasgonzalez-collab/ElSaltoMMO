@@ -1,29 +1,39 @@
-
 .elfito-respawn-top {
   display: flex;
   gap: 14px;
   align-items: center;
   margin-bottom: 12px;
 }
+
 .elfito-portrait-box {
   position: relative;
   width: 112px;
-  height: 112px;
+  height: 148px;
+  min-width: 112px;
+  max-width: 112px;
+  min-height: 148px;
+  max-height: 148px;
   flex: 0 0 112px;
   border-radius: 12px;
-  border: 2px dashed #f59e0b;
+  border: 2px solid #f59e0b;
   background: rgba(15, 23, 42, 0.92);
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.elfito-portrait-box img {
-  width: 100%;
-  height: 100%;
+
+.elfito-portrait-box img,
+#elfitoRetratoImg {
+  width: 112px !important;
+  height: 148px !important;
+  max-width: 112px !important;
+  max-height: 148px !important;
   object-fit: cover;
+  object-position: center 20%;
   display: block;
 }
+
 .elfito-portrait-placeholder {
   display: flex;
   flex-direction: column;
@@ -35,11 +45,13 @@
   color: #fde68a;
   gap: 2px;
 }
+
 .elfito-opciones-lista {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
+
 .elfito-op-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
