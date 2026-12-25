@@ -10,6 +10,7 @@ import {
   claveDeCuenta,
   equipoPorDefecto,
   normalizarFichaJugador,
+  normalizarNombreCuenta,
   resistenciasPorDefecto,
   state
 } from "./state.js";
@@ -22,6 +23,20 @@ export function normalizarRutaImg(ruta) {
     return limpia;
   }
   return limpia.replace(/^\/+/, "");
+}
+
+export function hashPassSimple(nombre, pass) {
+  const str = normalizarNombreCuenta(nombre) + "::" + String(pass || "");
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c + i;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
 }
 
 export function sincronizarArteDesdeEdiciones() {
@@ -115,11 +130,18 @@ export function refrescarEstadoDb(textoExtra) {
   }
 }
 
-export function rutaJugadorDb(nombre, pass) {
+export function rutaJugadorDb(nombre) {
   if (!state.dbUrlActiva) return "";
-  const segNombre = encodeURIComponent((nombre || "viajero").trim().toLowerCase());
-  const segPass = encodeURIComponent(pass || "nopass");
-  return state.dbUrlActiva + "/jugadores/" + segNombre + "_" + segPass + ".json";
+  const idNorm = normalizarNombreCuenta(nombre);
+  return state.dbUrlActiva + "/cuentas/" + encodeURIComponent(idNorm) + ".json";
+}
+
+export function rutaColeccionCuentasDb() {
+  return state.dbUrlActiva ? (state.dbUrlActiva + "/cuentas.json") : "";
+}
+
+export function rutaJugadoresLegacyDb() {
+  return state.dbUrlActiva ? (state.dbUrlActiva + "/jugadores.json") : "";
 }
 
 export function rutaMundoMapaDb() {
@@ -136,7 +158,7 @@ export function rutaChatGlobalDb() {
 
 export function idPresenciaPropia() {
   if (!state.cuentaNombreActual) return "";
-  return encodeURIComponent(state.cuentaNombreActual.trim().toLowerCase()) + "_" + encodeURIComponent(state.cuentaPassActual || "nopass");
+  return encodeURIComponent(normalizarNombreCuenta(state.cuentaNombreActual));
 }
 
 export function rutaPresenciaPropiaDb() {
@@ -289,8 +311,11 @@ export function construirPayloadPartida() {
   const cronica = Array.isArray(state.mensajesCronicaLocal)
     ? state.mensajesCronicaLocal.slice(-100)
     : [];
+  const ahoraIso = new Date().toISOString();
   return {
     nombre: yo.nombre,
+    nombreNorm: normalizarNombreCuenta(yo.nombre),
+    passHash: state.cuentaPassHash || hashPassSimple(yo.nombre, state.cuentaPassActual),
     estilo: yo.estilo,
     zona: yo.zona,
     x: yo.x,
@@ -312,7 +337,8 @@ export function construirPayloadPartida() {
       progreso: { killsBosque: 0, comprasMercado: 0, patrullaCruce: false }
     },
     historialCronica: cronica,
-    actualizadoEn: new Date().toISOString()
+    actualizadoEn: ahoraIso,
+    actualizadoTs: Date.now()
   };
 }
 
@@ -347,8 +373,33 @@ export function aplicarPayloadPartida(guardada, nombreFallback, estiloFallback) 
   if (typeof window.renderizarChat === "function") window.renderizarChat();
 }
 
+export function esPayloadMasReciente(candidato, actual) {
+  if (!candidato || typeof candidato !== "object") return false;
+  if (!actual || typeof actual !== "object") return true;
+  const tsC = Number(candidato.actualizadoTs || Date.parse(candidato.actualizadoEn || 0) || 0);
+  const tsA = Number(actual.actualizadoTs || Date.parse(actual.actualizadoEn || 0) || 0);
+  if (tsC !== tsA) return tsC > tsA;
+  const nvC = Number(candidato.nivel || 1);
+  const nvA = Number(actual.nivel || 1);
+  if (nvC !== nvA) return nvC > nvA;
+  return Number(candidato.xp || 0) >= Number(actual.xp || 0);
+}
+
+export async function consultarCuentaDb(nombre) {
+  const url = rutaJugadorDb(nombre);
+  if (!url) return { ok: false, data: null, error: "SIN_BD" };
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return { ok: false, data: null, error: "HTTP_" + res.status };
+    const data = await res.json();
+    return { ok: true, data: (data && typeof data === "object") ? data : null, error: null };
+  } catch (err) {
+    return { ok: false, data: null, error: err && err.message ? err.message : "RED" };
+  }
+}
+
 export function sincronizarDesdeDb() {
-  const url = rutaJugadorDb(state.cuentaNombreActual, state.cuentaPassActual);
+  const url = rutaJugadorDb(state.cuentaNombreActual);
   if (!url || !state.cuentaNombreActual) return;
   refrescarEstadoDb("Leyendo de BD...");
   fetch(url)
@@ -358,13 +409,16 @@ export function sincronizarDesdeDb() {
     })
     .then((data) => {
       if (data && typeof data === "object" && !state.estadoCombate) {
-        aplicarPayloadPartida(data, state.cuentaNombreActual, state.yo && state.yo.estilo);
-        if (typeof window.pintarTodo === "function") window.pintarTodo();
-        try {
-          if (state.claveCuentaActiva) localStorage.setItem(state.claveCuentaActiva, JSON.stringify(data));
-        } catch (e) {}
+        const actual = construirPayloadPartida();
+        if (esPayloadMasReciente(data, actual)) {
+          aplicarPayloadPartida(data, state.cuentaNombreActual, state.yo && state.yo.estilo);
+          if (typeof window.pintarTodo === "function") window.pintarTodo();
+          try {
+            if (state.claveCuentaActiva) localStorage.setItem(state.claveCuentaActiva, JSON.stringify(data));
+          } catch (e) {}
+        }
         refrescarEstadoDb("Sincronizado con BD");
-        if (typeof window.logMensaje === "function") window.logMensaje("BD", "Partida cargada desde la base de datos.");
+        if (typeof window.logMensaje === "function") window.logMensaje("BD", "Partida sincronizada con la base de datos.");
       } else {
         refrescarEstadoDb("BD lista (sin registro previo)");
       }
@@ -459,7 +513,7 @@ export function guardarPartida(forzarAviso) {
     localStorage.setItem(state.claveCuentaActiva, jsonStr);
   } catch (e) {}
 
-  const urlJugador = rutaJugadorDb(state.cuentaNombreActual, state.cuentaPassActual);
+  const urlJugador = rutaJugadorDb(state.cuentaNombreActual);
   if (urlJugador && state.cuentaNombreActual) {
     if (forzarAviso) refrescarEstadoDb("Guardando en BD...");
     fetch(urlJugador, {
@@ -476,6 +530,41 @@ export function guardarPartida(forzarAviso) {
         refrescarEstadoDb("Guardado local (sin red BD)");
       });
     publicarPresenciaPropia();
+  }
+}
+
+export async function limpiarCuentasExceptoAdmin() {
+  const msg = document.getElementById("msgMaster");
+  if (!state.dbUrlActiva) {
+    if (msg) msg.textContent = "No hay BD activa para limpiar.";
+    return;
+  }
+  try {
+    const resCuentas = await fetch(rutaColeccionCuentasDb());
+    if (resCuentas.ok) {
+      const cuentas = await resCuentas.json();
+      if (cuentas && typeof cuentas === "object") {
+        for (const k of Object.keys(cuentas)) {
+          if (normalizarNombreCuenta(k) !== "admin") {
+            await fetch(`${state.dbUrlActiva}/cuentas/${encodeURIComponent(k)}.json`, { method: "DELETE" });
+          }
+        }
+      }
+    }
+    const resLegacy = await fetch(rutaJugadoresLegacyDb());
+    if (resLegacy.ok) {
+      const legacy = await resLegacy.json();
+      if (legacy && typeof legacy === "object") {
+        for (const k of Object.keys(legacy)) {
+          if (!k.toLowerCase().startsWith("admin_")) {
+            await fetch(`${state.dbUrlActiva}/jugadores/${encodeURIComponent(k)}.json`, { method: "DELETE" });
+          }
+        }
+      }
+    }
+    if (msg) msg.textContent = "Limpieza completada: solo se conserva la cuenta admin.";
+  } catch (err) {
+    if (msg) msg.textContent = "Error al limpiar cuentas: " + (err && err.message ? err.message : "red");
   }
 }
 

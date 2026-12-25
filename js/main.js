@@ -3,6 +3,7 @@ import {
   claveDeCuenta,
   equipoPorDefecto,
   normalizarFichaJugador,
+  normalizarNombreCuenta,
   resistenciasPorDefecto,
   state
 } from "./state.js";
@@ -11,12 +12,16 @@ import {
   borrarPresenciaPropia,
   cargarConfigDb,
   cargarEdicionesMapa,
+  consultarCuentaDb,
   detenerBucleChat,
   detenerBuclePresencia,
+  esPayloadMasReciente,
   guardarConfigDb,
   guardarPartida,
+  hashPassSimple,
   iniciarBucleChat,
   iniciarBuclePresencia,
+  limpiarCuentasExceptoAdmin,
   rutaJugadorDb,
   sincronizarDesdeDb,
   sincronizarMundoDesdeDb
@@ -108,6 +113,25 @@ import {
   moverRelativoCamara3D
 } from "./engine3d.js";
 
+export function setModoAcceso(modo) {
+  const esRegistro = modo === "registro";
+  state.modoAccesoLogin = esRegistro ? "registro" : "login";
+  const btnLogin = document.getElementById("btnModoLoginEntrar");
+  const btnReg = document.getElementById("btnModoLoginRegistro");
+  const btnAccion = document.getElementById("btnAccionAcceso");
+  const wrapEstilo = document.getElementById("wrapEstiloLogin");
+  const msg = document.getElementById("loginMsg");
+  if (btnLogin) btnLogin.classList.toggle("main", !esRegistro);
+  if (btnReg) btnReg.classList.toggle("main", esRegistro);
+  if (btnAccion) btnAccion.textContent = esRegistro ? "Crear cuenta y Entrar" : "Entrar";
+  if (wrapEstilo) wrapEstilo.classList.toggle("hidden", !esRegistro);
+  if (msg) {
+    msg.textContent = esRegistro
+      ? "Elige un nombre libre y una pass para crear tu cuenta única."
+      : "Introduce tu nombre registrado y su pass.";
+  }
+}
+
 export function abrirPosadaModal() {
   const modal = document.getElementById("posadaModal");
   const aviso = document.getElementById("posadaAvisoFullHp");
@@ -165,7 +189,7 @@ export function descansarPosada(opcion) {
   cerrarPosadaModal();
 }
 
-function completarEntradaConPartida(guardada, nombre, estilo) {
+function completarEntradaConPartida(guardada, nombre, estilo, passHash) {
   if (guardada && typeof guardada === "object") {
     aplicarPayloadPartida(guardada, nombre, estilo);
   } else {
@@ -190,6 +214,7 @@ function completarEntradaConPartida(guardada, nombre, estilo) {
     state.mensajesCronicaLocal = [];
   }
 
+  state.cuentaPassHash = passHash;
   document.getElementById("screenLogin")?.classList.add("hidden");
   document.getElementById("screenJuego")?.classList.remove("hidden");
   abrirDrawerDerecho(null);
@@ -200,28 +225,30 @@ function completarEntradaConPartida(guardada, nombre, estilo) {
 
   if (!Array.isArray(state.mensajesCronicaLocal) || state.mensajesCronicaLocal.length === 0) {
     logMensaje("Elfito", "«¡Deseo a medias concedido, " + state.yo.nombre + "! Nunca morirás: si caes en el bosque o las dunas, vuelves a Villa Robledal.»");
-    logMensaje("Sistema", "Estás en <strong>Villa Robledal</strong> (" + state.yo.x + ", " + state.yo.y + "). Tu partida queda vinculada a tu nombre y pass.");
+    logMensaje("Sistema", "Estás en <strong>Villa Robledal</strong> (" + state.yo.x + ", " + state.yo.y + "). Cuenta única vinculada a tu nombre.");
   }
-  guardarPartida();
+  guardarPartida(true);
 }
 
-export function entrarMundo() {
-  const nombre = (document.getElementById("inpNombre")?.value || "").trim() || "TuristaAladin";
+export async function entrarMundo() {
+  const nombre = (document.getElementById("inpNombre")?.value || "").trim();
   const pass = (document.getElementById("inpPass")?.value || "").trim();
   const estilo = document.getElementById("selEstilo")?.value || "Regateador";
   const msg = document.getElementById("loginMsg");
+  const modo = state.modoAccesoLogin || "login";
 
+  if (!nombre) {
+    if (msg) msg.textContent = "Escribe un nombre de viajero.";
+    return;
+  }
   if (!pass) {
-    if (msg) msg.textContent = "Escribe una pass para crear o abrir tu partida.";
+    if (msg) msg.textContent = "Escribe una pass para continuar.";
     return;
   }
 
-  const claveObjetivo = claveDeCuenta(nombre, pass);
-  state.cuentaNombreActual = nombre;
-  state.cuentaPassActual = pass;
-  state.claveCuentaActiva = claveObjetivo;
-  state.esMasterActivo = false;
-  state.pintarAlClicActivo = false;
+  const idNorm = normalizarNombreCuenta(nombre);
+  const claveObjetivo = claveDeCuenta(nombre);
+  const passHash = hashPassSimple(nombre, pass);
 
   let localGuardada = null;
   try {
@@ -229,26 +256,62 @@ export function entrarMundo() {
     if (raw) localGuardada = JSON.parse(raw);
   } catch (e) {}
 
-  completarEntradaConPartida(localGuardada, nombre, estilo);
+  if (msg) msg.textContent = "Comprobando cuenta en la nube...";
+  const consulta = await consultarCuentaDb(nombre);
+  const remota = consulta.ok ? consulta.data : null;
+
+  if (modo === "registro") {
+    if (remota || (localGuardada && localGuardada.passHash)) {
+      if (msg) msg.textContent = "Ese nombre ya está registrado. Cambia a 'Entrar' o usa otro nombre.";
+      return;
+    }
+    state.cuentaNombreActual = nombre;
+    state.cuentaPassActual = pass;
+    state.cuentaIdNorm = idNorm;
+    state.claveCuentaActiva = claveObjetivo;
+    state.esMasterActivo = false;
+    state.pintarAlClicActivo = false;
+    completarEntradaConPartida(null, nombre, estilo, passHash);
+    sincronizarMundoDesdeDb();
+    return;
+  }
+
+  const cuentaExistente = remota || localGuardada;
+  if (!cuentaExistente) {
+    if (msg) msg.textContent = "No existe ninguna cuenta con ese nombre. Pulsa 'Crear cuenta' para registrarla.";
+    return;
+  }
+
+  if (cuentaExistente.passHash && cuentaExistente.passHash !== passHash) {
+    if (msg) msg.textContent = "Contraseña incorrecta para esa cuenta. No se ha creado ningún duplicado.";
+    return;
+  }
+
+  const elegida = esPayloadMasReciente(remota, localGuardada) ? remota : localGuardada;
+  state.cuentaNombreActual = elegida.nombre || nombre;
+  state.cuentaPassActual = pass;
+  state.cuentaIdNorm = idNorm;
+  state.claveCuentaActiva = claveObjetivo;
+  state.esMasterActivo = false;
+  state.pintarAlClicActivo = false;
+
+  completarEntradaConPartida(elegida, state.cuentaNombreActual, estilo, cuentaExistente.passHash || passHash);
 
   sincronizarMundoDesdeDb(() => {
     if (!state.dbUrlActiva || state.claveCuentaActiva !== claveObjetivo) return;
-    fetch(rutaJugadorDb(nombre, pass))
-      .then((res) => {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.json();
-      })
-      .then((dataDb) => {
-        if (state.claveCuentaActiva !== claveObjetivo) return;
-        if (dataDb && typeof dataDb === "object" && !state.estadoCombate) {
-          aplicarPayloadPartida(dataDb, nombre, estilo);
-          try {
-            localStorage.setItem(claveObjetivo, JSON.stringify(dataDb));
-          } catch (e) {}
-          if (typeof window.pintarTodo === "function") window.pintarTodo();
-        }
-      })
-      .catch(() => {});
+    consultarCuentaDb(nombre).then((res) => {
+      if (state.claveCuentaActiva !== claveObjetivo || !res.ok || !res.data || state.estadoCombate) return;
+      if (res.data.passHash && res.data.passHash !== state.cuentaPassHash) return;
+      const actual = JSON.parse(JSON.stringify(state.yo));
+      actual.actualizadoTs = Date.parse(actual.actualizadoEn || 0) || 0;
+      if (esPayloadMasReciente(res.data, actual)) {
+        aplicarPayloadPartida(res.data, state.cuentaNombreActual, estilo);
+        try {
+          localStorage.setItem(claveObjetivo, JSON.stringify(res.data));
+        } catch (e) {}
+        if (typeof window.pintarTodo === "function") window.pintarTodo();
+      }
+    }).catch(() => {});
   });
 }
 
@@ -282,6 +345,7 @@ function registrarFuncionesGlobales() {
   });
   Object.assign(window, {
     state,
+    setModoAcceso,
     esCasillaMercado,
     resolverCasilla,
     entrarMundo,
@@ -344,6 +408,7 @@ function registrarFuncionesGlobales() {
     cargarEnemigoEnEditor,
     guardarEnemigoDesdeAdmin,
     eliminarEnemigoDesdeAdmin,
+    limpiarCuentasExceptoAdmin,
     moderarCurarFull,
     moderarDarOro,
     moderarVolverSpawn,
@@ -430,5 +495,6 @@ window.addEventListener("beforeunload", () => {
 });
 
 registrarFuncionesGlobales();
+setModoAcceso("login");
 cargarConfigDb();
 cargarEdicionesMapa();

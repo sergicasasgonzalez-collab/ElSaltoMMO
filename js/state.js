@@ -47,9 +47,11 @@ export function resistenciasPorDefecto() {
 export const state = {
   introIdx: 0,
   dbUrlActiva: "",
+  modoAccesoLogin: "login",
   claveCuentaActiva: "",
   cuentaNombreActual: "",
   cuentaPassActual: "",
+  cuentaIdNorm: "",
   otrosJugadoresOnline: {},
   presenciaTimer: null,
   canalChatActivo: "zona",
@@ -102,8 +104,12 @@ export function clampearRangoStat(val) {
   return Math.max(MIN_STAT, Math.min(MAX_STAT, n));
 }
 
-export function claveDeCuenta(nombre, pass) {
-  return "elsaltommo_cuenta_" + encodeURIComponent(nombre.toLowerCase()) + "_" + encodeURIComponent(pass);
+export function normalizarNombreCuenta(nombre) {
+  return String(nombre || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 24) || "viajero";
+}
+
+export function claveDeCuenta(nombre) {
+  return "elsaltommo_cuenta_v2_" + encodeURIComponent(normalizarNombreCuenta(nombre));
 }
 
 export function esPerfilAdminAutorizado() {
