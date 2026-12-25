@@ -15,11 +15,15 @@ import {
 export function equipoPorDefecto() {
   return {
     casco: null,
+    collar: null,
+    hombreras: null,
     pecho: null,
-    pantalones: null,
-    botas: null,
     mano_derecha: null,
-    mano_izquierda: null
+    mano_izquierda: null,
+    cinturon: null,
+    pantalones: null,
+    rodilleras: null,
+    botas: null
   };
 }
 
@@ -281,6 +285,10 @@ export function normalizarFichaJugador() {
       yo.misiones.progreso.patrullaCruce = Boolean(yo.misiones.progreso.patrullaCruce);
     }
   }
+
+  const eqBase = equipoPorDefecto();
+  const srcEq = (yo.equipo && typeof yo.equipo === "object") ? yo.equipo : {};
+  yo.equipo = Object.assign(eqBase, srcEq);
 
   const maxHp = calcularVidaMaxima();
   if (typeof yo.hp !== "number" || isNaN(yo.hp)) yo.hp = maxHp;

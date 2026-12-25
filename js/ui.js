@@ -546,6 +546,25 @@ export function pintarFichaStats() {
     el.textContent = bEq > 0 ? (base + " (+" + bEq + ")") : String(base);
     el.classList.toggle("equip-boosted", bEq > 0);
     el.title = bEq > 0 ? ("Equipo: " + bonos.fuentesAtributos[k].join(", ")) : "";
+
+    let btn = document.getElementById("btn-stat-plus-" + k);
+    if (!btn && el.parentNode) {
+      btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "btn-stat-plus-" + k;
+      btn.className = "mini-btn main";
+      btn.textContent = "+";
+      btn.title = "Asignar 1 punto a " + k;
+      btn.style.marginLeft = "6px";
+      btn.style.padding = "1px 7px";
+      btn.onclick = () => gastarPuntoStat(k, 1);
+      el.parentNode.appendChild(btn);
+    }
+    if (btn) {
+      const puedeSumar = (yo.puntosStat || 0) > 0;
+      btn.classList.toggle("hidden", !puedeSumar);
+      btn.disabled = !puedeSumar;
+    }
   });
 
   CLAVES_RESISTENCIAS.forEach((rk) => {
