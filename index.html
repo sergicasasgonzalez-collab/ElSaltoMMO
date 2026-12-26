@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ElSaltoMMO V0.52 — Interiores</title>
   <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/elfito_respawn.css" />
   <script type="importmap">
   {
     "imports": {
@@ -636,6 +637,11 @@
           <div id="mercadoModalSub" class="muted" style="font-size:12px;">Puestos y tratos de la zona</div>
         </div>
         <button type="button" onclick="cerrarMercadoModal()">Cerrar</button>
+      </div>
+      <div class="row" style="gap:6px; margin-bottom:10px;">
+        <button id="btnShopTab-comprar" class="mini-btn active main" type="button" onclick="seleccionarTabTienda('comprar')">Comprar</button>
+        <button id="btnShopTab-vender" class="mini-btn" type="button" onclick="seleccionarTabTienda('vender')">Vender</button>
+        <button id="btnShopTab-apuesta" class="mini-btn" type="button" onclick="seleccionarTabTienda('apuesta')">Apuestas / Regateo</button>
       </div>
       <div id="mercadoModalBody">
         <div id="shopPanel-comprar">
