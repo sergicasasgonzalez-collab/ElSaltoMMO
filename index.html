@@ -586,7 +586,10 @@
   <div id="drawerModal" class="drawer-modal-backdrop hidden" role="dialog" aria-modal="true" onclick="if(event.target===this) toggleDrawerDerecho(null);">
     <div class="drawer-modal-window">
       <div id="panelMochilaDrawer" class="subbox">
-        <div id="mochilaTxt" class="muted"></div>
+        <div class="row" style="justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+          <div id="mochilaTxt" class="muted"></div>
+          <button id="btnAgruparMochila" type="button" class="mini-btn main" onclick="if (window.agruparTodoMochila) window.agruparTodoMochila();">Agrupar iguales</button>
+        </div>
         <div id="listaMochilaDetallada" class="inv-list"></div>
       </div>
       <div id="panelBestiario" class="bestiary-panel hidden">
