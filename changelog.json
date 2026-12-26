@@ -1,38 +1,32 @@
 {
-  "project": "ElSaltoMMO",
   "latest": "V0.53.0",
   "releases": [
     {
       "version": "V0.53.0",
-      "codename": "Questeo y Combate",
-      "date": "2026-12-23",
+      "codename": "Items",
       "status": "actual",
-      "summary": "Seguimiento de misiones en mercado local, notificaciones flotantes sobre combate, cierre de mochila y ajuste exacto del tablón de muralla.",
+      "date": "2026-12-26",
+      "summary": "Pestañas del Mercado restauradas, ocultación temporal de Apuestas / Regateo y actualización del distintivo de versión.",
       "highlights": [
-        "Conexión de compraObjetoTienda() con registrarEventoMision() para contar misiones de mercado local (1/1) y habilitar el cobro.",
-        "Notificaciones flotantes (toasts) de progreso de misión en la esquina inferior derecha con z-index máximo (visibles sobre combate) y duración de 6,8 s.",
-        "Reconstrucción automática del interior de #combatModal y #combatSummaryModal si faltan elementos al abrir el encuentro.",
-        "Cabecera con botón único de Cerrar en la esquina superior derecha de #drawerModal (mochila directa y post-combate).",
-        "Corrección de esTablonMurallaPoblado() para exigir coordenada exacta (1-10, 2-10 y 3-10 en Bosque susurrante vuelven a mostrar «Actuar en este punto»)."
+        "Controles de pestañas añadidos en <code>#mercadoModal</code> (<code>btnShopTab-comprar</code>, <code>btnShopTab-vender</code> y <code>btnShopTab-apuesta</code>) para recuperar el acceso a la venta de objetos.",
+        "Ocultación temporal de la pestaña y el panel <code>#shopPanel-apuesta</code> (<code>hidden</code>, <code>aria-hidden=\"true\"</code>, <code>tabindex=\"-1\"</code>) manteniendo las funciones base listas para rediseñar más adelante.",
+        "Actualización de la etiqueta de versión y enlaces del changelog a <code>V0.53.0 · Items</code>."
       ],
       "files": [
-        "js/quests.js",
-        "js/combat.js",
-        "js/ui.js",
-        "changelog.json",
-        "changelog.html"
+        "index.html",
+        "changelog.html",
+        "changelog.json"
       ]
     },
     {
       "version": "V0.52.1",
       "codename": "Interiores y Mercado",
       "date": "2026-12-22",
-      "status": "anterior",
       "summary": "Reparación quirúrgica de la tarjeta central del Mercado, respaldo de puestos vacíos y unificación visual con el Tablón.",
       "highlights": [
-        "Estructura completa de #mercadoModal con cabecera, botón de cerrar y pestañas de comprar, vender y apuesta/regateo.",
-        "Reglas CSS unificadas (.modal-card, .mercado-window, .modal-header-bar, .mercado-empty-box) para evitar fondos transparentes o solapamientos.",
-        "Funciones abrirMercadoModal() y cerrarMercadoModal() en js/ui.js con respaldo visual de puestos vacíos y exposición global.",
+        "Estructura completa de <code>#mercadoModal</code> con cabecera, botón de cerrar y pestañas de comprar, vender y apuesta/regateo.",
+        "Reglas CSS unificadas (<code>.modal-card</code>, <code>.mercado-window</code>, <code>.modal-header-bar</code>, <code>.mercado-empty-box</code>) para evitar fondos transparentes o solapamientos.",
+        "Funciones <code>abrirMercadoModal()</code> y <code>cerrarMercadoModal()</code> en <code>js/ui.js</code> con respaldo visual de puestos vacíos y exposición global.",
         "Ocultación de botones de cerrar duplicados dentro del modal de Mochila y Equipo."
       ],
       "files": [
@@ -47,13 +41,12 @@
       "version": "V0.52",
       "codename": "Interiores",
       "date": "2026-12-20",
-      "status": "anterior",
       "summary": "Cláusula automática para cargar y sustituir la vista 3D por los interiores de edificios, cantina y mercado.",
       "highlights": [
         "Activación automática de interiores al pisar casillas interiorizables con imagen configurada o por defecto.",
         "Respeto a la salida manual en la coordenada actual y limpieza al cambiar de casilla.",
         "Control de error de carga en la imagen interior y bloqueo de vista interior durante combates.",
-        "Etiquetado oficial de versión y título en V0.52 · Interiores."
+        "Etiquetado oficial de versión y título en <code>V0.52 · Interiores</code>."
       ],
       "files": [
         "js/interiors_manager.js",
@@ -65,7 +58,6 @@
       "version": "V0.51.1",
       "codename": "Estabilización 3D",
       "date": "2026-12-19",
-      "status": "anterior",
       "summary": "Ajustes previos de sincronización entre el gestor de interiores, el visor de Nivel 1 y el mercado.",
       "highlights": [
         "Controles superpuestos para abrir mercado y salir al exterior desde el interior.",
