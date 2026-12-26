@@ -641,7 +641,7 @@
       <div class="row" style="gap:6px; margin-bottom:10px;">
         <button id="btnShopTab-comprar" class="mini-btn active main" type="button" onclick="seleccionarTabTienda('comprar')">Comprar</button>
         <button id="btnShopTab-vender" class="mini-btn" type="button" onclick="seleccionarTabTienda('vender')">Vender</button>
-        <button id="btnShopTab-apuesta" class="mini-btn" type="button" onclick="seleccionarTabTienda('apuesta')">Apuestas / Regateo</button>
+        <button id="btnShopTab-apuesta" class="mini-btn hidden" type="button" onclick="seleccionarTabTienda('apuesta')" aria-hidden="true" tabindex="-1">Apuestas / Regateo</button>
       </div>
       <div id="mercadoModalBody">
         <div id="shopPanel-comprar">
@@ -650,7 +650,7 @@
         <div id="shopPanel-vender" class="hidden">
           <div id="listaTiendaVender" class="shop-list"></div>
         </div>
-        <div id="shopPanel-apuesta" class="hidden">
+        <div id="shopPanel-apuesta" class="hidden" aria-hidden="true">
           <div class="row" style="margin-top:6px;">
             <input id="inpOroComercio" type="number" min="1" value="5" style="width:90px;" />
             <button class="main" type="button" onclick="comerciarOro()">Apostar oro</button>
