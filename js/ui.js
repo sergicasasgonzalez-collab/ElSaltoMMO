@@ -410,11 +410,11 @@ export function pintarMochilaYEquipo() {
   if (mochTxt) {
     mochTxt.textContent = "Objetos en bolsa: " + totalObjsMochila + " · Peso: " + pesoAct + " / " + pesoMax + " kg";
     let bar = document.getElementById("mochilaAccionesBar");
-    if (!bar && mochTxt.parentNode) {
+    if (!bar && panel) {
       bar = document.createElement("div");
       bar.id = "mochilaAccionesBar";
-      bar.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;";
-      mochTxt.parentNode.insertBefore(bar, mochTxt);
+      bar.style.cssText = "position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding:6px 8px;border-radius:8px;background:#0d1422;border:1px solid #2b3f5e;flex-wrap:wrap;";
+      panel.insertBefore(bar, panel.firstChild);
       bar.appendChild(mochTxt);
       const btnAgrupar = document.createElement("button");
       btnAgrupar.type = "button";
@@ -424,6 +424,8 @@ export function pintarMochilaYEquipo() {
       btnAgrupar.title = "Consolida todas las pilas de recursos iguales (madera, etc.)";
       btnAgrupar.onclick = () => agruparTodoMochila();
       bar.appendChild(btnAgrupar);
+    } else if (bar && panel && bar.parentNode !== panel) {
+      panel.insertBefore(bar, panel.firstChild);
     }
     const btnAgrupar = document.getElementById("btnAgruparMochila");
     if (btnAgrupar) {
