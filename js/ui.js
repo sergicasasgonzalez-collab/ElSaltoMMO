@@ -285,10 +285,12 @@ const PAPERDOLL_SLOTS = [
 ];
 
 const TIPO_LABEL_ES = {
-  comercio: "Objeto de Comercio",
-  trofeo: "Objeto decorativo/Trofeo",
+  equipo: "Equipo (10 slots)",
+  comerciable: "Comerciable",
+  comercio: "Comerciable",
   consumible: "Consumible",
-  misc: "Objeto misceláneo"
+  trofeo: "Trofeo / Decorativo",
+  misc: "Trofeo / Decorativo"
 };
 
 function asegurarSlotsEquipoJugador(yo) {
@@ -658,6 +660,33 @@ export function gastarPuntoStat(statKey, cant) {
   guardarPartida();
 }
 
+const MERCADO_CATEGORIAS = [
+  { id: "todas", label: "Todo" },
+  { id: "equipo", label: "Equipo" },
+  { id: "comerciable", label: "Comerciables" },
+  { id: "consumible", label: "Consumibles" },
+  { id: "trofeo", label: "Trofeos / Decorativos" }
+];
+
+function resolverCategoriaMercado(item, meta) {
+  const raw = (item && item.tipo) || (meta && meta.tipo) || "";
+  const t = String(raw || "").trim().toLowerCase();
+  if (["equipo", "comerciable", "consumible", "trofeo"].includes(t)) return t;
+  if (t === "comercio") return "comerciable";
+  if (t === "misc" || t === "decorativo") return "trofeo";
+  const slot = String((item && item.slot) || (meta && meta.slot) || "").trim().toLowerCase();
+  if (slot === "consumible") return "consumible";
+  if (slot === "comercio") return "comerciable";
+  if (slot === "misc" || slot === "trofeo" || slot === "ninguno") return "trofeo";
+  return "equipo";
+}
+
+export function seleccionarCategoriaMercado(catId) {
+  const valid = new Set(MERCADO_CATEGORIAS.map((c) => c.id));
+  state.categoriaMercadoActiva = valid.has(catId) ? catId : "todas";
+  pintarTienda();
+}
+
 export function seleccionarTabTienda(tab) {
   state.tabTiendaActiva = tab;
   ["comprar", "vender", "apuesta"].forEach((t) => {
@@ -675,21 +704,56 @@ export function pintarTienda() {
   const lv = document.getElementById("listaTiendaVender");
   const catEf = obtenerCatalogoEfectivo();
   const stockZona = obtenerStockMercadoZona(yo.zona || "villa");
+  const catActiva = state.categoriaMercadoActiva || "todas";
 
   if (lc) {
     const pesoAct = calcularPesoActualMochila(yo);
     const pesoMax = calcularPesoMaxMochila(yo);
-    const cabeceraPeso = '<div class="muted" style="font-size:11px;margin-bottom:6px;">Mercado de ' + escapeHtml(yo.zona || "villa") + ' · Carga: ' + pesoAct + ' / ' + pesoMax + ' kg</div>';
-    lc.innerHTML = cabeceraPeso + stockZona.map((item, idx) => {
+    const entradasConIdx = stockZona.map((item, idx) => {
       const meta = catEf[item.nombre] || CATALOGO_OBJETOS[item.nombre] || {};
-      const pesoVal = typeof item.peso === "number" ? item.peso : (meta.peso ?? 1);
-      return (
-        '<div class="shop-item">' +
-          '<div><strong>' + escapeHtml(item.nombre) + '</strong><div class="muted" style="font-size:11px;">' + escapeHtml((pesoVal + " kg · ") + (meta.desc || "")) + '</div></div>' +
-          '<div class="row"><span class="price-tag">' + item.precio + ' oro</span><button class="mini-btn main" type="button" onclick="comprarObjetoTienda(' + idx + ')">Comprar</button></div>' +
-        '</div>'
-      );
-    }).join("");
+      const categoria = resolverCategoriaMercado(item, meta);
+      return { item, idx, meta, categoria };
+    });
+
+    const conteos = { todas: entradasConIdx.length, equipo: 0, comerciable: 0, consumible: 0, trofeo: 0 };
+    entradasConIdx.forEach((e) => {
+      conteos[e.categoria] = (conteos[e.categoria] || 0) + 1;
+    });
+
+    const tabsHtml =
+      '<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px;">' +
+        MERCADO_CATEGORIAS.map((c) => {
+          const act = c.id === catActiva ? " active main" : "";
+          const cnt = conteos[c.id] || 0;
+          return '<button type="button" class="mini-btn' + act + '" onclick="seleccionarCategoriaMercado(\'' + c.id + '\')">' +
+            escapeHtml(c.label) + ' (' + cnt + ')' +
+          '</button>';
+        }).join("") +
+      '</div>';
+
+    const filtradas = catActiva === "todas"
+      ? entradasConIdx
+      : entradasConIdx.filter((e) => e.categoria === catActiva);
+
+    const cabeceraPeso = '<div class="muted" style="font-size:11px;margin-bottom:6px;">Mercado de ' + escapeHtml(yo.zona || "villa") + ' · Carga: ' + pesoAct + ' / ' + pesoMax + ' kg</div>';
+    const listaHtml = filtradas.length === 0
+      ? '<div class="muted" style="padding:8px 0;">No hay objetos de esta categoría en el mercado de esta zona.</div>'
+      : filtradas.map(({ item, idx, meta, categoria }) => {
+          const pesoVal = typeof item.peso === "number" ? item.peso : (meta.peso ?? 1);
+          const tipoLabel = TIPO_LABEL_ES[categoria] || categoria;
+          return (
+            '<div class="shop-item">' +
+              '<div>' +
+                '<strong>' + escapeHtml(item.nombre) + '</strong> ' +
+                '<span class="pill" style="font-size:10px;padding:1px 6px;">' + escapeHtml(tipoLabel) + '</span>' +
+                '<div class="muted" style="font-size:11px;">' + escapeHtml((pesoVal + " kg · ") + (meta.desc || "")) + '</div>' +
+              '</div>' +
+              '<div class="row"><span class="price-tag">' + item.precio + ' oro</span><button class="mini-btn main" type="button" onclick="comprarObjetoTienda(' + idx + ')">Comprar</button></div>' +
+            '</div>'
+          );
+        }).join("");
+
+    lc.innerHTML = cabeceraPeso + tabsHtml + listaHtml;
   }
   if (lv) {
     if (!yo.mochila || yo.mochila.length === 0) {
@@ -712,7 +776,7 @@ export function pintarTienda() {
 
 export function comprarObjetoTienda(idx) {
   const stockZona = obtenerStockMercadoZona(state.yo.zona || "villa");
-  const item = stockZona[idx] || TIENDA_STOCK[idx];
+  const item = (typeof idx === "number" && idx >= 0 && stockZona[idx]) ? stockZona[idx] : TIENDA_STOCK[idx];
   const msg = document.getElementById("msgMercadoModal");
   if (!item) return;
   if ((state.yo.oro || 0) < item.precio) {
@@ -980,4 +1044,5 @@ export function pintarTodo() {
 
 if (typeof window !== "undefined") {
   window.usarConsumibleMochila = usarConsumibleMochila;
+  window.seleccionarCategoriaMercado = seleccionarCategoriaMercado;
 }
