@@ -323,9 +323,18 @@ export function montarPanelCatalogoAdmin() {
         ${TIPOS_ITEM.map((t) => `<option value="${t.id}">${t.nombre}</option>`).join("")}
       </select>
       <select id="admItemSlot">${slotsOpts}</select>
-      <input id="admItemPeso" type="number" step="0.1" min="0" value="1.5" placeholder="Peso" style="width:90px;" />
-      <input id="admItemPrecio" type="number" min="0" value="12" placeholder="Compra" style="width:90px;" />
-      <input id="admItemVenta" type="number" min="0" value="6" placeholder="Venta" style="width:90px;" />
+      <label style="font-size:12px;display:inline-flex;flex-direction:column;gap:2px;" title="Peso en kg del objeto">
+        <span>Peso (kg)</span>
+        <input id="admItemPeso" type="number" step="0.1" min="0" value="1.5" placeholder="Peso" style="width:90px;" />
+      </label>
+      <label style="font-size:12px;display:inline-flex;flex-direction:column;gap:2px;" title="Coste en monedas al comprar en el mercado">
+        <span>Compra (oro)</span>
+        <input id="admItemPrecio" type="number" min="0" value="12" placeholder="Compra" style="width:90px;" />
+      </label>
+      <label style="font-size:12px;display:inline-flex;flex-direction:column;gap:2px;" title="Monedas que recibes al vender el objeto">
+        <span>Venta (oro)</span>
+        <input id="admItemVenta" type="number" min="0" value="6" placeholder="Venta" style="width:90px;" />
+      </label>
     </div>
     <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px;">
       <select id="admItemZona">
