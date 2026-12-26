@@ -249,15 +249,22 @@ export function abrirDrawerDerecho(panel) {
       "display:flex;justify-content:space-between;align-items:center;gap:12px;" +
       "padding:0 0 10px 0;margin-bottom:10px;border-bottom:1px solid #2c3e5e;";
     header.innerHTML =
-      '<div style="display:flex;align-items:center;gap:8px;">' +
+      '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
         '<h3 id="drawerModalTitulo" class="accent" style="margin:0;"></h3>' +
         '<span id="drawerModalBadge" class="pill"></span>' +
       '</div>' +
-      '<button type="button" class="mini-btn" onclick="toggleDrawerDerecho(null)">Cerrar</button>';
+      '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+        '<button type="button" id="btnAgruparMochila" class="mini-btn main" title="Consolida todas las pilas de recursos iguales (madera, etc.)" onclick="if (window.agruparTodoMochila) window.agruparTodoMochila();">Agrupar iguales</button>' +
+        '<button type="button" class="mini-btn" onclick="toggleDrawerDerecho(null)">Cerrar</button>' +
+      '</div>';
     win.insertBefore(header, win.firstChild);
   }
   const titAct = document.getElementById("drawerModalTitulo");
   const badgeAct = document.getElementById("drawerModalBadge");
+  const btnAgruparHeader = document.getElementById("btnAgruparMochila");
+  if (btnAgruparHeader) {
+    btnAgruparHeader.classList.toggle("hidden", panel !== "mochila");
+  }
 
   pM.classList.toggle("hidden", panel !== "mochila");
   pB.classList.toggle("hidden", panel !== "bestiario");
@@ -409,25 +416,30 @@ export function pintarMochilaYEquipo() {
   const totalObjsMochila = (yo.mochila || []).reduce((acc, it) => acc + cantidadEntradaMochila(it), 0);
   if (mochTxt) {
     mochTxt.textContent = "Objetos en bolsa: " + totalObjsMochila + " · Peso: " + pesoAct + " / " + pesoMax + " kg";
-    let bar = document.getElementById("mochilaAccionesBar");
-    if (!bar && panel) {
-      bar = document.createElement("div");
-      bar.id = "mochilaAccionesBar";
-      bar.style.cssText = "position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding:6px 8px;border-radius:8px;background:#0d1422;border:1px solid #2b3f5e;flex-wrap:wrap;";
-      panel.insertBefore(bar, panel.firstChild);
-      bar.appendChild(mochTxt);
-      const btnAgrupar = document.createElement("button");
-      btnAgrupar.type = "button";
-      btnAgrupar.id = "btnAgruparMochila";
-      btnAgrupar.className = "mini-btn main";
-      btnAgrupar.textContent = "Agrupar iguales";
-      btnAgrupar.title = "Consolida todas las pilas de recursos iguales (madera, etc.)";
-      btnAgrupar.onclick = () => agruparTodoMochila();
-      bar.appendChild(btnAgrupar);
-    } else if (bar && panel && bar.parentNode !== panel) {
-      panel.insertBefore(bar, panel.firstChild);
+    const header = document.getElementById("drawerModalHeader");
+    let btnAgrupar = document.getElementById("btnAgruparMochila");
+    if (header) {
+      if (!btnAgrupar) {
+        btnAgrupar = document.createElement("button");
+        btnAgrupar.type = "button";
+        btnAgrupar.id = "btnAgruparMochila";
+        btnAgrupar.className = "mini-btn main";
+        btnAgrupar.textContent = "Agrupar iguales";
+        btnAgrupar.title = "Consolida todas las pilas de recursos iguales (madera, etc.)";
+        btnAgrupar.onclick = () => agruparTodoMochila();
+      }
+      const cerrarBtn = header.querySelector('button[onclick*="toggleDrawerDerecho(null)"]');
+      if (cerrarBtn && btnAgrupar.parentNode !== header) {
+        header.insertBefore(btnAgrupar, cerrarBtn);
+      } else if (cerrarBtn && btnAgrupar.nextSibling !== cerrarBtn) {
+        header.insertBefore(btnAgrupar, cerrarBtn);
+      }
+      btnAgrupar.classList.toggle("hidden", state.drawerDerechoActivo !== "mochila");
     }
-    const btnAgrupar = document.getElementById("btnAgruparMochila");
+    const bar = document.getElementById("mochilaAccionesBar");
+    if (bar && bar.parentNode) {
+      bar.parentNode.removeChild(bar);
+    }
     if (btnAgrupar) {
       const counts = new Map();
       let hayDuplicados = false;
