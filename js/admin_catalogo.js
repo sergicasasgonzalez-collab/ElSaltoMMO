@@ -153,6 +153,12 @@ export function obtenerStockMercadoZona(zId = "villa") {
   return lista;
 }
 
+export function esSlotEquipable(slotOrTipo) {
+  const s = String(slotOrTipo || "").trim().toLowerCase();
+  if (!s) return true;
+  return !["misc", "consumible", "comercio", "trofeo", "mision", "quest"].includes(s);
+}
+
 export function calcularPesoMaxMochila(jugador = state.yo) {
   normalizarFichaJugador();
   const yo = jugador || state.yo;
@@ -320,7 +326,7 @@ export function refrescarListaCatalogoAdmin() {
     const zTxt = (it.zonas || ["todas"]).join(", ");
     const tag = it.esCustom ? " [Custom]" : "";
     const btnDel = it.esCustom
-      ? `<button type="button" class="mini-btn" onclick="adminBorrarCatalogoCustom('${k.replace(/'/g, "\\'")}')">Borrar</button>`
+      ? `<button type="button" class="mini-btn" onclick="adminBorrarCatalogoCustom('${k.replace(/'/g, "\'")}')">Borrar</button>`
       : "";
     return `<div class="inv-item"><div><strong>${k}</strong>${tag} <span class="muted">(${it.slot} · ${it.peso} kg · ${it.precioCompra} oro · Zonas: ${zTxt})</span></div><div>${btnDel}</div></div>`;
   }).join("");
