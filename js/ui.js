@@ -469,11 +469,11 @@ export function pintarMochilaYEquipo() {
           ? (' draggable="true"' +
               ' data-inv-idx="' + idx + '"' +
               ' data-inv-nombre="' + escapeHtml(nombre.toLowerCase()) + '"' +
-              ' ondragstart="event.dataTransfer.setData('text/plain', '' + idx + ''); event.dataTransfer.effectAllowed = 'move'; this.classList.add('dragging');"' +
-              ' ondragend="this.classList.remove('dragging'); document.querySelectorAll('.inv-item.drag-over').forEach(el=>el.classList.remove('drag-over'));"' +
-              ' ondragover="const srcIdx = Number(event.dataTransfer.getData('text/plain')); if (srcIdx !== ' + idx + ') { event.preventDefault(); this.classList.add('drag-over'); }"' +
+              ' ondragstart="window.__dragInvIdx=' + idx + ';event.dataTransfer.setData('text/plain','' + idx + '');event.dataTransfer.effectAllowed='move';this.classList.add('dragging');"' +
+              ' ondragend="window.__dragInvIdx=null;this.classList.remove('dragging');document.querySelectorAll('.inv-item.drag-over').forEach(el=>el.classList.remove('drag-over'));"' +
+              ' ondragover="const srcIdx=Number(window.__dragInvIdx??event.dataTransfer.getData('text/plain'));if(!Number.isNaN(srcIdx)&&srcIdx!==' + idx + '){event.preventDefault();this.classList.add('drag-over');}"' +
               ' ondragleave="this.classList.remove('drag-over');"' +
-              ' ondrop="event.preventDefault(); this.classList.remove('drag-over'); const srcIdx = Number(event.dataTransfer.getData('text/plain')); agruparItemsMochila(srcIdx, ' + idx + ');"' +
+              ' ondrop="event.preventDefault();this.classList.remove('drag-over');const srcIdx=Number(window.__dragInvIdx??event.dataTransfer.getData('text/plain'));window.__dragInvIdx=null;agruparItemsMochila(srcIdx,' + idx + ');"' +
               ' title="Arrastra sobre otro ' + escapeHtml(nombre) + ' para agrupar"')
           : '';
         return (
@@ -534,11 +534,9 @@ export function agruparItemsMochila(idxOrigen, idxDestino) {
     pesoUnit
   };
 
-  // Reemplazar destino y eliminar origen manteniendo índices válidos
-  const firstIdx = Math.min(iOrig, iDest);
-  const secondIdx = Math.max(iOrig, iDest);
-  yo.mochila[iDest] = nuevoStack;
   yo.mochila.splice(iOrig, 1);
+  const destFinal = iOrig < iDest ? iDest - 1 : iDest;
+  yo.mochila[destFinal] = nuevoStack;
 
   logMensaje("Mochila", "Agrupaste <strong>" + escapeHtml(nombreFinal) + "</strong> (x" + nuevoStack.cantidad + ").");
   pintarTodo();
