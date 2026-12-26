@@ -466,15 +466,15 @@ export function pintarMochilaYEquipo() {
               ? '<span class="muted" style="font-size:11px;">No equipable</span>'
               : '<button class="mini-btn main" type="button" onclick="equiparObjeto(' + idx + ')">Equipar</button>');
         const dragAttrs = esStack
-          ? (' draggable="true"' +
-              ' data-inv-idx="' + idx + '"' +
-              ' data-inv-nombre="' + escapeHtml(nombre.toLowerCase()) + '"' +
-              ' ondragstart="window.__dragInvIdx=' + idx + ';event.dataTransfer.setData('text/plain','' + idx + '');event.dataTransfer.effectAllowed='move';this.classList.add('dragging');"' +
-              ' ondragend="window.__dragInvIdx=null;this.classList.remove('dragging');document.querySelectorAll('.inv-item.drag-over').forEach(el=>el.classList.remove('drag-over'));"' +
-              ' ondragover="const srcIdx=Number(window.__dragInvIdx??event.dataTransfer.getData('text/plain'));if(!Number.isNaN(srcIdx)&&srcIdx!==' + idx + '){event.preventDefault();this.classList.add('drag-over');}"' +
-              ' ondragleave="this.classList.remove('drag-over');"' +
-              ' ondrop="event.preventDefault();this.classList.remove('drag-over');const srcIdx=Number(window.__dragInvIdx??event.dataTransfer.getData('text/plain'));window.__dragInvIdx=null;agruparItemsMochila(srcIdx,' + idx + ');"' +
-              ' title="Arrastra sobre otro ' + escapeHtml(nombre) + ' para agrupar"')
+          ? (' draggable="true"'
+              + ' data-inv-idx="' + idx + '"'
+              + ' data-inv-nombre="' + escapeHtml(nombre.toLowerCase()) + '"'
+              + ' ondragstart="window.__dragInvIdx=' + idx + ';event.dataTransfer.setData(\'text/plain\',\'' + idx + '\');event.dataTransfer.effectAllowed=\'move\';this.classList.add(\'dragging\');"'
+              + ' ondragend="window.__dragInvIdx=null;this.classList.remove(\'dragging\');document.querySelectorAll(\'.inv-item.drag-over\').forEach(function(el){el.classList.remove(\'drag-over\');});"'
+              + ' ondragover="var srcIdx=Number(window.__dragInvIdx!=null?window.__dragInvIdx:event.dataTransfer.getData(\'text/plain\'));if(!isNaN(srcIdx)&&srcIdx!==' + idx + '){event.preventDefault();this.classList.add(\'drag-over\');}"'
+              + ' ondragleave="this.classList.remove(\'drag-over\');"'
+              + ' ondrop="event.preventDefault();this.classList.remove(\'drag-over\');var srcIdx=Number(window.__dragInvIdx!=null?window.__dragInvIdx:event.dataTransfer.getData(\'text/plain\'));window.__dragInvIdx=null;agruparItemsMochila(srcIdx,' + idx + ');"'
+              + ' title="Arrastra sobre otro ' + escapeHtml(nombre) + ' para agrupar"')
           : '';
         return (
           '<div class="inv-item"' + dragAttrs + '>' +
