@@ -1,0 +1,724 @@
+import { ZONAS } from "./data.js";
+import {
+  calcularVidaMaxima,
+  esPerfilAdminAutorizado,
+  state
+} from "./state.js";
+import {
+  guardarEdicionesMapa,
+  guardarEnemigosMundoDb,
+  guardarPartida,
+  sincronizarArteDesdeEdiciones
+} from "./db.js";
+import {
+  esCasaEntrable,
+  puertaDeCasa,
+  tipoCasilla
+} from "./combat.js";
+import {
+  montarPanelCatalogoAdmin,
+  refrescarListaCatalogoAdmin
+} from "./admin_catalogo.js";
+
+let _ultimoKeyCargadoAdmin = "";
+
+function escapeHtmlAdmin(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function setMsgAdmin(texto) {
+  const msg = document.getElementById("msgMaster");
+  if (msg) msg.textContent = texto;
+}
+
+function setValorInput(id, valor) {
+  const el = document.getElementById(id);
+  if (el) el.value = valor;
+}
+
+function asegurarControlTablonCasilla() {
+  let chk = document.getElementById("chkTablonMisiones");
+  let sel = document.getElementById("selTablonModo");
+  if (chk && sel) return { chk, sel };
+
+  const chkEntrable = asegurarControlCasaEntrable();
+  const panel = document.getElementById("panelMaster");
+  const host = (chkEntrable && chkEntrable.parentElement) || panel;
+  if (!host) return null;
+
+  const wrap = document.createElement("div");
+  wrap.id = "wrapTablonMisionesAdmin";
+  wrap.style.display = "inline-flex";
+  wrap.style.alignItems = "center";
+  wrap.style.gap = "6px";
+  wrap.style.marginLeft = "8px";
+
+  const lbl = document.createElement("label");
+  lbl.className = "inline-check";
+  lbl.style.display = "inline-flex";
+  lbl.style.alignItems = "center";
+  lbl.style.gap = "4px";
+
+  chk = document.createElement("input");
+  chk.type = "checkbox";
+  chk.id = "chkTablonMisiones";
+
+  lbl.appendChild(chk);
+  lbl.appendChild(document.createTextNode("Tablón misiones"));
+
+  sel = document.createElement("select");
+  sel.id = "selTablonModo";
+  sel.innerHTML =
+    '<option value="interior_gremio">Gremio (interior)</option>' +
+    '<option value="muralla_exterior">Muralla (exterior)</option>';
+  sel.disabled = true;
+
+  chk.addEventListener("change", () => {
+    sel.disabled = !chk.checked;
+  });
+
+  wrap.appendChild(lbl);
+  wrap.appendChild(sel);
+  host.appendChild(wrap);
+  return { chk, sel };
+}
+
+function asegurarControlCasaEntrable() {
+  let chk = document.getElementById("chkCasaEntrable");
+  if (chk) return chk;
+  const puertaEl = document.getElementById("selPuertaCasa");
+  const panel = document.getElementById("panelMaster");
+  const host = (puertaEl && puertaEl.parentElement) || panel;
+  if (!host) return null;
+
+  const lbl = document.createElement("label");
+  lbl.className = "inline-check";
+  lbl.style.display = "inline-flex";
+  lbl.style.alignItems = "center";
+  lbl.style.gap = "6px";
+  lbl.style.marginLeft = "8px";
+
+  chk = document.createElement("input");
+  chk.type = "checkbox";
+  chk.id = "chkCasaEntrable";
+  chk.checked = true;
+
+  lbl.appendChild(chk);
+  lbl.appendChild(document.createTextNode("Casa abierta (entrable)"));
+
+  if (puertaEl && puertaEl.parentElement === host && puertaEl.nextSibling) {
+    host.insertBefore(lbl, puertaEl.nextSibling);
+  } else {
+    host.appendChild(lbl);
+  }
+  return chk;
+}
+
+function asegurarControlesCaras3DAdmin() {
+  let box = document.getElementById("wrapCaras3DAdmin");
+  if (box) return box;
+
+  const inpInt = document.getElementById("inpImgInterior");
+  const panel = document.getElementById("panelMaster");
+  const host = (inpInt && inpInt.parentElement) || panel;
+  if (!host) return null;
+
+  box = document.createElement("div");
+  box.id = "wrapCaras3DAdmin";
+  box.style.display = "none";
+  box.style.flexWrap = "wrap";
+  box.style.gap = "6px";
+  box.style.marginTop = "6px";
+  box.style.padding = "6px 8px";
+  box.style.border = "1px dashed rgba(148,163,184,0.45)";
+  box.style.borderRadius = "6px";
+
+  const campos = [
+    { id: "inpCaraTrasera3D", ph: "Trasera 3D (img/...)" },
+    { id: "inpCaraIzq3D", ph: "Lateral izq. 3D (img/...)" },
+    { id: "inpCaraDer3D", ph: "Lateral der. 3D (img/...)" },
+    { id: "inpCaraTejado3D", ph: "Tejado 3D (img/...)" }
+  ];
+
+  campos.forEach((c) => {
+    const inp = document.createElement("input");
+    inp.type = "text";
+    inp.id = c.id;
+    inp.placeholder = c.ph;
+    inp.style.flex = "1 1 160px";
+    inp.style.minWidth = "140px";
+    box.appendChild(inp);
+  });
+
+  if (inpInt && inpInt.parentElement === host && inpInt.nextSibling) {
+    host.insertBefore(box, inpInt.nextSibling);
+  } else {
+    host.appendChild(box);
+  }
+  return box;
+}
+
+function setCheckedInput(id, checked) {
+  const el = id === "chkCasaEntrable" ? asegurarControlCasaEntrable() : document.getElementById(id);
+  if (el) el.checked = Boolean(checked);
+}
+
+function tipoInternoABrocha(t) {
+  if (t === "path") return "camino";
+  if (t === "cantina") return "casa";
+  if (t === "wall") return "muro";
+  if (t === "portal") return "portal";
+  if (t === "tree") return "bosque";
+  if (t === "stone") return "piedra";
+  if (t === "sand") return "duna";
+  return "hierba";
+}
+
+function normalizarCoord(val) {
+  const n = parseInt(val, 10);
+  if (Number.isNaN(n)) return 0;
+  return Math.max(0, Math.min(19, n));
+}
+
+function forzarRepintadoMundo(srcConcreto) {
+  state._mapaRev = (state._mapaRev || 0) + 1;
+  state._mapaUltSubidaTs = Date.now();
+  sincronizarArteDesdeEdiciones();
+
+  if (typeof window.invalidarCacheFachadas3D === "function") {
+    try {
+      window.invalidarCacheFachadas3D(srcConcreto || "");
+    } catch (e) {
+      window.invalidarCacheFachadas3D();
+    }
+  }
+  if (typeof window.pintarTodo === "function") {
+    window.pintarTodo();
+  }
+}
+
+export function cargarCasillaActualEnEditor(x, y, forzar) {
+  const yo = state.yo || { zona: "villa", x: 10, y: 10 };
+  const zona = yo.zona || "villa";
+  const cx = normalizarCoord(x !== undefined ? x : yo.x);
+  const cy = normalizarCoord(y !== undefined ? y : yo.y);
+  const key = zona + ":" + cx + "," + cy;
+
+  if (!forzar && key === _ultimoKeyCargadoAdmin) return;
+  _ultimoKeyCargadoAdmin = key;
+
+  const ed = (state.EDICIONES_MAPA && state.EDICIONES_MAPA[key]) || null;
+  const punt = (state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[key]) || null;
+
+  const tipoInterno = tipoCasilla(zona, cx, cy);
+  const tipoActual = (ed && ed.tipo) ? ed.tipo : tipoInternoABrocha(tipoInterno);
+  const puertaActual = (ed && ed.puerta) ? ed.puerta : puertaDeCasa(zona, cx, cy);
+  const tituloActual = (ed && ed.titulo) || (punt && punt.titulo) || "";
+  const srcActual = (ed && ed.src) || (punt && punt.src) || "";
+  const interiorActual = (ed && ed.interiorSrc) || (punt && punt.interiorSrc) || "";
+  const entrableActual = ed && typeof ed.entrable === "boolean"
+    ? ed.entrable
+    : (tipoInterno === "cantina" ? esCasaEntrable(zona, cx, cy) : Boolean(interiorActual));
+
+  setValorInput("selBrocha", tipoActual);
+  setValorInput("selPuertaCasa", puertaActual || "sur");
+  setCheckedInput("chkCasaEntrable", entrableActual);
+  const ctrlTablon = asegurarControlTablonCasilla();
+  if (ctrlTablon) {
+    const esTablon = Boolean(ed && ed.esTablon);
+    ctrlTablon.chk.checked = esTablon;
+    ctrlTablon.sel.value = (ed && ed.tablonModo) || "interior_gremio";
+    ctrlTablon.sel.disabled = !esTablon;
+  }
+  setValorInput("inpTituloCasilla", tituloActual);
+  setValorInput("inpImgCasilla", srcActual);
+  setValorInput("inpImgInterior", interiorActual);
+  asegurarControlesCaras3DAdmin();
+  const caras = (ed && ed.caras3D) || (punt && punt.caras3D) || {};
+  setValorInput("inpCaraTrasera3D", caras.trasera || caras.atras || "");
+  setValorInput("inpCaraIzq3D", caras.izq || caras.izquierda || "");
+  setValorInput("inpCaraDer3D", caras.der || caras.derecha || "");
+  setValorInput("inpCaraTejado3D", caras.tejado || "");
+  setValorInput("inpAdminX", String(cx));
+  setValorInput("inpAdminY", String(cy));
+
+  const fileInp = document.getElementById("inpArchivoFachada");
+  if (fileInp) fileInp.value = "";
+  const fileIntInp = document.getElementById("inpArchivoInterior");
+  if (fileIntInp) fileIntInp.value = "";
+
+  sincronizarBrocha();
+  previsualizarImgAdmin();
+  previsualizarImgInteriorAdmin();
+}
+
+export function refrescarEditorCasillaActiva(forzar) {
+  if (!state.esMasterActivo || !state.yo) return;
+  asegurarControlCasaEntrable();
+  asegurarControlTablonCasilla();
+  cargarCasillaActualEnEditor(state.yo.x, state.yo.y, Boolean(forzar));
+}
+
+export function actualizarUiMaster() {
+  const btnM = document.getElementById("btnModoMaster");
+  const panelM = document.getElementById("panelMaster");
+  const lblP = document.getElementById("lblPintarEstado");
+  const autorizado = esPerfilAdminAutorizado();
+
+  if (!autorizado && state.esMasterActivo) {
+    state.esMasterActivo = false;
+    state.pintarAlClicActivo = false;
+  }
+  if (btnM) {
+    btnM.classList.toggle("hidden", !autorizado);
+    btnM.textContent = state.esMasterActivo ? "Master: ON" : "Master: OFF";
+    btnM.classList.toggle("master-badge", state.esMasterActivo);
+  }
+  if (panelM) panelM.classList.toggle("hidden", !autorizado || !state.esMasterActivo);
+  if (lblP) lblP.textContent = state.pintarAlClicActivo ? "ON" : "OFF";
+
+  if (autorizado && state.esMasterActivo && state.yo) {
+    asegurarControlCasaEntrable();
+    asegurarControlTablonCasilla();
+    montarPanelCatalogoAdmin();
+    refrescarListaCatalogoAdmin();
+    cargarCasillaActualEnEditor(state.yo.x, state.yo.y, false);
+  }
+}
+
+export function toggleModoMaster() {
+  if (!esPerfilAdminAutorizado()) {
+    state.esMasterActivo = false;
+    state.pintarAlClicActivo = false;
+    actualizarUiMaster();
+    if (typeof window.logMensaje === "function") {
+      window.logMensaje("Acceso", "El panel de administrador solo está disponible para el perfil «Admin».");
+    }
+    return;
+  }
+  state.esMasterActivo = !state.esMasterActivo;
+  if (!state.esMasterActivo) state.pintarAlClicActivo = false;
+  actualizarUiMaster();
+
+  if (state.esMasterActivo) {
+    asegurarControlCasaEntrable();
+    asegurarControlTablonCasilla();
+    montarPanelCatalogoAdmin();
+    refrescarListaCatalogoAdmin();
+    cargarCasillaActualEnEditor(state.yo.x, state.yo.y, true);
+    actualizarListaEnemigosAdmin();
+    setMsgAdmin("Modo Master activado: campos cargados con la casilla actual.");
+  } else {
+    setMsgAdmin("");
+  }
+}
+
+export function toggleModoPintar() {
+  if (!state.esMasterActivo) return;
+  state.pintarAlClicActivo = !state.pintarAlClicActivo;
+  actualizarUiMaster();
+  setMsgAdmin(
+    state.pintarAlClicActivo
+      ? "Pintar al clic ACTIVO: pulsa una casilla del mapa 20x20."
+      : "Pintar al clic desactivado."
+  );
+}
+
+export function sincronizarBrocha() {
+  const b = document.getElementById("selBrocha");
+  const p = document.getElementById("selPuertaCasa");
+  const chkEntrable = asegurarControlCasaEntrable();
+  const esCasa = Boolean(b && b.value === "casa");
+  const esMuro = Boolean(b && b.value === "muro");
+  if (p) p.disabled = !(esCasa || esMuro);
+  if (chkEntrable) chkEntrable.disabled = !esCasa;
+  const boxCaras = asegurarControlesCaras3DAdmin();
+  if (boxCaras) boxCaras.style.display = esCasa ? "flex" : "none";
+}
+
+export function previsualizarImgAdmin() {
+  const inp = document.getElementById("inpImgCasilla");
+  const prev = document.getElementById("prevImgAdmin");
+  if (!inp || !prev) return;
+  const val = inp.value.trim();
+  if (!val) {
+    prev.removeAttribute("src");
+    prev.classList.add("hidden");
+    return;
+  }
+  prev.src = val;
+  prev.classList.remove("hidden");
+}
+
+export function previsualizarImgInteriorAdmin() {
+  const inp = document.getElementById("inpImgInterior");
+  const prev = document.getElementById("prevImgInteriorAdmin");
+  if (!inp || !prev) return;
+  const val = inp.value.trim();
+  if (!val) {
+    prev.removeAttribute("src");
+    prev.classList.add("hidden");
+    return;
+  }
+  prev.src = val;
+  prev.classList.remove("hidden");
+}
+
+export function cargarArchivoInteriorAdmin(input) {
+  const file = input && input.files && input.files[0];
+  const inp = document.getElementById("inpImgInterior");
+  if (!file || !inp) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    const dataUrl = String(reader.result || "");
+    if (dataUrl.length > 350000) {
+      setMsgAdmin("Aviso: la imagen interior en base64 es muy pesada; mejor usa una ruta img/archivo.jpg.");
+    } else {
+      setMsgAdmin("Imagen interior cargada («" + file.name + "»). Pulsa «Aplicar en casilla actual».");
+    }
+    inp.value = dataUrl;
+    previsualizarImgInteriorAdmin();
+  };
+  reader.readAsDataURL(file);
+}
+
+export function cargarArchivoFachadaAdmin(input) {
+  const file = input && input.files && input.files[0];
+  const inp = document.getElementById("inpImgCasilla");
+  if (!file || !inp) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    const dataUrl = String(reader.result || "");
+    if (dataUrl.length > 350000) {
+      setMsgAdmin("Aviso: la imagen en base64 es muy pesada; mejor usa una ruta img/archivo.jpg.");
+    } else {
+      setMsgAdmin("Imagen cargada («" + file.name + "»). Pulsa «Aplicar en casilla actual».");
+    }
+    inp.value = dataUrl;
+    previsualizarImgAdmin();
+  };
+  reader.readAsDataURL(file);
+}
+
+export function aplicarBrochaCasilla(x, y) {
+  const yo = state.yo || { zona: "villa", x: 10, y: 10 };
+  const cx = normalizarCoord(x !== undefined ? x : yo.x);
+  const cy = normalizarCoord(y !== undefined ? y : yo.y);
+  const key = (yo.zona || "villa") + ":" + cx + "," + cy;
+
+  const brocha = (document.getElementById("selBrocha") || {}).value || "camino";
+  const puerta = (document.getElementById("selPuertaCasa") || {}).value || "sur";
+  const chkEntrable = asegurarControlCasaEntrable();
+  const entrable = chkEntrable ? Boolean(chkEntrable.checked) : true;
+  const tituloVal = ((document.getElementById("inpTituloCasilla") || {}).value || "").trim();
+  const srcVal = ((document.getElementById("inpImgCasilla") || {}).value || "").trim();
+  const interiorVal = ((document.getElementById("inpImgInterior") || {}).value || "").trim();
+
+  if (!state.EDICIONES_MAPA || typeof state.EDICIONES_MAPA !== "object") {
+    state.EDICIONES_MAPA = {};
+  }
+  if (!state.IMAGENES_PUNTUALES || typeof state.IMAGENES_PUNTUALES !== "object") {
+    state.IMAGENES_PUNTUALES = {};
+  }
+
+  if (brocha === "auto") {
+    delete state.EDICIONES_MAPA[key];
+    delete state.IMAGENES_PUNTUALES[key];
+    guardarEdicionesMapa(true);
+    _ultimoKeyCargadoAdmin = "";
+    forzarRepintadoMundo("");
+    setMsgAdmin("Edición borrada en (" + cx + ", " + cy + ").");
+    return;
+  }
+
+  const ed = { tipo: brocha };
+  if (brocha === "casa") {
+    ed.puerta = puerta;
+    ed.entrable = entrable;
+  } else if (brocha === "muro" && srcVal) {
+    ed.puerta = puerta;
+  }
+  const ctrlTablonSave = asegurarControlTablonCasilla();
+  if (ctrlTablonSave && ctrlTablonSave.chk.checked) {
+    ed.esTablon = true;
+    ed.tablonModo = ctrlTablonSave.sel.value || "interior_gremio";
+  }
+  if (tituloVal) ed.titulo = tituloVal;
+  if (srcVal) ed.src = srcVal;
+  if (interiorVal) ed.interiorSrc = interiorVal;
+
+  let caras3D = null;
+  if (brocha === "casa") {
+    const trasera3D = ((document.getElementById("inpCaraTrasera3D") || {}).value || "").trim();
+    const izq3D = ((document.getElementById("inpCaraIzq3D") || {}).value || "").trim();
+    const der3D = ((document.getElementById("inpCaraDer3D") || {}).value || "").trim();
+    const tejado3D = ((document.getElementById("inpCaraTejado3D") || {}).value || "").trim();
+    const tmp = {};
+    if (srcVal) tmp.frente = srcVal;
+    if (trasera3D) tmp.trasera = trasera3D;
+    if (izq3D) tmp.izq = izq3D;
+    if (der3D) tmp.der = der3D;
+    if (tejado3D) tmp.tejado = tejado3D;
+    if (trasera3D || izq3D || der3D || tejado3D) {
+      caras3D = tmp;
+      ed.caras3D = tmp;
+    }
+  }
+
+  state.EDICIONES_MAPA[key] = ed;
+  if (tituloVal || srcVal || interiorVal || caras3D) {
+    const puntObj = {
+      titulo: tituloVal || ("Casilla " + key),
+      src: srcVal,
+      interiorSrc: interiorVal
+    };
+    if (caras3D) puntObj.caras3D = caras3D;
+    state.IMAGENES_PUNTUALES[key] = puntObj;
+  } else {
+    delete state.IMAGENES_PUNTUALES[key];
+  }
+
+  guardarEdicionesMapa(true);
+  _ultimoKeyCargadoAdmin = key;
+  forzarRepintadoMundo(srcVal);
+  const estadoPuertaTxt = brocha === "casa" ? (entrable ? " · abierta" : " · cerrada") : "";
+  setMsgAdmin("Guardado en " + key + " (" + brocha + estadoPuertaTxt + (tituloVal ? " · " + tituloVal : "") + (interiorVal ? " · con interior" : "") + ").");
+}
+
+export function aplicarImagenFachadaEnCasillaActual(rutaImagen, tituloOpcional) {
+  const bEl = document.getElementById("selBrocha");
+  const tEl = document.getElementById("inpTituloCasilla");
+  const iEl = document.getElementById("inpImgCasilla");
+  if (bEl) bEl.value = "casa";
+  if (typeof tituloOpcional === "string" && tEl) tEl.value = tituloOpcional;
+  if (typeof rutaImagen === "string" && rutaImagen.trim() && iEl) iEl.value = rutaImagen.trim();
+  sincronizarBrocha();
+  previsualizarImgAdmin();
+  previsualizarImgInteriorAdmin();
+  aplicarBrochaCasilla(state.yo.x, state.yo.y);
+}
+
+export function usarRutaCasa001EnCasillaActual() {
+  aplicarImagenFachadaEnCasillaActual("img/casa001.jpg", "Cantina del elfito (casa001)");
+}
+
+export function adminSaltarACoordenadas() {
+  const x = normalizarCoord((document.getElementById("inpAdminX") || {}).value);
+  const y = normalizarCoord((document.getElementById("inpAdminY") || {}).value);
+  state.yo.x = x;
+  state.yo.y = y;
+  _ultimoKeyCargadoAdmin = "";
+  if (typeof window.pintarTodo === "function") window.pintarTodo();
+  cargarCasillaActualEnEditor(x, y, true);
+  guardarPartida();
+  setMsgAdmin("Salto directo a (" + x + ", " + y + ").");
+}
+
+export function adminEditarCoordenadasDirecto() {
+  const x = normalizarCoord((document.getElementById("inpAdminX") || {}).value);
+  const y = normalizarCoord((document.getElementById("inpAdminY") || {}).value);
+  aplicarBrochaCasilla(x, y);
+}
+
+export function subirMapaLocalANube() {
+  guardarEdicionesMapa(true);
+}
+
+export function exportarEdicionesMapa() {
+  const out = document.getElementById("outJsonMapa");
+  if (!out) return;
+  out.textContent = JSON.stringify(state.EDICIONES_MAPA, null, 2);
+  out.classList.toggle("hidden");
+}
+
+export function importarJsonMapaANube() {
+  const inp = document.getElementById("inpImportarJsonMapa");
+  if (!inp || !inp.value.trim()) {
+    setMsgAdmin("Pega primero el JSON del mapa.");
+    return;
+  }
+  try {
+    const parsed = JSON.parse(inp.value.trim());
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("Formato inválido");
+    }
+    state.EDICIONES_MAPA = parsed;
+    guardarEdicionesMapa(true);
+    _ultimoKeyCargadoAdmin = "";
+    forzarRepintadoMundo("");
+    inp.value = "";
+    setMsgAdmin("JSON del mapa importado y guardado.");
+  } catch (e) {
+    setMsgAdmin("JSON no válido: " + e.message);
+  }
+}
+
+export function limpiarEdicionesZonaActual() {
+  const pref = state.yo.zona + ":";
+  Object.keys(state.EDICIONES_MAPA || {}).forEach((k) => {
+    if (k.indexOf(pref) === 0) {
+      delete state.EDICIONES_MAPA[k];
+      delete state.IMAGENES_PUNTUALES[k];
+    }
+  });
+  guardarEdicionesMapa(true);
+  _ultimoKeyCargadoAdmin = "";
+  forzarRepintadoMundo("");
+  setMsgAdmin("Ediciones de la zona «" + state.yo.zona + "» eliminadas.");
+}
+
+export function actualizarListaEnemigosAdmin() {
+  const zEl = document.getElementById("selEnemigoZona");
+  const sel = document.getElementById("selEnemigoExistente");
+  if (!zEl || !sel) return;
+  const zId = zEl.value || "bosque";
+  const lista = Array.isArray(state.ENEMIGOS_POR_ZONA[zId]) ? state.ENEMIGOS_POR_ZONA[zId] : [];
+  let html = '<option value="__nuevo__">+ Nuevo enemigo...</option>';
+  lista.forEach((en) => {
+    html += '<option value="' + escapeHtmlAdmin(en.id) + '">' + escapeHtmlAdmin(en.nombre) + ' (' + escapeHtmlAdmin(en.elemento) + ')</option>';
+  });
+  sel.innerHTML = html;
+}
+
+export function cargarEnemigoEnEditor() {
+  const zEl = document.getElementById("selEnemigoZona");
+  const sel = document.getElementById("selEnemigoExistente");
+  if (!zEl || !sel) return;
+  const zId = zEl.value || "bosque";
+  const idSel = sel.value;
+  if (idSel === "__nuevo__") {
+    actualizarListaEnemigosAdmin();
+    setValorInput("inpEnemigoNombre", "");
+    setValorInput("inpEnemigoHp", "16");
+    setValorInput("inpEnemigoAtq", "6");
+    setValorInput("inpEnemigoXp", "14");
+    setValorInput("inpEnemigoOro", "5");
+    setValorInput("inpEnemigoProb", "55");
+    setValorInput("inpEnemigoDrop", "");
+    setValorInput("inpEnemigoResBonus", "2");
+    return;
+  }
+  const lista = Array.isArray(state.ENEMIGOS_POR_ZONA[zId]) ? state.ENEMIGOS_POR_ZONA[zId] : [];
+  const en = lista.find((x) => x.id === idSel);
+  if (!en) return;
+  setValorInput("inpEnemigoNombre", en.nombre || "");
+  setValorInput("selEnemigoElemento", en.elemento || "fuego");
+  setValorInput("inpEnemigoHp", String(en.hpBase || 16));
+  setValorInput("inpEnemigoAtq", String(en.ataqueBase || 6));
+  setValorInput("inpEnemigoXp", String(en.xpBase || 14));
+  setValorInput("inpEnemigoOro", String(en.oroBase || 5));
+  setValorInput("inpEnemigoProb", String(Math.round((en.probBase || 0.55) * 100)));
+  setValorInput("inpEnemigoDrop", en.dropGarantizadoOProb || "");
+  const dMeta = en.dropGarantizadoOProb ? state.DROPS_ABSORBIBLES[en.dropGarantizadoOProb] : null;
+  setValorInput("inpEnemigoResBonus", String((dMeta && dMeta.resistenciaBonus) || 2));
+}
+
+export function guardarEnemigoDesdeAdmin() {
+  const zId = (document.getElementById("selEnemigoZona") || {}).value || "bosque";
+  const idSel = (document.getElementById("selEnemigoExistente") || {}).value || "__nuevo__";
+  const nombre = ((document.getElementById("inpEnemigoNombre") || {}).value || "").trim();
+  const elemento = (document.getElementById("selEnemigoElemento") || {}).value || "fuego";
+  const hpBase = Math.max(1, parseInt((document.getElementById("inpEnemigoHp") || {}).value, 10) || 16);
+  const ataqueBase = Math.max(1, parseInt((document.getElementById("inpEnemigoAtq") || {}).value, 10) || 6);
+  const xpBase = Math.max(0, parseInt((document.getElementById("inpEnemigoXp") || {}).value, 10) || 14);
+  const oroBase = Math.max(0, parseInt((document.getElementById("inpEnemigoOro") || {}).value, 10) || 5);
+  const probPct = Math.max(5, Math.min(100, parseInt((document.getElementById("inpEnemigoProb") || {}).value, 10) || 55));
+  const drop = ((document.getElementById("inpEnemigoDrop") || {}).value || "").trim();
+  const resBonus = Math.max(0, parseInt((document.getElementById("inpEnemigoResBonus") || {}).value, 10) || 0);
+
+  if (!nombre) {
+    setMsgAdmin("Escribe un nombre para el enemigo.");
+    return;
+  }
+
+  if (!Array.isArray(state.ENEMIGOS_POR_ZONA[zId])) state.ENEMIGOS_POR_ZONA[zId] = [];
+  const lista = state.ENEMIGOS_POR_ZONA[zId];
+  const idFinal = idSel === "__nuevo__" ? (nombre.toLowerCase().replace(/[^a-z0-9]+/g, "_") + "_" + Date.now()) : idSel;
+
+  const objEn = {
+    id: idFinal,
+    nombre,
+    elemento,
+    rangoNivel: "Editado por Admin",
+    hpBase,
+    ataqueBase,
+    xpBase,
+    oroBase,
+    probBase: probPct / 100,
+    dropGarantizadoOProb: drop || "Concha de escarabajo de fuego",
+    dropsPosibles: drop ? [drop] : ["Concha de escarabajo de fuego"]
+  };
+
+  const idx = lista.findIndex((x) => x.id === idFinal);
+  if (idx >= 0) lista[idx] = Object.assign({}, lista[idx], objEn);
+  else lista.push(objEn);
+
+  if (drop && resBonus > 0) {
+    state.DROPS_ABSORBIBLES[drop] = {
+      elemento,
+      resistenciaBonus: resBonus,
+      accionTxt: "Absorber / Infundir " + drop,
+      desc: "Drop de " + nombre + " · Al absorber: +" + resBonus + " Res. " + elemento
+    };
+  }
+
+  guardarEnemigosMundoDb();
+  actualizarListaEnemigosAdmin();
+  if (typeof window.pintarTablaEnemigosDrops === "function") window.pintarTablaEnemigosDrops();
+  setMsgAdmin("Enemigo «" + nombre + "» guardado en " + zId + ".");
+}
+
+export function eliminarEnemigoDesdeAdmin() {
+  const zId = (document.getElementById("selEnemigoZona") || {}).value || "bosque";
+  const idSel = (document.getElementById("selEnemigoExistente") || {}).value || "__nuevo__";
+  if (idSel === "__nuevo__" || !Array.isArray(state.ENEMIGOS_POR_ZONA[zId])) return;
+  state.ENEMIGOS_POR_ZONA[zId] = state.ENEMIGOS_POR_ZONA[zId].filter((x) => x.id !== idSel);
+  guardarEnemigosMundoDb();
+  actualizarListaEnemigosAdmin();
+  if (typeof window.pintarTablaEnemigosDrops === "function") window.pintarTablaEnemigosDrops();
+  setMsgAdmin("Enemigo eliminado de " + zId + ".");
+}
+
+export function moderarCurarFull() {
+  state.yo.hp = calcularVidaMaxima();
+  if (typeof window.pintarTodo === "function") window.pintarTodo();
+  guardarPartida();
+  if (typeof window.logMensaje === "function") window.logMensaje("Master", "Vida restaurada al máximo.");
+}
+
+export function moderarDarOro(cant) {
+  state.yo.oro = (state.yo.oro || 0) + (cant || 50);
+  if (typeof window.pintarTodo === "function") window.pintarTodo();
+  guardarPartida();
+  if (typeof window.logMensaje === "function") window.logMensaje("Master", "Otorgado +" + (cant || 50) + " oro.");
+}
+
+export function moderarVolverSpawn() {
+  const z = ZONAS[state.yo.zona] || ZONAS.villa;
+  state.yo.x = z.spawn[0];
+  state.yo.y = z.spawn[1];
+  if (typeof window.pintarTodo === "function") window.pintarTodo();
+  guardarPartida();
+  if (typeof window.logMensaje === "function") window.logMensaje("Master", "Teletransportado al spawn de la zona.");
+}
+
+export function moderarLimpiarChat() {
+  state.mensajesCronicaLocal = [];
+  if (typeof window.renderizarChat === "function") window.renderizarChat();
+}
+
+export function enviarAvisoMaster() {
+  const inp = document.getElementById("inpAvisoMaster");
+  const txt = inp ? inp.value.trim() : "";
+  if (!txt) return;
+  inp.value = "";
+  if (typeof window.logMensaje === "function") {
+    window.logMensaje("ANUNCIO MASTER", txt);
+  }
+}
