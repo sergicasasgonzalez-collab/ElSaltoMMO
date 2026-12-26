@@ -4,6 +4,28 @@ import { guardarPartida } from "./db.js";
 
 const STORAGE_KEY = "elsaltommo_catalogo_admin_v1";
 
+export const TIPOS_ITEM = [
+  { id: "equipo", nombre: "Equipo (10 slots)", equipable: true },
+  { id: "comerciable", nombre: "Comerciable", equipable: false },
+  { id: "consumible", nombre: "Consumible", equipable: false },
+  { id: "trofeo", nombre: "Trofeo / Decorativo", equipable: false }
+];
+
+export function normalizarTipoItem(tipoRaw, slotRaw = "") {
+  const t = String(tipoRaw || "").trim().toLowerCase();
+  if (["equipo", "equipable", "armadura", "arma"].includes(t)) return "equipo";
+  if (["comerciable", "comercio", "mercancia", "mercancía"].includes(t)) return "comerciable";
+  if (["consumible", "pocion", "poción", "uso"].includes(t)) return "consumible";
+  if (["trofeo", "decorativo", "decoracion", "decoración", "misc"].includes(t)) return "trofeo";
+
+  const s = String(slotRaw || "").trim().toLowerCase();
+  if (s === "consumible") return "consumible";
+  if (s === "comercio") return "comerciable";
+  if (s === "trofeo" || s === "misc" || s === "ninguno") return "trofeo";
+  return "equipo";
+}
+
+
 function normalizarZonas(zonas) {
   if (Array.isArray(zonas)) {
     return zonas.map((z) => String(z || "").trim().toLowerCase()).filter(Boolean);
@@ -20,8 +42,8 @@ export function normalizarEntradaCatalogo(nombre, raw = {}) {
   const precioCompra = Math.max(0, Number(raw.precioCompra ?? raw.precio ?? 5) || 0);
   const precioVenta = Math.max(0, Number(raw.precioVenta ?? Math.max(1, Math.floor(precioCompra * 0.5)) ?? 3) || 0);
   const zonas = normalizarZonas(raw.zonas || raw.zona || ["todas"]);
-  const slot = raw.slot || "misc";
-  const tipo = raw.tipo || (slot === "misc" ? "misc" : "equipo");
+  const tipo = normalizarTipoItem(raw.tipo, raw.slot);
+  const slot = tipo === "equipo" ? (raw.slot || "cinturon") : "ninguno";
   const atributos = Object.assign(
     { fuerza: 0, agilidad: 0, sabiduria: 0, concentracion: 0, suerte: 0 },
     raw.atributos || {}
@@ -155,8 +177,11 @@ export function obtenerStockMercadoZona(zId = "villa") {
 
 export function esSlotEquipable(slotOrTipo) {
   const s = String(slotOrTipo || "").trim().toLowerCase();
-  if (!s) return true;
-  return !["misc", "consumible", "comercio", "trofeo", "mision", "quest"].includes(s);
+  if (!s) return false;
+  if (["misc", "consumible", "comercio", "comerciable", "trofeo", "decorativo", "ninguno", "mision", "quest"].includes(s)) {
+    return false;
+  }
+  return ["casco", "collar", "hombreras", "pecho", "mano_derecha", "mano_izquierda", "cinturon", "pantalones", "rodilleras", "botas", "equipo", "equipable"].includes(s);
 }
 
 export function calcularPesoMaxMochila(jugador = state.yo) {
@@ -294,6 +319,9 @@ export function montarPanelCatalogoAdmin() {
     <h4 class="accent" style="margin:0 0 8px;">Admin · Catálogo, Peso y Zonas de Mercado</h4>
     <div class="row" style="flex-wrap:wrap;gap:6px;">
       <input id="admItemNombre" type="text" placeholder="Nombre del ítem (ej. Cinturón de cuero)" style="flex:1;min-width:180px;" />
+      <select id="admItemTipo" onchange="adminToggleSlotCatalogoUi()">
+        ${TIPOS_ITEM.map((t) => `<option value="${t.id}">${t.nombre}</option>`).join("")}
+      </select>
       <select id="admItemSlot">${slotsOpts}</select>
       <input id="admItemPeso" type="number" step="0.1" min="0" value="1.5" placeholder="Peso" style="width:90px;" />
       <input id="admItemPrecio" type="number" min="0" value="12" placeholder="Compra" style="width:90px;" />
@@ -328,14 +356,23 @@ export function refrescarListaCatalogoAdmin() {
     const btnDel = it.esCustom
       ? `<button type="button" class="mini-btn" onclick="adminBorrarCatalogoCustom('${k.replace(/'/g, "\'")}')">Borrar</button>`
       : "";
-    return `<div class="inv-item"><div><strong>${k}</strong>${tag} <span class="muted">(${it.slot} · ${it.peso} kg · ${it.precioCompra} oro · Zonas: ${zTxt})</span></div><div>${btnDel}</div></div>`;
+    const tipoLbl = it.tipo || "equipo";
+    const slotLbl = tipoLbl === "equipo" ? it.slot : "sin slot";
+    return `<div class="inv-item"><div><strong>${k}</strong>${tag} <span class="muted">[${tipoLbl}] (${slotLbl} · ${it.peso} kg · ${it.precioCompra} oro · Zonas: ${zTxt})</span></div><div>${btnDel}</div></div>`;
   }).join("");
 }
 
 if (typeof window !== "undefined") {
+  window.adminToggleSlotCatalogoUi = () => {
+    const tipo = document.getElementById("admItemTipo")?.value || "equipo";
+    const selSlot = document.getElementById("admItemSlot");
+    if (selSlot) selSlot.classList.toggle("hidden", tipo !== "equipo");
+  };
+
   window.adminGuardarCatalogoDesdeUi = () => {
     const nombre = document.getElementById("admItemNombre")?.value || "";
-    const slot = document.getElementById("admItemSlot")?.value || "cinturon";
+    const tipo = document.getElementById("admItemTipo")?.value || "equipo";
+    const slot = tipo === "equipo" ? (document.getElementById("admItemSlot")?.value || "cinturon") : "ninguno";
     const peso = Number(document.getElementById("admItemPeso")?.value ?? 1);
     const precioCompra = Number(document.getElementById("admItemPrecio")?.value ?? 5);
     const precioVenta = Number(document.getElementById("admItemVenta")?.value ?? 2);
@@ -345,6 +382,7 @@ if (typeof window !== "undefined") {
 
     const res = guardarItemCatalogoAdmin({
       nombre,
+      tipo,
       slot,
       peso,
       precioCompra,
