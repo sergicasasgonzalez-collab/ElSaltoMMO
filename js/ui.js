@@ -407,7 +407,40 @@ export function pintarMochilaYEquipo() {
   const pesoAct = calcularPesoActualMochila(yo);
   const pesoMax = calcularPesoMaxMochila(yo);
   const totalObjsMochila = (yo.mochila || []).reduce((acc, it) => acc + cantidadEntradaMochila(it), 0);
-  if (mochTxt) mochTxt.textContent = "Objetos en bolsa: " + totalObjsMochila + " · Peso: " + pesoAct + " / " + pesoMax + " kg";
+  if (mochTxt) {
+    mochTxt.textContent = "Objetos en bolsa: " + totalObjsMochila + " · Peso: " + pesoAct + " / " + pesoMax + " kg";
+    let bar = document.getElementById("mochilaAccionesBar");
+    if (!bar && mochTxt.parentNode) {
+      bar = document.createElement("div");
+      bar.id = "mochilaAccionesBar";
+      bar.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;";
+      mochTxt.parentNode.insertBefore(bar, mochTxt);
+      bar.appendChild(mochTxt);
+      const btnAgrupar = document.createElement("button");
+      btnAgrupar.type = "button";
+      btnAgrupar.id = "btnAgruparMochila";
+      btnAgrupar.className = "mini-btn main";
+      btnAgrupar.textContent = "Agrupar iguales";
+      btnAgrupar.title = "Consolida todas las pilas de recursos iguales (madera, etc.)";
+      btnAgrupar.onclick = () => agruparTodoMochila();
+      bar.appendChild(btnAgrupar);
+    }
+    const btnAgrupar = document.getElementById("btnAgruparMochila");
+    if (btnAgrupar) {
+      const counts = new Map();
+      let hayDuplicados = false;
+      const catEfCheck = obtenerCatalogoEfectivo();
+      (yo.mochila || []).forEach((entry) => {
+        const nom = String(nombreEntradaMochila(entry) || "").trim().toLowerCase();
+        const meta = catEfCheck[nombreEntradaMochila(entry)] || infoObjeto(nombreEntradaMochila(entry));
+        if (!nom || !esEntradaStackable(entry, meta)) return;
+        const n = (counts.get(nom) || 0) + 1;
+        counts.set(nom, n);
+        if (n > 1) hayDuplicados = true;
+      });
+      btnAgrupar.disabled = !hayDuplicados;
+    }
+  }
 
   if (panel && lista && mochTxt) {
     let layout = document.getElementById("mochilaSplitLayout");
@@ -542,6 +575,66 @@ export function agruparItemsMochila(idxOrigen, idxDestino) {
   pintarTodo();
   guardarPartida();
 }
+
+export function agruparTodoMochila() {
+  normalizarFichaJugador();
+  const yo = state.yo;
+  if (!yo || !Array.isArray(yo.mochila) || yo.mochila.length < 2) return;
+
+  const catEf = obtenerCatalogoEfectivo();
+  const grupos = new Map();
+  const orden = [];
+  let consolidados = 0;
+
+  yo.mochila.forEach((entry) => {
+    const nombre = nombreEntradaMochila(entry);
+    const key = String(nombre || "").trim().toLowerCase();
+    const meta = catEf[nombre] || infoObjeto(nombre);
+    const stackable = esEntradaStackable(entry, meta);
+
+    if (!key || !stackable) {
+      orden.push({ stackable: false, entry });
+      return;
+    }
+
+    const cant = cantidadEntradaMochila(entry);
+    const pesoUnit =
+      (entry && typeof entry === "object" && typeof entry.pesoUnit === "number")
+        ? entry.pesoUnit
+        : (typeof meta.peso === "number" ? meta.peso : 1);
+
+    if (!grupos.has(key)) {
+      const base = {
+        id: (entry && entry.id) || key,
+        nombre: nombre,
+        tipo: (entry && entry.tipo) || meta.tipo || "material",
+        stackable: true,
+        cantidad: cant,
+        pesoUnit
+      };
+      grupos.set(key, base);
+      orden.push({ stackable: true, key });
+    } else {
+      const acc = grupos.get(key);
+      acc.cantidad += cant;
+      if (typeof acc.pesoUnit !== "number" && typeof pesoUnit === "number") {
+        acc.pesoUnit = pesoUnit;
+      }
+      consolidados += 1;
+    }
+  });
+
+  if (consolidados === 0) {
+    logMensaje("Mochila", "No había recursos duplicados apilables para agrupar.");
+    return;
+  }
+
+  yo.mochila = orden.map((item) => (item.stackable ? grupos.get(item.key) : item.entry));
+  logMensaje("Mochila", "Agrupaste todos los recursos iguales (" + consolidados + " pila(s) consolidadas).");
+  pintarTodo();
+  guardarPartida();
+}
+
 
 export function usarConsumibleMochila(idx) {
   normalizarFichaJugador();
@@ -1165,4 +1258,5 @@ if (typeof window !== "undefined") {
   window.venderStackCompletoMochila = venderStackCompletoMochila;
   window.anadirEntradaMochilaApilable = anadirEntradaMochilaApilable;
   window.agruparItemsMochila = agruparItemsMochila;
+  window.agruparTodoMochila = agruparTodoMochila;
 }
