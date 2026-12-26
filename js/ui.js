@@ -252,11 +252,9 @@ export function abrirDrawerDerecho(panel) {
       '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
         '<h3 id="drawerModalTitulo" class="accent" style="margin:0;"></h3>' +
         '<span id="drawerModalBadge" class="pill"></span>' +
-      '</div>' +
-      '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
         '<button type="button" id="btnAgruparMochila" class="mini-btn main" title="Consolida todas las pilas de recursos iguales (madera, etc.)" onclick="if (window.agruparTodoMochila) window.agruparTodoMochila();">Agrupar iguales</button>' +
-        '<button type="button" class="mini-btn" onclick="toggleDrawerDerecho(null)">Cerrar</button>' +
-      '</div>';
+      '</div>' +
+      '<button type="button" class="mini-btn" onclick="toggleDrawerDerecho(null)">Cerrar</button>';
     win.insertBefore(header, win.firstChild);
   }
   const titAct = document.getElementById("drawerModalTitulo");
@@ -1260,6 +1258,27 @@ export function pintarTodo() {
   pintarTablaEnemigosDrops();
   actualizarResumenBotonesDrawer();
   actualizarUiMaster();
+
+  const topRow = document.querySelector("#screenJuego > .row");
+  if (topRow && !document.getElementById("btnExtraMenuTop")) {
+    const rightBtns = topRow.querySelectorAll("button");
+    const lastBtn = rightBtns.length ? rightBtns[rightBtns.length - 1] : null;
+    const btnExtra = document.createElement("button");
+    btnExtra.type = "button";
+    btnExtra.id = "btnExtraMenuTop";
+    btnExtra.className = "mini-btn main";
+    btnExtra.textContent = "Extra · Agrupar";
+    btnExtra.title = "Agrupa pilas iguales en la mochila y abre el inventario";
+    btnExtra.onclick = () => {
+      if (typeof window.agruparTodoMochila === "function") window.agruparTodoMochila();
+      abrirDrawerDerecho("mochila");
+    };
+    if (lastBtn && lastBtn.parentNode === topRow) {
+      topRow.insertBefore(btnExtra, lastBtn);
+    } else {
+      topRow.appendChild(btnExtra);
+    }
+  }
 
   if (typeof window.actualizarEscena3D === "function") {
     window.actualizarEscena3D();
