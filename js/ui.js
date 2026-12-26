@@ -45,7 +45,11 @@ import { actualizarUiMaster } from "./admin.js";
 import {
   calcularPesoActualMochila,
   calcularPesoMaxMochila,
+  anadirEntradaMochilaApilable,
+  cantidadEntradaMochila,
+  esEntradaStackable,
   esSlotEquipable,
+  nombreEntradaMochila,
   obtenerCatalogoEfectivo,
   obtenerStockMercadoZona,
   puedeAnadirPeso
@@ -191,7 +195,8 @@ export function actualizarResumenBotonesDrawer() {
   asegurarSlotsEquipoJugador(yo);
   const eqCount = PAPERDOLL_SLOTS.filter((s) => Boolean(yo.equipo && yo.equipo[s.id])).length;
   const bM = document.getElementById("badgeDrawerMochila");
-  if (bM) bM.textContent = (yo.mochila || []).length + " obj · " + eqCount + "/" + PAPERDOLL_SLOTS.length;
+  const totalObjsMochila = (yo.mochila || []).reduce((acc, it) => acc + cantidadEntradaMochila(it), 0);
+  if (bM) bM.textContent = totalObjsMochila + " obj · " + eqCount + "/" + PAPERDOLL_SLOTS.length;
 
   let totalEn = 0;
   let descEn = 0;
@@ -394,7 +399,8 @@ export function pintarMochilaYEquipo() {
   const mochTxt = document.getElementById("mochilaTxt");
   const pesoAct = calcularPesoActualMochila(yo);
   const pesoMax = calcularPesoMaxMochila(yo);
-  if (mochTxt) mochTxt.textContent = "Objetos en bolsa: " + (yo.mochila || []).length + " · Peso: " + pesoAct + " / " + pesoMax + " kg";
+  const totalObjsMochila = (yo.mochila || []).reduce((acc, it) => acc + cantidadEntradaMochila(it), 0);
+  if (mochTxt) mochTxt.textContent = "Objetos en bolsa: " + totalObjsMochila + " · Peso: " + pesoAct + " / " + pesoMax + " kg";
 
   if (panel && lista && mochTxt) {
     let layout = document.getElementById("mochilaSplitLayout");
@@ -432,14 +438,21 @@ export function pintarMochilaYEquipo() {
       lista.innerHTML = '<div class="muted">Tu mochila está vacía.</div>';
     } else {
       const catEf = obtenerCatalogoEfectivo();
-      lista.innerHTML = yo.mochila.map((obj, idx) => {
-        const meta = catEf[obj] || infoObjeto(obj);
-        const tipoNoEq = obtenerTipoNoEquipable(obj, meta);
-        const slotId = resolverSlotEquipo(obj, meta);
+      lista.innerHTML = yo.mochila.map((entry, idx) => {
+        const nombre = nombreEntradaMochila(entry);
+        const cant = cantidadEntradaMochila(entry);
+        const meta = catEf[nombre] || infoObjeto(nombre);
+        const esStack = esEntradaStackable(entry, meta);
+        const tipoNoEq = esStack ? "material" : obtenerTipoNoEquipable(nombre, meta);
+        const slotId = resolverSlotEquipo(nombre, meta);
         const slotMeta = PAPERDOLL_SLOTS.find((s) => s.id === slotId);
-        const abs = esObjetoAbsorbible(obj);
-        const pesoTxt = typeof meta.peso === "number" ? (meta.peso + " kg · ") : "";
-        const tipoLabel = tipoNoEq ? (TIPO_LABEL_ES[tipoNoEq] || tipoNoEq) : (slotMeta ? slotMeta.nombre : "");
+        const abs = !esStack && esObjetoAbsorbible(nombre);
+        const pesoUnit = (entry && typeof entry === "object" && typeof entry.pesoUnit === "number")
+          ? entry.pesoUnit
+          : (typeof meta.peso === "number" ? meta.peso : 1);
+        const pesoTotal = Math.round(pesoUnit * cant * 100) / 100;
+        const tituloObj = esStack ? (nombre + " · " + pesoTotal + " kg") : nombre;
+        const tipoLabel = esStack ? "Material apilable" : (tipoNoEq ? (TIPO_LABEL_ES[tipoNoEq] || tipoNoEq) : (slotMeta ? slotMeta.nombre : ""));
         const btnAccion = tipoNoEq === "consumible"
           ? '<button class="mini-btn main" type="button" onclick="usarConsumibleMochila(' + idx + ')">Usar</button>'
           : (tipoNoEq
@@ -448,8 +461,8 @@ export function pintarMochilaYEquipo() {
         return (
           '<div class="inv-item">' +
             '<div>' +
-              '<strong>' + escapeHtml(obj) + '</strong>' +
-              '<div class="inv-item-meta">' + escapeHtml((tipoLabel ? tipoLabel + " · " : "") + pesoTxt + (meta.desc || "")) + '</div>' +
+              '<strong>' + escapeHtml(tituloObj) + '</strong>' +
+              '<div class="inv-item-meta">' + escapeHtml((tipoLabel ? tipoLabel + " · " : "") + (cant > 1 ? ("x" + cant + " · ") : "") + (meta.desc || "Recurso recolectable")) + '</div>' +
             '</div>' +
             '<div class="row" style="gap:4px;">' +
               (abs ? '<button class="mini-btn" type="button" onclick="absorberObjetoMochila(' + idx + ')">Absorber</button>' : '') +
@@ -520,10 +533,12 @@ export function desequiparSlot(slotId) {
 export function absorberObjetoMochila(idx) {
   const yo = state.yo;
   if (!yo.mochila || idx < 0 || idx >= yo.mochila.length) return;
-  const obj = yo.mochila[idx];
+  const entry = yo.mochila[idx];
+  const obj = nombreEntradaMochila(entry);
   const meta = state.DROPS_ABSORBIBLES[obj];
   if (!meta) return;
-  yo.mochila.splice(idx, 1);
+  if (cantidadEntradaMochila(entry) > 1) entry.cantidad = cantidadEntradaMochila(entry) - 1;
+  else yo.mochila.splice(idx, 1);
   yo.resistencias[meta.elemento] = (yo.resistencias[meta.elemento] || 0) + (meta.resistenciaBonus || 0);
   const msg = "Absorbiste «" + obj + "» y ganaste +" + meta.resistenciaBonus + " Resistencia a " + meta.elemento + ".";
   const mEl = document.getElementById("msgAbsorcion");
@@ -578,12 +593,16 @@ export function pintarItemsCombate() {
     cont.innerHTML = '<div class="muted">No llevas objetos en la mochila.</div>';
     return;
   }
-  cont.innerHTML = moch.map((obj, idx) =>
-    '<div class="inv-item">' +
-      '<span><strong>' + escapeHtml(obj) + '</strong></span>' +
-      '<button class="mini-btn main" type="button" onclick="combateEjecutarItem(' + idx + ')">Usar / Lanzar</button>' +
-    '</div>'
-  ).join("");
+  cont.innerHTML = moch.map((entry, idx) => {
+    const nombre = nombreEntradaMochila(entry);
+    const cant = cantidadEntradaMochila(entry);
+    return (
+      '<div class="inv-item">' +
+        '<span><strong>' + escapeHtml(nombre) + '</strong>' + (cant > 1 ? (' <span class="muted">x' + cant + '</span>') : '') + '</span>' +
+        '<button class="mini-btn main" type="button" onclick="combateEjecutarItem(' + idx + ')">Usar / Lanzar</button>' +
+      '</div>'
+    );
+  }).join("");
 }
 
 export function pintarFichaStats() {
@@ -759,14 +778,24 @@ export function pintarTienda() {
     if (!yo.mochila || yo.mochila.length === 0) {
       lv.innerHTML = '<div class="muted">No tienes objetos en la mochila para vender.</div>';
     } else {
-      lv.innerHTML = yo.mochila.map((obj, idx) => {
-        const meta = catEf[obj] || CATALOGO_OBJETOS[obj] || {};
-        const pv = meta.precioVenta || 3;
-        const pesoVal = typeof meta.peso === "number" ? meta.peso : 1;
+      lv.innerHTML = yo.mochila.map((entry, idx) => {
+        const nombre = nombreEntradaMochila(entry);
+        const cant = cantidadEntradaMochila(entry);
+        const meta = catEf[nombre] || CATALOGO_OBJETOS[nombre] || {};
+        const pvUnit = meta.precioVenta || 3;
+        const pesoUnit = (entry && typeof entry === "object" && typeof entry.pesoUnit === "number")
+          ? entry.pesoUnit
+          : (typeof meta.peso === "number" ? meta.peso : 1);
+        const pesoTotal = Math.round(pesoUnit * cant * 100) / 100;
+        const esStack = esEntradaStackable(entry, meta);
+        const pv1 = pvUnit + calcularBonosEquipo().extraOroTrato;
+        const btnStack = esStack && cant > 1
+          ? '<button class="mini-btn main" type="button" onclick="venderStackCompletoMochila(' + idx + ')">Vender todo (+' + (pv1 * cant) + ')</button>'
+          : '';
         return (
           '<div class="shop-item">' +
-            '<span><strong>' + escapeHtml(obj) + '</strong> <span class="muted" style="font-size:11px;">(' + pesoVal + ' kg)</span></span>' +
-            '<div class="row"><span class="price-tag">+' + pv + ' oro</span><button class="mini-btn" type="button" onclick="venderObjetoMochila(' + idx + ')">Vender</button></div>' +
+            '<span><strong>' + escapeHtml(nombre) + '</strong> <span class="muted" style="font-size:11px;">(' + pesoTotal + ' kg' + (cant > 1 ? (' · x' + cant) : '') + ')</span></span>' +
+            '<div class="row"><span class="price-tag">+' + pv1 + ' oro</span><button class="mini-btn" type="button" onclick="venderObjetoMochila(' + idx + ')">Vender</button>' + btnStack + '</div>' +
           '</div>'
         );
       }).join("");
@@ -789,7 +818,7 @@ export function comprarObjetoTienda(idx) {
     return;
   }
   state.yo.oro -= item.precio;
-  state.yo.mochila.push(item.nombre);
+  anadirEntradaMochilaApilable(state.yo, item.nombre, 1, { peso: item.peso });
   registrarEventoMision("compra_mercado", {
     cantidad: 1,
     item: item.nombre,
@@ -805,13 +834,35 @@ export function venderObjetoMochila(idx) {
   const yo = state.yo;
   const msg = document.getElementById("msgMercadoModal");
   if (!yo.mochila || idx < 0 || idx >= yo.mochila.length) return;
-  const obj = yo.mochila[idx];
+  const entry = yo.mochila[idx];
+  const obj = nombreEntradaMochila(entry);
+  const cant = cantidadEntradaMochila(entry);
   const catEf = obtenerCatalogoEfectivo();
   const meta = catEf[obj] || CATALOGO_OBJETOS[obj] || {};
   const pv = (meta.precioVenta || 3) + calcularBonosEquipo().extraOroTrato;
-  yo.mochila.splice(idx, 1);
+  if (cant > 1) entry.cantidad = cant - 1;
+  else yo.mochila.splice(idx, 1);
   yo.oro = (yo.oro || 0) + pv;
-  if (msg) msg.textContent = "Vendiste «" + obj + "» por " + pv + " oro.";
+  if (msg) msg.textContent = "Vendiste 1 «" + obj + "» por " + pv + " oro.";
+  pintarTodo();
+  pintarTienda();
+  guardarPartida();
+}
+
+export function venderStackCompletoMochila(idx) {
+  const yo = state.yo;
+  const msg = document.getElementById("msgMercadoModal");
+  if (!yo.mochila || idx < 0 || idx >= yo.mochila.length) return;
+  const entry = yo.mochila[idx];
+  const obj = nombreEntradaMochila(entry);
+  const cant = cantidadEntradaMochila(entry);
+  const catEf = obtenerCatalogoEfectivo();
+  const meta = catEf[obj] || CATALOGO_OBJETOS[obj] || {};
+  const pvUnit = (meta.precioVenta || 3) + calcularBonosEquipo().extraOroTrato;
+  const totalOro = pvUnit * cant;
+  yo.mochila.splice(idx, 1);
+  yo.oro = (yo.oro || 0) + totalOro;
+  if (msg) msg.textContent = "Vendiste x" + cant + " «" + obj + "» por " + totalOro + " oro.";
   pintarTodo();
   pintarTienda();
   guardarPartida();
@@ -1045,4 +1096,6 @@ export function pintarTodo() {
 if (typeof window !== "undefined") {
   window.usarConsumibleMochila = usarConsumibleMochila;
   window.seleccionarCategoriaMercado = seleccionarCategoriaMercado;
+  window.venderStackCompletoMochila = venderStackCompletoMochila;
+  window.anadirEntradaMochilaApilable = anadirEntradaMochilaApilable;
 }

@@ -191,20 +191,105 @@ export function calcularPesoMaxMochila(jugador = state.yo) {
   return 25 + Math.max(0, (fue - 1) * 2.5);
 }
 
+
+const MATERIALES_APILABLES_DEFECTO = new Set([
+  "madera", "hierro", "piedra", "planta", "plantas", "mineral", "fibra", "resina", "carbon", "carbón", "cobre", "barro", "arcilla"
+]);
+
+export function nombreEntradaMochila(entry) {
+  if (!entry) return "";
+  if (typeof entry === "string") return entry;
+  return String(entry.nombre || entry.id || "").trim();
+}
+
+export function cantidadEntradaMochila(entry) {
+  if (!entry) return 0;
+  if (typeof entry === "string") return 1;
+  const n = Number(entry.cantidad ?? 1);
+  return Number.isFinite(n) && n > 0 ? n : 1;
+}
+
+export function esEntradaStackable(entry, meta = null) {
+  if (entry && typeof entry === "object" && entry.stackable === true) return true;
+  if (meta && meta.stackable === true) return true;
+  const nombre = nombreEntradaMochila(entry).toLowerCase();
+  const tipo = String((entry && entry.tipo) || (meta && meta.tipo) || "").toLowerCase();
+  if (["material", "recurso", "recolectable", "stack"].includes(tipo)) return true;
+  return MATERIALES_APILABLES_DEFECTO.has(nombre);
+}
+
+export function anadirEntradaMochilaApilable(jugador, nombre, cantidad = 1, opts = {}) {
+  const yo = jugador || state.yo;
+  if (!yo) return false;
+  if (!Array.isArray(yo.mochila)) yo.mochila = [];
+  const nom = String(nombre || "").trim();
+  const cant = Math.max(1, Number(cantidad || 1));
+  if (!nom) return false;
+
+  const catalogo = obtenerCatalogoEfectivo();
+  const meta = catalogo[nom] || {};
+  const pesoUnit = Number(opts.peso ?? meta.peso ?? 1) || 1;
+  const stackable = opts.stackable === true || esEntradaStackable({ nombre: nom, tipo: opts.tipo || meta.tipo }, meta);
+
+  if (!stackable) {
+    for (let i = 0; i < cant; i++) yo.mochila.push(nom);
+    return true;
+  }
+
+  const key = nom.toLowerCase();
+  let idxExistente = -1;
+  for (let i = 0; i < yo.mochila.length; i++) {
+    const it = yo.mochila[i];
+    if (nombreEntradaMochila(it).toLowerCase() === key && esEntradaStackable(it, meta)) {
+      idxExistente = i;
+      break;
+    }
+  }
+
+  if (idxExistente >= 0) {
+    const prev = yo.mochila[idxExistente];
+    const prevCant = cantidadEntradaMochila(prev);
+    yo.mochila[idxExistente] = {
+      id: (prev && prev.id) || key,
+      nombre: nom,
+      tipo: (prev && prev.tipo) || opts.tipo || meta.tipo || "material",
+      stackable: true,
+      cantidad: prevCant + cant,
+      pesoUnit: (prev && prev.pesoUnit) ?? pesoUnit
+    };
+  } else {
+    yo.mochila.push({
+      id: key,
+      nombre: nom,
+      tipo: opts.tipo || meta.tipo || "material",
+      stackable: true,
+      cantidad: cant,
+      pesoUnit
+    });
+  }
+  return true;
+}
+
 export function calcularPesoActualMochila(jugador = state.yo) {
   const yo = jugador || state.yo;
   const catalogo = obtenerCatalogoEfectivo();
   let total = 0;
 
-  (yo.mochila || []).forEach((nombre) => {
+  (yo.mochila || []).forEach((entry) => {
+    const nombre = nombreEntradaMochila(entry);
+    const cant = cantidadEntradaMochila(entry);
     const meta = catalogo[nombre];
-    total += meta ? Number(meta.peso || 0) : 1;
+    const pesoUnit = (entry && typeof entry === "object" && typeof entry.pesoUnit === "number")
+      ? entry.pesoUnit
+      : (meta ? Number(meta.peso || 0) : 1);
+    total += pesoUnit * cant;
   });
 
   const eq = (yo.equipo && typeof yo.equipo === "object") ? yo.equipo : {};
   Object.keys(eq).forEach((slot) => {
-    const nombre = eq[slot];
-    if (!nombre) return;
+    const entry = eq[slot];
+    if (!entry) return;
+    const nombre = nombreEntradaMochila(entry);
     const meta = catalogo[nombre];
     total += meta ? Number(meta.peso || 0) : 1.5;
   });
@@ -213,8 +298,9 @@ export function calcularPesoActualMochila(jugador = state.yo) {
 }
 
 export function puedeAnadirPeso(nombreObj, cantidad = 1, jugador = state.yo) {
+  const nombre = nombreEntradaMochila(nombreObj);
   const catalogo = obtenerCatalogoEfectivo();
-  const meta = catalogo[nombreObj] || { peso: 1 };
+  const meta = catalogo[nombre] || { peso: 1 };
   const actual = calcularPesoActualMochila(jugador);
   const max = calcularPesoMaxMochila(jugador);
   const extra = Math.max(0, Number(meta.peso || 0)) * Math.max(1, Number(cantidad || 1));
