@@ -81,11 +81,15 @@ export const RELIQUIAS = [
 
 export const SLOTS_EQUIPO = [
   { id: "casco", nombre: "Casco" },
+  { id: "collar", nombre: "Collar" },
+  { id: "hombreras", nombre: "Hombreras" },
   { id: "pecho", nombre: "Pecho" },
-  { id: "pantalones", nombre: "Pantalones" },
-  { id: "botas", nombre: "Botas" },
   { id: "mano_derecha", nombre: "Mano derecha" },
-  { id: "mano_izquierda", nombre: "Mano izquierda" }
+  { id: "mano_izquierda", nombre: "Mano izquierda" },
+  { id: "cinturon", nombre: "Cinturón" },
+  { id: "pantalones", nombre: "Pantalones" },
+  { id: "rodilleras", nombre: "Rodilleras" },
+  { id: "botas", nombre: "Botas" }
 ];
 
 export const CATALOGO_OBJETOS = {
