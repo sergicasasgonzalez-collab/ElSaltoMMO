@@ -178,6 +178,13 @@ export function actualizarBarraHpTop(yoArg) {
 
 export function actualizarBarraXpSuperior() {
   normalizarFichaJugador();
+
+  if (!document.getElementById("invDragStyle")) {
+    const st = document.createElement("style");
+    st.id = "invDragStyle";
+    st.textContent = ".inv-item.dragging{opacity:0.55;border-style:dashed;}.inv-item.drag-over{outline:2px solid #38bdf8;background:rgba(56,189,248,0.14);}";
+    document.head.appendChild(st);
+  }
   const yo = state.yo;
   const nv = yo.nivel || 1;
   const req = xpNecesariaParaNivel(nv);
@@ -458,8 +465,19 @@ export function pintarMochilaYEquipo() {
           : (tipoNoEq
               ? '<span class="muted" style="font-size:11px;">No equipable</span>'
               : '<button class="mini-btn main" type="button" onclick="equiparObjeto(' + idx + ')">Equipar</button>');
+        const dragAttrs = esStack
+          ? (' draggable="true"' +
+              ' data-inv-idx="' + idx + '"' +
+              ' data-inv-nombre="' + escapeHtml(nombre.toLowerCase()) + '"' +
+              ' ondragstart="event.dataTransfer.setData('text/plain', '' + idx + ''); event.dataTransfer.effectAllowed = 'move'; this.classList.add('dragging');"' +
+              ' ondragend="this.classList.remove('dragging'); document.querySelectorAll('.inv-item.drag-over').forEach(el=>el.classList.remove('drag-over'));"' +
+              ' ondragover="const srcIdx = Number(event.dataTransfer.getData('text/plain')); if (srcIdx !== ' + idx + ') { event.preventDefault(); this.classList.add('drag-over'); }"' +
+              ' ondragleave="this.classList.remove('drag-over');"' +
+              ' ondrop="event.preventDefault(); this.classList.remove('drag-over'); const srcIdx = Number(event.dataTransfer.getData('text/plain')); agruparItemsMochila(srcIdx, ' + idx + ');"' +
+              ' title="Arrastra sobre otro ' + escapeHtml(nombre) + ' para agrupar"')
+          : '';
         return (
-          '<div class="inv-item">' +
+          '<div class="inv-item"' + dragAttrs + '>' +
             '<div>' +
               '<strong>' + escapeHtml(tituloObj) + '</strong>' +
               '<div class="inv-item-meta">' + escapeHtml((tipoLabel ? tipoLabel + " · " : "") + (cant > 1 ? ("x" + cant + " · ") : "") + (meta.desc || "Recurso recolectable")) + '</div>' +
@@ -475,6 +493,56 @@ export function pintarMochilaYEquipo() {
 
     colDer.innerHTML = renderizarPerfilPaperdollHtml(yo);
   }
+}
+
+
+export function agruparItemsMochila(idxOrigen, idxDestino) {
+  const yo = state.yo;
+  if (!yo || !Array.isArray(yo.mochila)) return;
+  const iOrig = Number(idxOrigen);
+  const iDest = Number(idxDestino);
+  if (Number.isNaN(iOrig) || Number.isNaN(iDest) || iOrig === iDest) return;
+  if (iOrig < 0 || iOrig >= yo.mochila.length || iDest < 0 || iDest >= yo.mochila.length) return;
+
+  const entryOrig = yo.mochila[iOrig];
+  const entryDest = yo.mochila[iDest];
+  const nomOrig = nombreEntradaMochila(entryOrig).toLowerCase();
+  const nomDest = nombreEntradaMochila(entryDest).toLowerCase();
+  if (!nomOrig || nomOrig !== nomDest) return;
+
+  const catEf = obtenerCatalogoEfectivo();
+  const metaDest = catEf[nombreEntradaMochila(entryDest)] || infoObjeto(nombreEntradaMochila(entryDest));
+  const stackable = esEntradaStackable(entryOrig, metaDest) || esEntradaStackable(entryDest, metaDest);
+  if (!stackable) return;
+
+  const cantOrig = cantidadEntradaMochila(entryOrig);
+  const cantDest = cantidadEntradaMochila(entryDest);
+  const pesoUnit =
+    (entryDest && typeof entryDest === "object" && typeof entryDest.pesoUnit === "number")
+      ? entryDest.pesoUnit
+      : ((entryOrig && typeof entryOrig === "object" && typeof entryOrig.pesoUnit === "number")
+          ? entryOrig.pesoUnit
+          : (typeof metaDest.peso === "number" ? metaDest.peso : 1));
+
+  const nombreFinal = nombreEntradaMochila(entryDest) || nombreEntradaMochila(entryOrig);
+  const nuevoStack = {
+    id: (entryDest && entryDest.id) || nomDest,
+    nombre: nombreFinal,
+    tipo: (entryDest && entryDest.tipo) || (entryOrig && entryOrig.tipo) || metaDest.tipo || "material",
+    stackable: true,
+    cantidad: cantDest + cantOrig,
+    pesoUnit
+  };
+
+  // Reemplazar destino y eliminar origen manteniendo índices válidos
+  const firstIdx = Math.min(iOrig, iDest);
+  const secondIdx = Math.max(iOrig, iDest);
+  yo.mochila[iDest] = nuevoStack;
+  yo.mochila.splice(iOrig, 1);
+
+  logMensaje("Mochila", "Agrupaste <strong>" + escapeHtml(nombreFinal) + "</strong> (x" + nuevoStack.cantidad + ").");
+  pintarTodo();
+  guardarPartida();
 }
 
 export function usarConsumibleMochila(idx) {
@@ -1098,4 +1166,5 @@ if (typeof window !== "undefined") {
   window.seleccionarCategoriaMercado = seleccionarCategoriaMercado;
   window.venderStackCompletoMochila = venderStackCompletoMochila;
   window.anadirEntradaMochilaApilable = anadirEntradaMochilaApilable;
+  window.agruparItemsMochila = agruparItemsMochila;
 }
