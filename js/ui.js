@@ -45,6 +45,7 @@ import { actualizarUiMaster } from "./admin.js";
 import {
   calcularPesoActualMochila,
   calcularPesoMaxMochila,
+  esSlotEquipable,
   obtenerCatalogoEfectivo,
   obtenerStockMercadoZona,
   puedeAnadirPeso
@@ -283,6 +284,13 @@ const PAPERDOLL_SLOTS = [
   { id: "botas", nombre: "Botas", x: 50, y: 93 }
 ];
 
+const TIPO_LABEL_ES = {
+  comercio: "Objeto de Comercio",
+  trofeo: "Objeto decorativo/Trofeo",
+  consumible: "Consumible",
+  misc: "Objeto misceláneo"
+};
+
 function asegurarSlotsEquipoJugador(yo) {
   if (!yo.equipo || typeof yo.equipo !== "object") yo.equipo = {};
   PAPERDOLL_SLOTS.forEach((s) => {
@@ -290,9 +298,17 @@ function asegurarSlotsEquipoJugador(yo) {
   });
 }
 
+function obtenerTipoNoEquipable(obj, meta) {
+  const slotRaw = meta && meta.slot ? String(meta.slot).trim().toLowerCase() : "";
+  const tipoRaw = meta && meta.tipo ? String(meta.tipo).trim().toLowerCase() : "";
+  if (!esSlotEquipable(slotRaw)) return slotRaw || tipoRaw || "misc";
+  if (tipoRaw && !esSlotEquipable(tipoRaw)) return tipoRaw;
+  return null;
+}
+
 function resolverSlotEquipo(obj, meta) {
   const validSlots = new Set(PAPERDOLL_SLOTS.map((s) => s.id));
-  const rawSlot = meta && meta.slot ? String(meta.slot) : "";
+  const rawSlot = meta && meta.slot ? String(meta.slot).trim().toLowerCase() : "";
   if (validSlots.has(rawSlot)) return rawSlot;
 
   const aliasMap = {
@@ -416,19 +432,26 @@ export function pintarMochilaYEquipo() {
       const catEf = obtenerCatalogoEfectivo();
       lista.innerHTML = yo.mochila.map((obj, idx) => {
         const meta = catEf[obj] || infoObjeto(obj);
+        const tipoNoEq = obtenerTipoNoEquipable(obj, meta);
         const slotId = resolverSlotEquipo(obj, meta);
         const slotMeta = PAPERDOLL_SLOTS.find((s) => s.id === slotId);
         const abs = esObjetoAbsorbible(obj);
         const pesoTxt = typeof meta.peso === "number" ? (meta.peso + " kg · ") : "";
+        const tipoLabel = tipoNoEq ? (TIPO_LABEL_ES[tipoNoEq] || tipoNoEq) : (slotMeta ? slotMeta.nombre : "");
+        const btnAccion = tipoNoEq === "consumible"
+          ? '<button class="mini-btn main" type="button" onclick="usarConsumibleMochila(' + idx + ')">Usar</button>'
+          : (tipoNoEq
+              ? '<span class="muted" style="font-size:11px;">No equipable</span>'
+              : '<button class="mini-btn main" type="button" onclick="equiparObjeto(' + idx + ')">Equipar</button>');
         return (
           '<div class="inv-item">' +
             '<div>' +
               '<strong>' + escapeHtml(obj) + '</strong>' +
-              '<div class="inv-item-meta">' + escapeHtml((slotMeta ? slotMeta.nombre + " · " : "") + pesoTxt + (meta.desc || "")) + '</div>' +
+              '<div class="inv-item-meta">' + escapeHtml((tipoLabel ? tipoLabel + " · " : "") + pesoTxt + (meta.desc || "")) + '</div>' +
             '</div>' +
             '<div class="row" style="gap:4px;">' +
               (abs ? '<button class="mini-btn" type="button" onclick="absorberObjetoMochila(' + idx + ')">Absorber</button>' : '') +
-              '<button class="mini-btn main" type="button" onclick="equiparObjeto(' + idx + ')">Equipar</button>' +
+              btnAccion +
             '</div>' +
           '</div>'
         );
@@ -439,6 +462,22 @@ export function pintarMochilaYEquipo() {
   }
 }
 
+export function usarConsumibleMochila(idx) {
+  normalizarFichaJugador();
+  const yo = state.yo;
+  if (!Array.isArray(yo.mochila) || idx < 0 || idx >= yo.mochila.length) return;
+  const obj = yo.mochila[idx];
+  const catEf = obtenerCatalogoEfectivo();
+  const meta = catEf[obj] || infoObjeto(obj);
+  const maxHp = calcularVidaMaxima();
+  const curacion = Math.max(10, Number(meta.curacionHp ?? meta.hp ?? 20) || 20);
+  yo.mochila.splice(idx, 1);
+  yo.hp = Math.min(maxHp, (yo.hp || 0) + curacion);
+  logMensaje("Consumible", "Usaste <strong>" + escapeHtml(obj) + "</strong> y recuperaste +" + curacion + " HP.");
+  pintarTodo();
+  guardarPartida();
+}
+
 export function equiparObjeto(idx) {
   normalizarFichaJugador();
   const yo = state.yo;
@@ -447,6 +486,12 @@ export function equiparObjeto(idx) {
   const obj = yo.mochila[idx];
   const catEf = obtenerCatalogoEfectivo();
   const meta = catEf[obj] || infoObjeto(obj);
+  const tipoNoEq = obtenerTipoNoEquipable(obj, meta);
+  if (tipoNoEq) {
+    const label = TIPO_LABEL_ES[tipoNoEq] || tipoNoEq;
+    logMensaje("Equipo", "<strong>" + escapeHtml(obj) + "</strong> es un <em>" + escapeHtml(label) + "</em> y no se equipa en el perfil.");
+    return;
+  }
   const slotId = resolverSlotEquipo(obj, meta);
   const prev = yo.equipo[slotId] || null;
 
@@ -931,4 +976,8 @@ export function pintarTodo() {
   if (typeof window.actualizarEscena3D === "function") {
     window.actualizarEscena3D();
   }
+}
+
+if (typeof window !== "undefined") {
+  window.usarConsumibleMochila = usarConsumibleMochila;
 }
