@@ -99,7 +99,7 @@ button.main:hover { background: #fbbf24; }
 .cell.tree { background: #12261a; color: #4ade80; }
 .cell.sand { background: #4a3b1d; color: #fcd34d; }
 .cell.wall { background: #334155; color: #e2e8f0; }
-.cell.stone { background: #475569; color: #f1f5f9; }
+.cell.stone, .cell.stone_coal, .cell.stone_iron { background: #475569; color: #f1f5f9; }
 .cell.grass { background: #1a2d22; color: #86efac; }
 .cell.me { outline: 2px solid #ffffff; color: #ffffff; }
 .cell.other-player {
