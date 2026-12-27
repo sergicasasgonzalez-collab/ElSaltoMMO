@@ -1,8 +1,27 @@
 import { ZONAS } from "./data.js";
 import { state } from "./state.js";
 import { guardarPartida } from "./db.js";
-import { escapeHtml, logMensaje, pintarTodo } from "./ui_5.js";
 import { obtenerCatalogoEfectivo } from "./admin_catalogo.js";
+
+function escapeHtmlLocal(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function logMensajeLocal(etiqueta, textoHtml) {
+  if (typeof window !== "undefined" && typeof window.logMensaje === "function") {
+    window.logMensaje(etiqueta, textoHtml);
+  }
+}
+
+function pintarTodoLocal() {
+  if (typeof window !== "undefined" && typeof window.pintarTodo === "function") {
+    window.pintarTodo();
+  }
+}
 
 function asegurarEstadoCriaturas() {
   if (!state.ENEMIGOS_POR_ZONA || typeof state.ENEMIGOS_POR_ZONA !== "object") {
@@ -147,12 +166,12 @@ function renderizarFilasDropsDom(drops) {
     dl.id = listId;
     document.body.appendChild(dl);
   }
-  dl.innerHTML = catNames.map((n) => '<option value="' + escapeHtml(n) + '"></option>').join("");
+  dl.innerHTML = catNames.map((n) => '<option value="' + escapeHtmlLocal(n) + '"></option>').join("");
 
   const arr = Array.isArray(drops) && drops.length ? drops : [{ item: "", min: 1, max: 1, chance: 50, garantizado: false }];
   cont.innerHTML = arr.map((d) => (
     '<div class="criatura-drop-row" style="display:grid;grid-template-columns:2fr 70px 70px 80px auto auto;gap:6px;align-items:center;margin-bottom:6px;">' +
-      '<input type="text" list="' + listId + '" class="drop-item-input" placeholder="Ítem del catálogo..." value="' + escapeHtml(d.item || "") + '" />' +
+      '<input type="text" list="' + listId + '" class="drop-item-input" placeholder="Ítem del catálogo..." value="' + escapeHtmlLocal(d.item || "") + '" />' +
       '<input type="number" min="1" class="drop-min-input" title="Mínimo" value="' + (d.min || 1) + '" />' +
       '<input type="number" min="1" class="drop-max-input" title="Máximo" value="' + (d.max || 1) + '" />' +
       '<input type="number" min="1" max="100" class="drop-chance-input" title="% Probabilidad" value="' + (d.chance ?? 50) + '"' + (d.garantizado ? ' disabled' : '') + ' />' +
@@ -185,7 +204,7 @@ export function clonarCriaturaComoPlantilla(idCriatura) {
   setVal("criaturaOro", base.oroBase || 10);
   setVal("criaturaSvg", base.svgArte || "👾");
   renderizarFilasDropsDom(base.drops);
-  logMensaje("Admin Criaturas", "Plantilla cargada desde <strong>" + escapeHtml(base.nombre) + "</strong>.");
+  logMensajeLocal("Admin Criaturas", "Plantilla cargada desde <strong>" + escapeHtmlLocal(base.nombre) + "</strong>.");
 }
 
 export function cargarCriaturaParaEditar(idCriatura) {
@@ -245,14 +264,14 @@ export function guardarCriaturaCatalogoAdmin() {
 
   guardarPartida();
   renderizarCatalogoCriaturasAdmin();
-  pintarTodo();
-  logMensaje("Admin Criaturas", "Criatura <strong>" + escapeHtml(nombre) + "</strong> guardada en <strong>" + escapeHtml(zona) + "</strong>.");
+  pintarTodoLocal();
+  logMensajeLocal("Admin Criaturas", "Criatura <strong>" + escapeHtmlLocal(nombre) + "</strong> guardada en <strong>" + escapeHtmlLocal(zona) + "</strong>.");
 }
 
 export function colocarSpawnCriaturaEnZona() {
   asegurarEstadoCriaturas();
   const criaturaId = String(document.getElementById("spawnCriaturaSelect")?.value || "").trim();
-  const zona = String(document.getElementById("spawnZonaSelect")?.value || state.yo.zona || "bosque");
+  const zona = String(document.getElementById("spawnZonaSelect")?.value || state.yo?.zona || "bosque");
   const x = Math.max(0, Math.min(19, parseInt(document.getElementById("spawnX")?.value, 10) || 0));
   const y = Math.max(0, Math.min(19, parseInt(document.getElementById("spawnY")?.value, 10) || 0));
   if (!criaturaId) return;
@@ -275,8 +294,8 @@ export function colocarSpawnCriaturaEnZona() {
 
   guardarPartida();
   renderizarSpawnsCriaturasAdmin();
-  pintarTodo();
-  logMensaje("Admin Criaturas", "Spawn de <strong>" + escapeHtml(base.nombre) + "</strong> colocado en " + escapeHtml(zona) + " (" + x + "," + y + ").");
+  pintarTodoLocal();
+  logMensajeLocal("Admin Criaturas", "Spawn de <strong>" + escapeHtmlLocal(base.nombre) + "</strong> colocado en " + escapeHtmlLocal(zona) + " (" + x + "," + y + ").");
 }
 
 export function eliminarSpawnCriatura(spawnId) {
@@ -287,7 +306,7 @@ export function eliminarSpawnCriatura(spawnId) {
   }
   guardarPartida();
   renderizarSpawnsCriaturasAdmin();
-  pintarTodo();
+  pintarTodoLocal();
 }
 
 export function renderizarSpawnsCriaturasAdmin() {
@@ -301,8 +320,8 @@ export function renderizarSpawnsCriaturasAdmin() {
   }
   cont.innerHTML = spawns.map((sp) => (
     '<div class="shop-item" style="padding:6px 8px;">' +
-      '<span><strong>' + escapeHtml(sp.nombre || sp.criaturaId) + '</strong> · <span class="muted">' + escapeHtml(sp.zona) + ' (' + sp.x + ',' + sp.y + ')</span></span>' +
-      '<button type="button" class="mini-btn" onclick="window.__adminCriaturas.eliminarSpawn(\'' + escapeHtml(sp.id) + '\')">Quitar</button>' +
+      '<span><strong>' + escapeHtmlLocal(sp.nombre || sp.criaturaId) + '</strong> · <span class="muted">' + escapeHtmlLocal(sp.zona) + ' (' + sp.x + ',' + sp.y + ')</span></span>' +
+      '<button type="button" class="mini-btn" onclick="window.__adminCriaturas.eliminarSpawn(\'' + escapeHtmlLocal(sp.id) + '\')">Quitar</button>' +
     '</div>'
   )).join("");
 }
@@ -319,7 +338,7 @@ export function renderizarCatalogoCriaturasAdmin() {
   if (selSpawn) {
     const prev = selSpawn.value;
     selSpawn.innerHTML = catalogo.map((c) => (
-      '<option value="' + escapeHtml(c.id) + '">' + escapeHtml(c.nombre + " (" + c.zona + ")") + '</option>'
+      '<option value="' + escapeHtmlLocal(c.id) + '">' + escapeHtmlLocal(c.nombre + " (" + c.zona + ")") + '</option>'
     )).join("");
     if (prev && catalogo.some((c) => c.id === prev)) selSpawn.value = prev;
   }
@@ -345,14 +364,14 @@ export function renderizarCatalogoCriaturasAdmin() {
     return (
       '<div class="shop-item" style="align-items:flex-start;gap:8px;">' +
         '<div>' +
-          '<strong>' + escapeHtml(c.svgArte) + ' ' + escapeHtml(c.nombre) + '</strong> ' +
-          '<span class="pill" style="font-size:10px;">' + escapeHtml(c.zona) + '</span> ' +
-          '<span class="muted" style="font-size:11px;">' + escapeHtml(c.elemento + " · " + c.rangoNivel + " · HP " + c.hpBase + " · ATK " + c.atkBase + " · XP " + c.xpBase) + '</span>' +
-          '<div class="muted" style="font-size:11px;margin-top:2px;">Drops: ' + escapeHtml(dropsResumen || "Sin drops") + '</div>' +
+          '<strong>' + escapeHtmlLocal(c.svgArte) + ' ' + escapeHtmlLocal(c.nombre) + '</strong> ' +
+          '<span class="pill" style="font-size:10px;">' + escapeHtmlLocal(c.zona) + '</span> ' +
+          '<span class="muted" style="font-size:11px;">' + escapeHtmlLocal(c.elemento + " · " + c.rangoNivel + " · HP " + c.hpBase + " · ATK " + c.atkBase + " · XP " + c.xpBase) + '</span>' +
+          '<div class="muted" style="font-size:11px;margin-top:2px;">Drops: ' + escapeHtmlLocal(dropsResumen || "Sin drops") + '</div>' +
         '</div>' +
         '<div class="row" style="gap:4px;flex-shrink:0;">' +
-          '<button type="button" class="mini-btn" onclick="window.__adminCriaturas.clonar(\'' + escapeHtml(c.id) + '\')">Clonar</button>' +
-          '<button type="button" class="mini-btn main" onclick="window.__adminCriaturas.editar(\'' + escapeHtml(c.id) + '\')">Editar</button>' +
+          '<button type="button" class="mini-btn" onclick="window.__adminCriaturas.clonar(\'' + escapeHtmlLocal(c.id) + '\')">Clonar</button>' +
+          '<button type="button" class="mini-btn main" onclick="window.__adminCriaturas.editar(\'' + escapeHtmlLocal(c.id) + '\')">Editar</button>' +
         '</div>' +
       '</div>'
     );
@@ -360,12 +379,13 @@ export function renderizarCatalogoCriaturasAdmin() {
 }
 
 export function montarPanelCriaturasAdmin() {
-  const host = document.getElementById("panelCriaturasAdminHost") || document.getElementById("adminMasterPanel") || document.body;
+  if (typeof document === "undefined") return;
+  const host = document.getElementById("panelCriaturasAdminHost") || document.getElementById("adminMasterPanel");
   if (!host) return;
   let box = document.getElementById("panelCriaturasAdminBox");
   if (!box) {
     const zonas = obtenerZonasDisponibles();
-    const optsZona = zonas.map((z) => '<option value="' + escapeHtml(z) + '">' + escapeHtml(ZONAS[z]?.nombre || z) + '</option>').join("");
+    const optsZona = zonas.map((z) => '<option value="' + escapeHtmlLocal(z) + '">' + escapeHtmlLocal(ZONAS[z]?.nombre || z) + '</option>').join("");
     box = document.createElement("div");
     box.id = "panelCriaturasAdminBox";
     box.className = "card";
