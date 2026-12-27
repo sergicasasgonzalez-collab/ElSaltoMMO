@@ -221,7 +221,11 @@ function completarEntradaConPartida(guardada, nombre, estilo, passHash) {
   document.getElementById("screenJuego")?.classList.remove("hidden");
   abrirDrawerDerecho(null);
   mostrarNivel(2);
-  pintarTodo();
+  try {
+    pintarTodo();
+  } catch (err) {
+    console.error("[ElSaltoMMO] Error al pintar partida tras login:", err);
+  }
   iniciarBuclePresencia();
   iniciarBucleChat();
 
@@ -463,7 +467,7 @@ document.addEventListener("keydown", (ev) => {
       cerrarPosadaModal();
       return;
     }
-    const mTab = document.getElementById("tablonMisionesModal");
+    const mTab = document.getElementById("tablonModal");
     if (mTab && !mTab.classList.contains("hidden")) {
       cerrarTablonMisiones();
     }
