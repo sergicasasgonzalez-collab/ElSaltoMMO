@@ -640,6 +640,7 @@ function dispararPulsoAtaqueCombate() {
   if (frames.length >= 2) {
     _combatAnimFrameIdx = (_combatAnimFrameIdx + 1) % frames.length;
     aplicarFrameCombateEnDom(en);
+  aplicarRetratoJugadorEnDom();
   }
   const img = document.getElementById("enemyAnimImg");
   if (img && !img.classList.contains("hidden")) {
@@ -647,6 +648,14 @@ function dispararPulsoAtaqueCombate() {
     img.style.transform = "scale(1.06)";
     setTimeout(() => {
       if (img) img.style.transform = "scale(1)";
+    }, 180);
+  }
+  const pImg = document.getElementById("playerCombatImg");
+  if (pImg && !pImg.classList.contains("hidden")) {
+    pImg.style.transition = "transform 160ms ease";
+    pImg.style.transform = "translateX(6px) scale(1.03)";
+    setTimeout(() => {
+      if (pImg) pImg.style.transform = "translateX(0) scale(1)";
     }, 180);
   }
 }
@@ -665,6 +674,37 @@ function iniciarAnimacionCombate(en) {
     _combatAnimFrameIdx = (_combatAnimFrameIdx + 1) % frames.length;
     aplicarFrameCombateEnDom(state.estadoCombate.enemigo);
   }, 1000);
+}
+
+function obtenerRetratoJugadorCombate() {
+  const yo = state.yo || {};
+  const candidatos = [
+    yo.imgCombate,
+    yo.retratoCombate,
+    yo.avatarCombate,
+    yo.imagen,
+    yo.avatar,
+    "./img/personajes/personaje001.jpg"
+  ];
+  for (const c of candidatos) {
+    if (typeof c === "string" && c.trim()) return c.trim();
+  }
+  return "./img/personajes/personaje001.jpg";
+}
+
+function aplicarRetratoJugadorEnDom() {
+  const img = document.getElementById("playerCombatImg");
+  const fb = document.getElementById("playerCombatFallback");
+  if (!img) return;
+  const srcImg = obtenerRetratoJugadorCombate();
+  img.onerror = () => {
+    img.classList.add("hidden");
+    if (fb) fb.classList.remove("hidden");
+  };
+  img.src = srcImg;
+  img.alt = (state.yo && state.yo.nombre) ? ("Retrato de " + state.yo.nombre) : "Retrato del personaje";
+  img.classList.remove("hidden");
+  if (fb) fb.classList.add("hidden");
 }
 
 function asegurarEstructuraCombateModal(modal) {
@@ -702,6 +742,12 @@ function asegurarEstructuraCombateModal(modal) {
           '<div class="hp-bar-bg"><div id="enemyHpBar" class="hp-bar-fill" style="width:100%;"></div></div>' +
         '</div>' +
         '<div class="combatant-card">' +
+          '<div id="playerCombatBox" style="display:flex;flex-direction:column;gap:8px;margin-bottom:8px;padding:8px;border-radius:10px;border:1px solid #33486b;background:#090d16;">' +
+            '<div style="width:100%;height:clamp(260px,36vh,360px);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#0f172a;">' +
+              '<img id="playerCombatImg" alt="Personaje" class="hidden" style="width:100%;height:100%;object-fit:contain;display:block;" />' +
+              '<span id="playerCombatFallback" style="font-size:72px;line-height:1;">🛡️</span>' +
+            '</div>' +
+          '</div>' +
           '<div class="row" style="justify-content:space-between;">' +
             '<strong id="playerCombatNombre">Jugador</strong>' +
             '<span id="playerCombatNv" class="pill">Nv. 1</span>' +
