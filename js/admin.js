@@ -16,9 +16,15 @@ import {
   tipoCasilla
 } from "./combat.js";
 import {
+  editarItemCatalogoAdmin,
   montarPanelCatalogoAdmin,
   refrescarListaCatalogoAdmin
 } from "./admin_catalogo.js";
+
+if (typeof window !== "undefined") {
+  window.editarItemCatalogoAdmin = editarItemCatalogoAdmin;
+  window.refrescarListaCatalogoAdmin = refrescarListaCatalogoAdmin;
+}
 
 let _ultimoKeyCargadoAdmin = "";
 

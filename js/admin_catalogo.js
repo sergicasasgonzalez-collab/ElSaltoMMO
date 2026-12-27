@@ -318,18 +318,24 @@ export function guardarItemCatalogoAdmin(payload) {
   const nombre = String((payload && payload.nombre) || "").trim();
   if (!nombre) return { ok: false, error: "Debes indicar un nombre de objeto." };
 
+  const esBase = Boolean(CATALOGO_OBJETOS && Object.prototype.hasOwnProperty.call(CATALOGO_OBJETOS, nombre));
+  const basePrev = esBase ? CATALOGO_OBJETOS[nombre] : {};
+  const customPrev = (state.CATALOGO_CUSTOM && state.CATALOGO_CUSTOM[nombre]) || {};
+
   const entrada = normalizarEntradaCatalogo(nombre, {
-    tipo: payload.tipo || "equipo",
-    slot: payload.slot || "cinturon",
-    peso: payload.peso,
-    precioCompra: payload.precioCompra,
-    precioVenta: payload.precioVenta,
-    zonas: payload.zonas || ["todas"],
-    desc: payload.desc || "",
-    atributos: payload.atributos || {},
-    resistencias: payload.resistencias || {},
-    enMercado: payload.enMercado !== false,
-    esCustom: true
+    ...basePrev,
+    ...customPrev,
+    tipo: payload.tipo ?? customPrev.tipo ?? basePrev.tipo ?? "equipo",
+    slot: payload.slot ?? customPrev.slot ?? basePrev.slot ?? "cinturon",
+    peso: payload.peso ?? customPrev.peso ?? basePrev.peso,
+    precioCompra: payload.precioCompra ?? customPrev.precioCompra ?? basePrev.precioCompra,
+    precioVenta: payload.precioVenta ?? customPrev.precioVenta ?? basePrev.precioVenta,
+    zonas: payload.zonas ?? customPrev.zonas ?? basePrev.zonas ?? ["todas"],
+    desc: payload.desc ?? customPrev.desc ?? basePrev.desc ?? "",
+    atributos: payload.atributos ?? customPrev.atributos ?? basePrev.atributos ?? {},
+    resistencias: payload.resistencias ?? customPrev.resistencias ?? basePrev.resistencias ?? {},
+    enMercado: payload.enMercado !== undefined ? Boolean(payload.enMercado) : (customPrev.enMercado !== false),
+    esCustom: !esBase
   });
 
   state.CATALOGO_CUSTOM[nombre] = entrada;
@@ -340,6 +346,56 @@ export function guardarItemCatalogoAdmin(payload) {
   persistirCatalogoAdmin();
   guardarPartida();
   return { ok: true, item: entrada };
+}
+
+export function editarItemCatalogoAdmin(nombreOriginal, payload = {}) {
+  asegurarCatalogoAdminState();
+  const orig = String(nombreOriginal || "").trim();
+  const nuevoNombre = String((payload && payload.nombre) || orig).trim();
+  if (!orig || !nuevoNombre) {
+    return { ok: false, error: "Nombre de ítem no válido." };
+  }
+
+  const catalogo = obtenerCatalogoEfectivo();
+  const actual = catalogo[orig] || normalizarEntradaCatalogo(orig, {});
+  const esBaseOriginal = Boolean(CATALOGO_OBJETOS && Object.prototype.hasOwnProperty.call(CATALOGO_OBJETOS, orig));
+
+  const entrada = normalizarEntradaCatalogo(nuevoNombre, {
+    ...actual,
+    ...payload,
+    nombre: nuevoNombre,
+    esCustom: esBaseOriginal && orig === nuevoNombre ? false : true
+  });
+
+  if (orig !== nuevoNombre && state.CATALOGO_CUSTOM && Object.prototype.hasOwnProperty.call(state.CATALOGO_CUSTOM, orig)) {
+    delete state.CATALOGO_CUSTOM[orig];
+  }
+
+  state.CATALOGO_CUSTOM[nuevoNombre] = entrada;
+  if (CATALOGO_OBJETOS) {
+    CATALOGO_OBJETOS[nuevoNombre] = entrada;
+  }
+
+  // Sincronizar entradas en mochila si cambió el nombre o peso
+  const yo = state && state.yo;
+  if (yo && Array.isArray(yo.mochila)) {
+    yo.mochila.forEach((entry, idx) => {
+      if (typeof entry === "string") {
+        if (entry === orig && orig !== nuevoNombre) yo.mochila[idx] = nuevoNombre;
+      } else if (entry && typeof entry === "object") {
+        const nom = entry.nombre || entry.id || "";
+        if (nom === orig) {
+          entry.nombre = nuevoNombre;
+          entry.pesoUnit = entrada.peso;
+          entry.tipo = entrada.tipo;
+        }
+      }
+    });
+  }
+
+  persistirCatalogoAdmin();
+  guardarPartida();
+  return { ok: true, item: entrada, anterior: orig };
 }
 
 export function eliminarItemCustomAdmin(nombre) {
@@ -448,12 +504,14 @@ export function refrescarListaCatalogoAdmin() {
     const it = cat[k];
     const zTxt = (it.zonas || ["todas"]).join(", ");
     const tag = it.esCustom ? " [Custom]" : "";
+    const safeK = String(k).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    const btnEdit = `<button type="button" class="mini-btn main" onclick="adminEditarCatalogoItem('${safeK}')">Editar</button>`;
     const btnDel = it.esCustom
-      ? `<button type="button" class="mini-btn" onclick="adminBorrarCatalogoCustom('${k.replace(/'/g, "\'")}')">Borrar</button>`
+      ? `<button type="button" class="mini-btn" onclick="adminBorrarCatalogoCustom('${safeK}')">Borrar</button>`
       : "";
     const tipoLbl = it.tipo || "equipo";
     const slotLbl = tipoLbl === "equipo" ? it.slot : "sin slot";
-    return `<div class="inv-item"><div><strong>${k}</strong>${tag} <span class="muted">[${tipoLbl}] (${slotLbl} · ${it.peso} kg · ${it.precioCompra} oro · Zonas: ${zTxt})</span></div><div>${btnDel}</div></div>`;
+    return `<div class="inv-item"><div><strong>${k}</strong>${tag} <span class="muted">[${tipoLbl}] (${slotLbl} · ${it.peso} kg · ${it.precioCompra} oro · Zonas: ${zTxt})</span></div><div class="row" style="gap:6px;">${btnEdit}${btnDel}</div></div>`;
   }).join("");
 }
 
@@ -488,6 +546,27 @@ if (typeof window !== "undefined") {
     });
     const msg = document.getElementById("admCatalogoMsg");
     if (msg) msg.textContent = res.ok ? `Guardado «${res.item.nombre}» (${res.item.peso} kg, zona: ${zona}).` : res.error;
+    refrescarListaCatalogoAdmin();
+    if (typeof window.pintarTienda === "function") window.pintarTienda();
+    if (typeof window.pintarTodo === "function") window.pintarTodo();
+  };
+
+  window.adminEditarCatalogoItem = (nombre) => {
+    if (typeof window.abrirEditorItemAdmin === "function") {
+      window.abrirEditorItemAdmin(nombre);
+      return;
+    }
+    const cat = obtenerCatalogoEfectivo();
+    const actual = cat[nombre];
+    if (!actual) return;
+    const nuevoPeso = window.prompt(`Nuevo peso (kg) para ${nombre}:`, String(actual.peso ?? 1));
+    if (nuevoPeso === null) return;
+    const nuevoPrecio = window.prompt(`Nuevo precio compra (oro) para ${nombre}:`, String(actual.precioCompra ?? 5));
+    if (nuevoPrecio === null) return;
+    editarItemCatalogoAdmin(nombre, {
+      peso: Math.max(0, Number(nuevoPeso) || 0),
+      precioCompra: Math.max(0, Number(nuevoPrecio) || 0)
+    });
     refrescarListaCatalogoAdmin();
     if (typeof window.pintarTienda === "function") window.pintarTienda();
     if (typeof window.pintarTodo === "function") window.pintarTodo();
