@@ -102,6 +102,75 @@ export function persistirCatalogoAdmin() {
   } catch (_) {}
 }
 
+const DB_CATALOGO_PATH = "catalogoAdmin";
+const DB_OVERRIDES_PATH = "catalogoItemOverrides";
+
+function resolverUrlDbCatalogo(subPath) {
+  const base =
+    (typeof window !== "undefined" && (window.FIREBASE_DB_URL || window.DB_URL || window.RTDB_URL)) ||
+    (typeof state !== "undefined" && state && (state.FIREBASE_DB_URL || state.dbUrl)) ||
+    "";
+  if (!base) return "";
+  const cleanBase = String(base).replace(/\/+$/, "");
+  const cleanSub = String(subPath || "").replace(/^\/+/, "");
+  return `${cleanBase}/${cleanSub}.json`;
+}
+
+export async function sincronizarCatalogoConDb(accion = "push", datos = null) {
+  const url = resolverUrlDbCatalogo(DB_CATALOGO_PATH);
+  if (!url || typeof fetch !== "function") return { ok: false, motivo: "sin_db_url" };
+
+  try {
+    if (accion === "pull") {
+      const res = await fetch(url);
+      if (!res.ok) return { ok: false, status: res.status };
+      const data = await res.json();
+      if (data && typeof data === "object") {
+        asegurarCatalogoAdminState();
+        if (data.items && typeof data.items === "object") {
+          state.CATALOGO_CUSTOM = { ...data.items, ...state.CATALOGO_CUSTOM };
+        }
+        if (data.stockPorZona && typeof data.stockPorZona === "object") {
+          state.STOCK_POR_ZONA = { ...data.stockPorZona, ...state.STOCK_POR_ZONA };
+        }
+        persistirCatalogoAdmin();
+      }
+      return { ok: true };
+    }
+
+    const payload = datos || {
+      items: state.CATALOGO_CUSTOM || {},
+      stockPorZona: state.STOCK_POR_ZONA || {},
+      updatedAt: Date.now()
+    };
+    const res = await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    return { ok: res.ok, status: res.status };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message ? err.message : err) };
+  }
+}
+
+export async function guardarOverrideItemDb(nombre, overrideData) {
+  const cleanName = encodeURIComponent(String(nombre || "").trim());
+  if (!cleanName) return { ok: false };
+  const url = resolverUrlDbCatalogo(`${DB_OVERRIDES_PATH}/${cleanName}`);
+  if (!url || typeof fetch !== "function") return { ok: false, motivo: "sin_db_url" };
+  try {
+    const res = await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...(overrideData || {}), updatedAt: Date.now() })
+    });
+    return { ok: res.ok, status: res.status };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message ? err.message : err) };
+  }
+}
+
 export function obtenerCatalogoEfectivo() {
   asegurarCatalogoAdminState();
   const out = {};
@@ -344,6 +413,8 @@ export function guardarItemCatalogoAdmin(payload) {
   }
 
   persistirCatalogoAdmin();
+  sincronizarCatalogoConDb("push");
+  guardarOverrideItemDb(nombre, entrada);
   guardarPartida();
   return { ok: true, item: entrada };
 }
@@ -394,6 +465,8 @@ export function editarItemCatalogoAdmin(nombreOriginal, payload = {}) {
   }
 
   persistirCatalogoAdmin();
+  sincronizarCatalogoConDb("push");
+  guardarOverrideItemDb(nuevoNombre, entrada);
   guardarPartida();
   return { ok: true, item: entrada, anterior: orig };
 }
@@ -403,6 +476,7 @@ export function eliminarItemCustomAdmin(nombre) {
   if (!nombre || !state.CATALOGO_CUSTOM[nombre]) return false;
   delete state.CATALOGO_CUSTOM[nombre];
   persistirCatalogoAdmin();
+  sincronizarCatalogoConDb("push");
   guardarPartida();
   return true;
 }
