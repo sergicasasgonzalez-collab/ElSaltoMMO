@@ -20,6 +20,10 @@ import {
   montarPanelCatalogoAdmin,
   refrescarListaCatalogoAdmin
 } from "./admin_catalogo.js";
+import {
+  montarPanelCriaturasAdmin,
+  sincronizarCriaturasEnEstado
+} from "./admin_criaturas.js";
 
 if (typeof window !== "undefined") {
   window.editarItemCatalogoAdmin = editarItemCatalogoAdmin;
@@ -292,6 +296,8 @@ export function actualizarUiMaster() {
     asegurarControlTablonCasilla();
     montarPanelCatalogoAdmin();
     refrescarListaCatalogoAdmin();
+    sincronizarCriaturasEnEstado();
+    montarPanelCriaturasAdmin();
     cargarCasillaActualEnEditor(state.yo.x, state.yo.y, false);
   }
 }
@@ -315,6 +321,8 @@ export function toggleModoMaster() {
     asegurarControlTablonCasilla();
     montarPanelCatalogoAdmin();
     refrescarListaCatalogoAdmin();
+    sincronizarCriaturasEnEstado();
+    montarPanelCriaturasAdmin();
     cargarCasillaActualEnEditor(state.yo.x, state.yo.y, true);
     actualizarListaEnemigosAdmin();
     setMsgAdmin("Modo Master activado: campos cargados con la casilla actual.");
@@ -646,6 +654,7 @@ export function guardarEnemigoDesdeAdmin() {
   if (!Array.isArray(state.ENEMIGOS_POR_ZONA[zId])) state.ENEMIGOS_POR_ZONA[zId] = [];
   const lista = state.ENEMIGOS_POR_ZONA[zId];
   const idFinal = idSel === "__nuevo__" ? (nombre.toLowerCase().replace(/[^a-z0-9]+/g, "_") + "_" + Date.now()) : idSel;
+  const previo = lista.find((x) => x.id === idFinal);
 
   const objEn = {
     id: idFinal,
@@ -658,7 +667,9 @@ export function guardarEnemigoDesdeAdmin() {
     oroBase,
     probBase: probPct / 100,
     dropGarantizadoOProb: drop || "Concha de escarabajo de fuego",
-    dropsPosibles: drop ? [drop] : ["Concha de escarabajo de fuego"]
+    dropsPosibles: drop ? [drop] : ["Concha de escarabajo de fuego"],
+    imgCombate: (previo && previo.imgCombate) || "",
+    imgHuir: (previo && previo.imgHuir) || ""
   };
 
   const idx = lista.findIndex((x) => x.id === idFinal);
@@ -676,6 +687,7 @@ export function guardarEnemigoDesdeAdmin() {
 
   guardarEnemigosMundoDb();
   actualizarListaEnemigosAdmin();
+  montarPanelCriaturasAdmin();
   if (typeof window.pintarTablaEnemigosDrops === "function") window.pintarTablaEnemigosDrops();
   setMsgAdmin("Enemigo «" + nombre + "» guardado en " + zId + ".");
 }
@@ -687,6 +699,7 @@ export function eliminarEnemigoDesdeAdmin() {
   state.ENEMIGOS_POR_ZONA[zId] = state.ENEMIGOS_POR_ZONA[zId].filter((x) => x.id !== idSel);
   guardarEnemigosMundoDb();
   actualizarListaEnemigosAdmin();
+  montarPanelCriaturasAdmin();
   if (typeof window.pintarTablaEnemigosDrops === "function") window.pintarTablaEnemigosDrops();
   setMsgAdmin("Enemigo eliminado de " + zId + ".");
 }
