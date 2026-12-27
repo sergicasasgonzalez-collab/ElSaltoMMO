@@ -300,7 +300,11 @@ export function normalizarFichaJugador() {
   const maxHp = calcularVidaMaxima();
   if (typeof yo.hp !== "number" || isNaN(yo.hp)) yo.hp = maxHp;
   if (yo.hp > maxHp) yo.hp = maxHp;
-  sincronizarCriaturasEnEstado();
+  if (typeof sincronizarCriaturasEnEstado === "function") {
+    try { sincronizarCriaturasEnEstado(); } catch (_) {}
+  } else if (typeof window !== "undefined" && typeof window.sincronizarCriaturasEnEstado === "function") {
+    try { window.sincronizarCriaturasEnEstado(); } catch (_) {}
+  }
 }
 
 export function xpNecesariaParaNivel(nivelActual) {
