@@ -676,35 +676,61 @@ function iniciarAnimacionCombate(en) {
   }, 1000);
 }
 
-function obtenerRetratoJugadorCombate() {
+function obtenerCandidatosRetratoJugador() {
   const yo = state.yo || {};
-  const candidatos = [
+  const raw = [
     yo.imgCombate,
     yo.retratoCombate,
     yo.avatarCombate,
     yo.imagen,
     yo.avatar,
-    "./img/personajes/personaje001.jpg"
+    "img/personajes/personaje001.jpg",
+    "./img/personajes/personaje001.jpg",
+    "img/personajes/personaje001.png",
+    "img/personajes/personaje001.webp",
+    "img/personajes/Personaje001.jpg"
   ];
-  for (const c of candidatos) {
-    if (typeof c === "string" && c.trim()) return c.trim();
+  const vistos = new Set();
+  const lista = [];
+  for (const c of raw) {
+    if (typeof c === "string") {
+      const limpio = c.trim();
+      if (limpio && !vistos.has(limpio)) {
+        vistos.add(limpio);
+        lista.push(limpio);
+      }
+    }
   }
-  return "./img/personajes/personaje001.jpg";
+  return lista;
 }
 
 function aplicarRetratoJugadorEnDom() {
   const img = document.getElementById("playerCombatImg");
   const fb = document.getElementById("playerCombatFallback");
   if (!img) return;
-  const srcImg = obtenerRetratoJugadorCombate();
-  img.onerror = () => {
-    img.classList.add("hidden");
-    if (fb) fb.classList.remove("hidden");
+  const candidatos = obtenerCandidatosRetratoJugador();
+  let idx = 0;
+
+  const intentar = () => {
+    if (idx >= candidatos.length) {
+      img.classList.add("hidden");
+      if (fb) {
+        fb.classList.remove("hidden");
+        fb.title = "No cargó: img/personajes/personaje001.jpg";
+      }
+      return;
+    }
+    const srcImg = candidatos[idx++];
+    img.onerror = intentar;
+    img.onload = () => {
+      img.classList.remove("hidden");
+      if (fb) fb.classList.add("hidden");
+    };
+    img.src = srcImg;
+    img.alt = (state.yo && state.yo.nombre) ? ("Retrato de " + state.yo.nombre) : "Retrato del personaje";
   };
-  img.src = srcImg;
-  img.alt = (state.yo && state.yo.nombre) ? ("Retrato de " + state.yo.nombre) : "Retrato del personaje";
-  img.classList.remove("hidden");
-  if (fb) fb.classList.add("hidden");
+
+  intentar();
 }
 
 function asegurarEstructuraCombateModal(modal) {
