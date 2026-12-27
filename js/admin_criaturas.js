@@ -118,7 +118,7 @@ function construirCatalogoCriaturas() {
       const drops = Array.isArray(en.drops)
         ? en.drops.map(normalizarDropEntry).filter(Boolean)
         : (Array.isArray(en.dropsPosibles) ? en.dropsPosibles.map(normalizarDropEntry).filter(Boolean) : []);
-      const imgCombate = normalizarRutaEnemigo(en.imgCombate || en.imgFrameA || "");
+      const imgCombate = normalizarRutaEnemigo(en.imgCombate || en.img || en.imgFrameA || "");
       const imgHuir = normalizarRutaEnemigo(en.imgHuir || en.imgFrameB || "");
       lista.push({
         id: idStr,
@@ -132,6 +132,7 @@ function construirCatalogoCriaturas() {
         xpBase: Number(en.xpBase ?? 25) || 25,
         oroBase: Number(en.oroBase ?? 10) || 10,
         svgArte: en.svgArte || "👾",
+        img: imgCombate,
         imgCombate,
         imgHuir,
         drops,
@@ -143,11 +144,14 @@ function construirCatalogoCriaturas() {
   state.CRIATURAS_CUSTOM.forEach((c) => {
     if (!c || !c.id || seenIds.has(String(c.id))) return;
     seenIds.add(String(c.id));
+    const imgCombate = normalizarRutaEnemigo(c.imgCombate || c.img || c.imgFrameA || "");
+    const imgHuir = normalizarRutaEnemigo(c.imgHuir || c.imgFrameB || "");
     lista.push({
       ...c,
       id: String(c.id),
-      imgCombate: normalizarRutaEnemigo(c.imgCombate || c.imgFrameA || ""),
-      imgHuir: normalizarRutaEnemigo(c.imgHuir || c.imgFrameB || ""),
+      img: imgCombate,
+      imgCombate,
+      imgHuir,
       drops: Array.isArray(c.drops) ? c.drops.map(normalizarDropEntry).filter(Boolean) : [],
       esCustom: true
     });
@@ -163,11 +167,12 @@ function registrarCriaturaEnZona(criatura) {
     state.ENEMIGOS_POR_ZONA[zId] = [];
   }
   const idx = state.ENEMIGOS_POR_ZONA[zId].findIndex((e) => e && String(e.id) === String(criatura.id));
+  const prevEntry = idx >= 0 ? state.ENEMIGOS_POR_ZONA[zId][idx] : null;
   const dropsPosibles = (criatura.drops || []).map((d) => d.item);
   const firstDrop = dropsPosibles[0] || "";
-  const imgCombate = normalizarRutaEnemigo(criatura.imgCombate || "");
-  const imgHuir = normalizarRutaEnemigo(criatura.imgHuir || "");
-  const entry = {
+  const imgCombate = normalizarRutaEnemigo(criatura.imgCombate || criatura.img || prevEntry?.imgCombate || prevEntry?.img || "");
+  const imgHuir = normalizarRutaEnemigo(criatura.imgHuir || prevEntry?.imgHuir || "");
+  const entry = Object.assign({}, prevEntry || {}, {
     id: criatura.id,
     nombre: criatura.nombre,
     zona: zId,
@@ -182,12 +187,13 @@ function registrarCriaturaEnZona(criatura) {
     xpBase: Number(criatura.xpBase) || 25,
     oroBase: Number(criatura.oroBase) || 10,
     svgArte: criatura.svgArte || "👾",
+    img: imgCombate,
     imgCombate,
     imgHuir,
     drops: criatura.drops || [],
     dropsPosibles,
     dropGarantizadoOProb: firstDrop
-  };
+  });
   if (idx >= 0) state.ENEMIGOS_POR_ZONA[zId][idx] = entry;
   else state.ENEMIGOS_POR_ZONA[zId].push(entry);
 }
@@ -336,6 +342,7 @@ export function guardarCriaturaCatalogoAdmin() {
     xpBase: Math.max(0, Number(document.getElementById("criaturaXp")?.value) || 25),
     oroBase: Math.max(0, Number(document.getElementById("criaturaOro")?.value) || 10),
     svgArte: String(document.getElementById("criaturaSvg")?.value || "👾").trim() || "👾",
+    img: imgCombate,
     imgCombate,
     imgHuir,
     drops: leerDropsDesdeDom(),
@@ -486,7 +493,7 @@ export function renderizarCatalogoCriaturasAdmin() {
 
 export function montarPanelCriaturasAdmin() {
   if (typeof document === "undefined") return;
-  const host = document.getElementById("panelCriaturasAdminHost") || document.getElementById("adminMasterPanel");
+  const host = document.getElementById("panelCriaturasAdminHost") || document.getElementById("adminMasterPanel") || document.getElementById("panelMaster");
   if (!host) return;
   let box = document.getElementById("panelCriaturasAdminBox");
   if (!box) {
