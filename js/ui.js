@@ -1298,6 +1298,7 @@ export function pintarTodo() {
 if (typeof window !== "undefined") {
   window.pintarTodo = pintarTodo;
   window.logMensaje = logMensaje;
+  window.mostrarAvisoSuceso = mostrarAvisoSuceso;
   window.usarConsumibleMochila = usarConsumibleMochila;
   window.seleccionarCategoriaMercado = seleccionarCategoriaMercado;
   window.venderStackCompletoMochila = venderStackCompletoMochila;

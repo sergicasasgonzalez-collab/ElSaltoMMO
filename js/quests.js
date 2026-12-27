@@ -2,7 +2,28 @@
 import { state, ganarXpYSubirNiveles } from "./state.js";
 import { guardarPartida } from "./db.js";
 import { esCasillaMercado } from "./combat.js";
-import { escapeHtml, logMensaje, mostrarAvisoSuceso, pintarTodo } from "./ui.js";
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+function logMensaje(etiqueta, textoHtml) {
+  if (typeof window !== "undefined" && typeof window.logMensaje === "function") {
+    window.logMensaje(etiqueta, textoHtml);
+  }
+}
+function mostrarAvisoSuceso(htmlMsg, esRespawn) {
+  if (typeof window !== "undefined" && typeof window.mostrarAvisoSuceso === "function") {
+    window.mostrarAvisoSuceso(htmlMsg, esRespawn);
+  }
+}
+function pintarTodo() {
+  if (typeof window !== "undefined" && typeof window.pintarTodo === "function") {
+    window.pintarTodo();
+  }
+}
 
 export const MISIONES_BASE_V053 = [
   {
