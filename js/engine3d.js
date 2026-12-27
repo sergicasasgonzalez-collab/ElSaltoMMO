@@ -612,18 +612,18 @@ function reconstruirMundo3D(zId) {
   const wallMat = new THREE.MeshStandardMaterial({ map: muroTex, color: 0xdbeafe, roughness: 0.85 });
   const stoneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
   const coalOreMat = new THREE.MeshStandardMaterial({
-    color: 0x3a4352,
-    emissive: 0x111827,
-    emissiveIntensity: 0.55,
-    roughness: 0.95,
-    metalness: 0.15
+    color: 0x1f242d,
+    emissive: 0x090d16,
+    emissiveIntensity: 0.35,
+    roughness: 0.98,
+    metalness: 0.08
   });
   const ironOreMat = new THREE.MeshStandardMaterial({
-    color: 0x8b7e74,
-    emissive: 0x4a3525,
-    emissiveIntensity: 0.45,
-    roughness: 0.45,
-    metalness: 0.72
+    color: 0x7c4a2d,
+    emissive: 0x3b1d0e,
+    emissiveIntensity: 0.35,
+    roughness: 0.65,
+    metalness: 0.35
   });
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
   const crownMat = new THREE.MeshStandardMaterial({ color: 0x1f6f3b, roughness: 0.8 });
@@ -667,8 +667,8 @@ function reconstruirMundo3D(zId) {
         if (t === "stone_coal" || t === "stone_iron") {
           const vetaGeo = new THREE.DodecahedronGeometry(0.14, 0);
           const vetaMat = t === "stone_coal"
-            ? new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.95, metalness: 0.2 })
-            : new THREE.MeshStandardMaterial({ color: 0xd6b89c, roughness: 0.32, metalness: 0.85 });
+            ? new THREE.MeshStandardMaterial({ color: 0x090b0f, roughness: 0.98, metalness: 0.12 })
+            : new THREE.MeshStandardMaterial({ color: 0x9a5b34, roughness: 0.55, metalness: 0.42 });
           sharedMaterials.push(vetaMat);
           const veta1 = new THREE.Mesh(vetaGeo, vetaMat);
           veta1.position.set(x + 0.66, 0.36, y + 0.56);
