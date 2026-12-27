@@ -704,11 +704,21 @@ function obtenerCandidatosRetratoJugador() {
   return lista;
 }
 
+let _retratoJugadorCargadoSrc = "";
+
 function aplicarRetratoJugadorEnDom() {
   const img = document.getElementById("playerCombatImg");
   const fb = document.getElementById("playerCombatFallback");
   if (!img) return;
   const candidatos = obtenerCandidatosRetratoJugador();
+  if (!candidatos.length) return;
+
+  if (_retratoJugadorCargadoSrc && img.complete && img.naturalWidth > 0 && candidatos.includes(_retratoJugadorCargadoSrc)) {
+    img.classList.remove("hidden");
+    if (fb) fb.classList.add("hidden");
+    return;
+  }
+
   let idx = 0;
 
   const intentar = () => {
@@ -723,6 +733,7 @@ function aplicarRetratoJugadorEnDom() {
     const srcImg = candidatos[idx++];
     img.onerror = intentar;
     img.onload = () => {
+      _retratoJugadorCargadoSrc = srcImg;
       img.classList.remove("hidden");
       if (fb) fb.classList.add("hidden");
     };
@@ -886,6 +897,7 @@ export function pintarVentanaCombate() {
     btnHuir.style.boxShadow = amenaza.nivel === "huir" ? "0 0 0 1px #ef4444" : "";
   }
   aplicarFrameCombateEnDom(en);
+  aplicarRetratoJugadorEnDom();
   if (typeof window.pintarItemsCombate === "function") window.pintarItemsCombate();
 }
 
