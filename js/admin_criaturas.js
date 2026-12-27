@@ -88,6 +88,8 @@ function construirCatalogoCriaturas() {
         xpBase: Number(en.xpBase ?? 25) || 25,
         oroBase: Number(en.oroBase ?? 10) || 10,
         svgArte: en.svgArte || "👾",
+        imgCombate: en.imgCombate || en.imgFrameA || "",
+        imgHuir: en.imgHuir || en.imgFrameB || "",
         drops,
         esCustom: customMap.has(idStr)
       });
@@ -132,6 +134,8 @@ function registrarCriaturaEnZona(criatura) {
     xpBase: Number(criatura.xpBase) || 25,
     oroBase: Number(criatura.oroBase) || 10,
     svgArte: criatura.svgArte || "👾",
+    imgCombate: criatura.imgCombate || "",
+    imgHuir: criatura.imgHuir || "",
     drops: criatura.drops || [],
     dropsPosibles,
     dropGarantizadoOProb: firstDrop
@@ -207,6 +211,8 @@ export function clonarCriaturaComoPlantilla(idCriatura) {
   setVal("criaturaXp", base.xpBase || 25);
   setVal("criaturaOro", base.oroBase || 10);
   setVal("criaturaSvg", base.svgArte || "👾");
+  setVal("criaturaImgCombate", base.imgCombate || "");
+  setVal("criaturaImgHuir", base.imgHuir || "");
   renderizarFilasDropsDom(base.drops);
   logMensajeLocal("Admin Criaturas", "Plantilla cargada desde <strong>" + escapeHtmlLocal(base.nombre) + "</strong>.");
 }
@@ -231,6 +237,8 @@ export function cargarCriaturaParaEditar(idCriatura) {
   setVal("criaturaXp", base.xpBase || 25);
   setVal("criaturaOro", base.oroBase || 10);
   setVal("criaturaSvg", base.svgArte || "👾");
+  setVal("criaturaImgCombate", base.imgCombate || "");
+  setVal("criaturaImgHuir", base.imgHuir || "");
   renderizarFilasDropsDom(base.drops);
 }
 
@@ -254,6 +262,8 @@ export function guardarCriaturaCatalogoAdmin() {
     xpBase: Math.max(0, Number(document.getElementById("criaturaXp")?.value) || 25),
     oroBase: Math.max(0, Number(document.getElementById("criaturaOro")?.value) || 10),
     svgArte: String(document.getElementById("criaturaSvg")?.value || "👾").trim() || "👾",
+    imgCombate: String(document.getElementById("criaturaImgCombate")?.value || "").trim(),
+    imgHuir: String(document.getElementById("criaturaImgHuir")?.value || "").trim(),
     drops: leerDropsDesdeDom(),
     esCustom: true
   };
@@ -422,6 +432,8 @@ export function montarPanelCriaturasAdmin() {
         '<input id="criaturaXp" type="number" placeholder="XP base" value="25" />' +
         '<input id="criaturaOro" type="number" placeholder="Oro base" value="10" />' +
         '<input id="criaturaSvg" type="text" placeholder="Emoji / Arte" value="👾" />' +
+        '<input id="criaturaImgCombate" type="text" placeholder="Img combate (img/criaturas/...)" />' +
+        '<input id="criaturaImgHuir" type="text" placeholder="Img huir / alerta (img/criaturas/...)" />' +
         '<div style="grid-column:1/-1;">' +
           '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px;">' +
             '<span class="muted" style="font-size:11px;">Drops independientes (Ítem · Mín · Máx · % · Garant.)</span>' +

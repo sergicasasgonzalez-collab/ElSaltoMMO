@@ -491,7 +491,12 @@ export function elegirEnemigoParaZona(zId) {
     xpBase: plantilla.xpBase,
     oroBase: plantilla.oroBase,
     probBase: plantilla.probBase || 0.55,
-    dropGarantizadoOProb: plantilla.dropGarantizadoOProb || ""
+    dropGarantizadoOProb: plantilla.dropGarantizadoOProb || "",
+    drops: Array.isArray(plantilla.drops) ? plantilla.drops : [],
+    dropsPosibles: Array.isArray(plantilla.dropsPosibles) ? plantilla.dropsPosibles : [],
+    svgArte: plantilla.svgArte || "👾",
+    imgCombate: plantilla.imgCombate || plantilla.imgFrameA || plantilla.imagenCombate || "",
+    imgHuir: plantilla.imgHuir || plantilla.imgFrameB || plantilla.imagenHuir || ""
   };
 }
 
@@ -527,6 +532,118 @@ export function toggleSubpanelCombate(nombrePanel) {
   }
 }
 
+
+let _combatAnimTimer = null;
+let _combatAnimFrameIdx = 0;
+
+function detenerAnimacionCombate() {
+  if (_combatAnimTimer) {
+    clearInterval(_combatAnimTimer);
+    _combatAnimTimer = null;
+  }
+  _combatAnimFrameIdx = 0;
+}
+
+function obtenerFramesCombateCriatura(en) {
+  if (!en || typeof en !== "object") return [];
+  const f1 = String(en.imgCombate || en.imgFrameA || en.imagenCombate || "").trim();
+  const f2 = String(en.imgHuir || en.imgFrameB || en.imagenHuir || "").trim();
+  const frames = [];
+  if (f1) frames.push({ src: f1, etiqueta: "Pose combate" });
+  if (f2 && f2 !== f1) frames.push({ src: f2, etiqueta: "Alerta / Huida" });
+  return frames;
+}
+
+function evaluarAmenazaCombate(en) {
+  const yo = state.yo || {};
+  const nv = Math.max(1, Number(yo.nivel) || 1);
+  const maxHp = Math.max(1, calcularVidaMaxima());
+  const hpRatio = Math.max(0, Number(yo.hp || 0) / maxHp);
+  const bonos = calcularBonosEquipo();
+  const fue = Number(yo.atributos?.fuerza || 1);
+  const podJugador = nv * 10 + fue * 2 + (bonos.reduccionDano || 0) * 3;
+  const podEnemigo = (Number(en?.maxHp || en?.hpBase || 40) * 0.45) + (Number(en?.ataque || en?.ataqueBase || 8) * 3.5);
+  const ratio = podEnemigo / Math.max(1, podJugador);
+
+  if (hpRatio <= 0.35 || ratio >= 1.35) {
+    return {
+      nivel: "huir",
+      badge: "Peligro alto · Mejor huir",
+      consejo: "Te supera con claridad o tienes poca vida: prioriza Huir o curarte.",
+      color: "#f87171",
+      bg: "rgba(127, 29, 29, 0.35)",
+      border: "#ef4444"
+    };
+  }
+  if (ratio >= 1.05) {
+    return {
+      nivel: "cautela",
+      badge: "Combate reñido · Precaución",
+      consejo: "Enemigo parejo o algo duro: vigila tu HP y ten Huir a mano.",
+      color: "#fbbf24",
+      bg: "rgba(120, 53, 15, 0.35)",
+      border: "#f59e0b"
+    };
+  }
+  return {
+    nivel: "combatir",
+    badge: "Ventaja · Combate viable",
+    consejo: "Puedes plantar cara con seguridad.",
+    color: "#34d399",
+    bg: "rgba(6, 78, 59, 0.35)",
+    border: "#10b981"
+  };
+}
+
+function aplicarFrameCombateEnDom(en) {
+  const wrap = document.getElementById("enemyAnimBox");
+  const img = document.getElementById("enemyAnimImg");
+  const fb = document.getElementById("enemyAnimFallback");
+  const lbl = document.getElementById("enemyAnimFrameLabel");
+  if (!wrap || !img || !fb) return;
+
+  const frames = obtenerFramesCombateCriatura(en);
+  if (!frames.length) {
+    img.classList.add("hidden");
+    fb.classList.remove("hidden");
+    fb.textContent = en?.svgArte || "👾";
+    if (lbl) lbl.textContent = "Sin 2 imágenes · Vista clásica";
+    return;
+  }
+
+  const frame = frames[_combatAnimFrameIdx % frames.length];
+  fb.classList.add("hidden");
+  img.classList.remove("hidden");
+  img.onerror = () => {
+    img.classList.add("hidden");
+    fb.classList.remove("hidden");
+    fb.textContent = en?.svgArte || "👾";
+  };
+  img.src = frame.src;
+  img.alt = (en?.nombre || "Criatura") + " - " + frame.etiqueta;
+  if (lbl) {
+    lbl.textContent = frames.length > 1
+      ? (frame.etiqueta + " (" + ((_combatAnimFrameIdx % frames.length) + 1) + "/2 · ~2s)")
+      : frame.etiqueta;
+  }
+}
+
+function iniciarAnimacionCombate(en) {
+  detenerAnimacionCombate();
+  _combatAnimFrameIdx = 0;
+  aplicarFrameCombateEnDom(en);
+  const frames = obtenerFramesCombateCriatura(en);
+  if (frames.length < 2) return;
+  _combatAnimTimer = setInterval(() => {
+    if (!state.estadoCombate) {
+      detenerAnimacionCombate();
+      return;
+    }
+    _combatAnimFrameIdx = (_combatAnimFrameIdx + 1) % frames.length;
+    aplicarFrameCombateEnDom(state.estadoCombate.enemigo);
+  }, 2000);
+}
+
 function asegurarEstructuraCombateModal(modal) {
   if (!modal) return;
   if (modal.querySelector("#combatTitulo") && modal.querySelector("#combatLog")) return;
@@ -541,6 +658,19 @@ function asegurarEstructuraCombateModal(modal) {
       '</div>' +
       '<div class="combat-arena">' +
         '<div class="combatant-card enemy">' +
+          '<div id="enemyAnimBox" style="display:flex;align-items:center;gap:10px;margin-bottom:8px;padding:6px;border-radius:8px;border:1px solid #33486b;background:#090d16;">' +
+            '<div style="width:74px;height:74px;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#0f172a;flex-shrink:0;">' +
+              '<img id="enemyAnimImg" alt="Criatura" class="hidden" style="width:100%;height:100%;object-fit:cover;display:block;" />' +
+              '<span id="enemyAnimFallback" style="font-size:34px;line-height:1;">👾</span>' +
+            '</div>' +
+            '<div style="flex:1;min-width:0;">' +
+              '<div class="row" style="justify-content:space-between;gap:6px;">' +
+                '<span id="enemyThreatBadge" class="pill" style="font-size:11px;font-weight:700;">Evaluando...</span>' +
+                '<span id="enemyAnimFrameLabel" class="muted" style="font-size:10px;"></span>' +
+              '</div>' +
+              '<div id="enemyThreatTip" class="muted" style="font-size:11px;margin-top:4px;"></div>' +
+            '</div>' +
+          '</div>' +
           '<div class="row" style="justify-content:space-between;">' +
             '<strong id="enemyNombre">Enemigo</strong>' +
             '<span id="enemyElemBadge" class="pill">Elem</span>' +
@@ -562,7 +692,7 @@ function asegurarEstructuraCombateModal(modal) {
         '<button type="button" onclick="combateGolpePesado()">Golpe pesado</button>' +
         '<button type="button" onclick="combateUsarMagia()">Hechizo (6 PM)</button>' +
         '<button type="button" onclick="toggleSubpanelCombate(\'items\')">Objetos</button>' +
-        '<button type="button" onclick="combateIntentarHuir()">Huir</button>' +
+        '<button id="btnCombateHuir" type="button" onclick="combateIntentarHuir()">Huir</button>' +
       '</div>' +
       '<div id="combatSubpanelItems" class="combat-subpanel hidden"><div id="combatItemsList"></div></div>' +
       '<div id="combatLog" class="combat-log"></div>' +
@@ -614,9 +744,11 @@ export function abrirVentanaCombate(zId, t, probPct) {
     window.logMensaje("Alerta", "¡Un <strong>" + enemigo.nombre + "</strong> surge en " + (ZONAS[zId] ? ZONAS[zId].nombre : zId) + " (" + probPct + "% prob.)!");
   }
   pintarVentanaCombate();
+  iniciarAnimacionCombate(enemigo);
 }
 
 export function cerrarVentanaCombate() {
+  detenerAnimacionCombate();
   state.estadoCombate = null;
   const modal = document.getElementById("combatModal");
   if (modal) modal.classList.add("hidden");
@@ -641,6 +773,24 @@ export function pintarVentanaCombate() {
   const escudoCombate = obtenerEscudoPosada();
   document.getElementById("playerCombatStatsTxt").textContent = "HP: " + Math.max(0, yo.hp) + "/" + maxHp + (escudoCombate > 0 ? " (+" + escudoCombate + " esc.)" : "") + " · PM: " + state.estadoCombate.pm + "/" + state.estadoCombate.maxPm;
   document.getElementById("playerHpBar").style.width = Math.max(0, Math.min(100, Math.round((yo.hp / maxHp) * 100))) + "%";
+  const amenaza = evaluarAmenazaCombate(en);
+  const badgeEl = document.getElementById("enemyThreatBadge");
+  const tipEl = document.getElementById("enemyThreatTip");
+  const boxEl = document.getElementById("enemyAnimBox");
+  const btnHuir = document.getElementById("btnCombateHuir");
+  if (badgeEl) {
+    badgeEl.textContent = amenaza.badge;
+    badgeEl.style.color = amenaza.color;
+    badgeEl.style.borderColor = amenaza.border;
+    badgeEl.style.background = amenaza.bg;
+  }
+  if (tipEl) tipEl.textContent = amenaza.consejo;
+  if (boxEl) boxEl.style.borderColor = amenaza.border;
+  if (btnHuir) {
+    btnHuir.style.borderColor = amenaza.nivel === "huir" ? "#ef4444" : "";
+    btnHuir.style.boxShadow = amenaza.nivel === "huir" ? "0 0 0 1px #ef4444" : "";
+  }
+  aplicarFrameCombateEnDom(en);
   if (typeof window.pintarItemsCombate === "function") window.pintarItemsCombate();
 }
 
