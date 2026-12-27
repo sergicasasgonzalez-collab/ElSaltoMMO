@@ -445,6 +445,17 @@ export function montarPanelCriaturasAdmin() {
   renderizarSpawnsCriaturasAdmin();
 }
 
+
+export function sincronizarCriaturasEnEstado() {
+  asegurarEstadoCriaturas();
+  const custom = Array.isArray(state.CRIATURAS_CUSTOM) ? state.CRIATURAS_CUSTOM : [];
+  custom.forEach((c) => {
+    if (c && c.id && c.nombre) {
+      registrarCriaturaEnZona(c);
+    }
+  });
+}
+
 if (typeof window !== "undefined") {
   window.__adminCriaturas = {
     clonar: clonarCriaturaComoPlantilla,
