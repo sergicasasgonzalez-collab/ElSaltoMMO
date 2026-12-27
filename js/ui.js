@@ -42,6 +42,7 @@ import {
   esTablonMurallaPoblado
 } from "./quests.js";
 import { actualizarUiMaster } from "./admin.js";
+import { montarPanelCriaturasAdmin } from "./admin_criaturas.js";
 import {
   calcularPesoActualMochila,
   calcularPesoMaxMochila,
@@ -207,7 +208,8 @@ export function actualizarResumenBotonesDrawer() {
 
   let totalEn = 0;
   let descEn = 0;
-  ["bosque", "dunas"].forEach((zId) => {
+  const zonasEn = Object.keys(state.ENEMIGOS_POR_ZONA || {}).filter((zId) => zId !== "villa");
+  (zonasEn.length ? zonasEn : ["bosque", "dunas"]).forEach((zId) => {
     const lista = Array.isArray(state.ENEMIGOS_POR_ZONA[zId]) ? state.ENEMIGOS_POR_ZONA[zId] : [];
     totalEn += lista.length;
     lista.forEach((en) => {
@@ -540,7 +542,6 @@ export function pintarMochilaYEquipo() {
   }
 }
 
-
 export function agruparItemsMochila(idxOrigen, idxDestino) {
   const yo = state.yo;
   if (!yo || !Array.isArray(yo.mochila)) return;
@@ -647,7 +648,6 @@ export function agruparTodoMochila() {
   guardarPartida();
 }
 
-
 export function usarConsumibleMochila(idx) {
   normalizarFichaJugador();
   const yo = state.yo;
@@ -723,7 +723,8 @@ export function pintarTablaEnemigosDrops() {
   const tbody = document.getElementById("tbodyEnemigosDrops");
   if (!tbody) return;
   let html = "";
-  ["bosque", "dunas"].forEach((zId) => {
+  const zonasEn = Object.keys(state.ENEMIGOS_POR_ZONA || {}).filter((zId) => zId !== "villa");
+  (zonasEn.length ? zonasEn : ["bosque", "dunas"]).forEach((zId) => {
     const lista = Array.isArray(state.ENEMIGOS_POR_ZONA[zId]) ? state.ENEMIGOS_POR_ZONA[zId] : [];
     const zNombre = ZONAS[zId] ? ZONAS[zId].nombre : zId;
     lista.forEach((en) => {
@@ -741,13 +742,20 @@ export function pintarTablaEnemigosDrops() {
       } else {
         const dropName = en.dropGarantizadoOProb || "";
         const dMeta = state.DROPS_ABSORBIBLES[dropName];
+        const dropsTexto = (Array.isArray(en.drops) && en.drops.length > 0)
+          ? en.drops.map((d) => {
+              const rango = (d.min && d.max && d.min !== d.max) ? (" x" + d.min + "-" + d.max) : (d.min > 1 ? (" x" + d.min) : "");
+              const prob = d.garantizado ? "Garant." : ((d.chance ?? 0) + "%");
+              return d.item + rango + " (" + prob + ")";
+            }).join(", ")
+          : (en.dropsPosibles || [dropName]).filter(Boolean).join(", ");
         html +=
           '<tr>' +
             '<td><div class="enemy-mini-svg">' + (en.svgArte || "👾") + '</div></td>' +
             '<td><strong>' + escapeHtml(en.nombre) + '</strong><br/><span class="muted">Elem: ' + escapeHtml(en.elemento) + '</span></td>' +
             '<td>' + escapeHtml(zNombre) + '<br/><span class="muted">' + escapeHtml(en.rangoNivel || "") + '</span></td>' +
             '<td>' + (en.xpBase || 0) + ' XP</td>' +
-            '<td>' + escapeHtml((en.dropsPosibles || [dropName]).join(", ")) + '</td>' +
+            '<td>' + escapeHtml(dropsTexto) + '</td>' +
             '<td>' + (dMeta ? ('<span class="absorb-badge">+' + dMeta.resistenciaBonus + ' Res. ' + escapeHtml(dMeta.elemento) + '</span>') : '--') + '</td>' +
           '</tr>';
       }
@@ -1258,6 +1266,7 @@ export function pintarTodo() {
   pintarTablaEnemigosDrops();
   actualizarResumenBotonesDrawer();
   actualizarUiMaster();
+  if (state.esMasterActivo) montarPanelCriaturasAdmin();
   if (typeof window.renderizarGestorItemsAdmin === "function") window.renderizarGestorItemsAdmin();
 
   const topRow = document.querySelector("#screenJuego > .row");
@@ -1541,4 +1550,3 @@ if (typeof window !== "undefined") {
   window.guardarEdicionItemAdmin = guardarEdicionItemAdmin;
   window.eliminarItemCustomAdmin = eliminarItemCustomAdmin;
 })();
-

@@ -43,7 +43,9 @@ export function normalizarCriatura(raw = {}, zonaPorDefecto = "bosque") {
 
   const dropsPosibles = drops.map((d) => d.item);
   const dropPrincipal = drops.length > 0 ? drops[0].item : (raw.dropGarantizadoOProb || "");
-  const probBase = drops.length > 0 ? Math.max(0, Math.min(1, drops[0].chance / 100)) : (Number(raw.probBase ?? 0.55) || 0.55);
+  const probBase = drops.length > 0
+    ? Math.max(0, Math.min(1, drops[0].chance / 100))
+    : (Number(raw.probBase ?? 0.55) || 0.55);
 
   return {
     ...raw,
@@ -116,7 +118,8 @@ export function obtenerCriaturasEfectivasPorZona(zonaId = null) {
       : [];
     stateLista.forEach((raw) => {
       if (!raw || !raw.id || state.CRIATURAS_DELETED[raw.id]) return;
-      mapaZona.set(raw.id, normalizarCriatura(raw, zId));
+      const prev = mapaZona.get(raw.id) || {};
+      mapaZona.set(raw.id, normalizarCriatura({ ...prev, ...raw, id: raw.id, zona: zId }, zId));
     });
 
     Object.keys(state.CRIATURAS_CUSTOM || {}).forEach((idKey) => {
@@ -149,12 +152,6 @@ export function sincronizarCriaturasEnEstado() {
   return state.ENEMIGOS_POR_ZONA;
 }
 
-/**
- * Tirada independiente por fila de drop:
- * - Si `garantizado` es true, siempre entra.
- * - Si no, tira `Math.random() * 100 < chanceEf`.
- * - `bonosSuerte` aporta un ligero empujón proporcional (capado para no romper el % base).
- */
 export function resolverDropsCriatura(criatura, opts = {}) {
   const norm = normalizarCriatura(criatura || {});
   const suerte = Math.max(1, Number(opts.suerte ?? 1) || 1);
@@ -258,6 +255,303 @@ export function eliminarCriaturaAdmin(zona, id) {
   return true;
 }
 
+export function restaurarBaseCriaturasZona(zonaId) {
+  asegurarCriaturasAdminState();
+  const zId = String(zonaId || "bosque").trim().toLowerCase();
+  const baseLista = Array.isArray(ENEMIGOS_POR_ZONA_BASE[zId]) ? ENEMIGOS_POR_ZONA_BASE[zId] : [];
+  baseLista.forEach((raw) => {
+    if (raw && raw.id) delete state.CRIATURAS_DELETED[raw.id];
+  });
+  sincronizarCriaturasEnEstado();
+  persistirCriaturasAdmin();
+  if (typeof guardarEnemigosMundoDb === "function") guardarEnemigosMundoDb();
+  if (typeof guardarPartida === "function") guardarPartida();
+}
+
+function _escHtmlCriatura(s) {
+  return String(s || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function _leerFilasDropsDesdeDom() {
+  const cont = document.getElementById("criaturasDropsFilas");
+  if (!cont) return { drops: [], descartadas: 0 };
+  const filas = Array.from(cont.querySelectorAll("[data-drop-fila]"));
+  let descartadas = 0;
+  const drops = [];
+  filas.forEach((el) => {
+    const item = (el.querySelector(".drop-item")?.value || "").trim();
+    if (!item) {
+      descartadas += 1;
+      return;
+    }
+    const chance = Math.max(0, Math.min(100, Number(el.querySelector(".drop-chance")?.value ?? 50) || 0));
+    const min = Math.max(1, parseInt(el.querySelector(".drop-min")?.value ?? 1, 10) || 1);
+    const max = Math.max(min, parseInt(el.querySelector(".drop-max")?.value ?? min, 10) || min);
+    const garantizado = Boolean(el.querySelector(".drop-garantizado")?.checked);
+    drops.push(normalizarEntradaDrop({ item, chance, min, max, garantizado }));
+  });
+  return { drops, descartadas };
+}
+
+export function renderizarFilasDropsCriaturaAdmin(drops = []) {
+  const cont = document.getElementById("criaturasDropsFilas");
+  if (!cont) return;
+  const catalogo = obtenerCatalogoEfectivo();
+  const nombresCatalogo = Object.keys(catalogo || {});
+  const lista = Array.isArray(drops) && drops.length > 0
+    ? drops.map((d) => normalizarEntradaDrop(d))
+    : [normalizarEntradaDrop({ item: "", chance: 60, min: 1, max: 1, garantizado: false })];
+
+  const datalistId = "dlCatalogoDropsCriaturas";
+  let dl = document.getElementById(datalistId);
+  if (!dl) {
+    dl = document.createElement("datalist");
+    dl.id = datalistId;
+    document.body.appendChild(dl);
+  }
+  dl.innerHTML = nombresCatalogo.map((n) => `<option value="${_escHtmlCriatura(n)}"></option>`).join("");
+
+  cont.innerHTML = lista.map((d, idx) => {
+    const existeEnCat = !d.item || Boolean(catalogo && catalogo[d.item]);
+    return `
+      <div data-drop-fila="${idx}" style="display:grid;grid-template-columns:2fr 74px 62px 62px auto auto;gap:6px;align-items:center;margin-bottom:6px;">
+        <input type="text" class="drop-item" list="${datalistId}" placeholder="Ítem del catálogo..." value="${_escHtmlCriatura(d.item)}" style="border-color:${existeEnCat ? "" : "#f59e0b"};" title="${existeEnCat ? "" : "Ítem no encontrado en el catálogo efectivo"}" />
+        <input type="number" class="drop-chance" min="0" max="100" step="1" value="${d.chance}" title="% probabilidad independiente" />
+        <input type="number" class="drop-min" min="1" step="1" value="${d.min}" title="Cantidad mínima" />
+        <input type="number" class="drop-max" min="1" step="1" value="${d.max}" title="Cantidad máxima" />
+        <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap;">
+          <input type="checkbox" class="drop-garantizado" ${d.garantizado ? "checked" : ""} /> Garant.
+        </label>
+        <button type="button" class="mini-btn" onclick="quitarFilaDropCriaturaAdmin(${idx})">✕</button>
+      </div>
+    `;
+  }).join("");
+}
+
+export function agregarFilaDropCriaturaAdmin() {
+  const { drops } = _leerFilasDropsDesdeDom();
+  drops.push(normalizarEntradaDrop({ item: "", chance: 20, min: 1, max: 1, garantizado: false }));
+  renderizarFilasDropsCriaturaAdmin(drops);
+}
+
+export function quitarFilaDropCriaturaAdmin(idx) {
+  const { drops } = _leerFilasDropsDesdeDom();
+  drops.splice(idx, 1);
+  renderizarFilasDropsCriaturaAdmin(drops);
+}
+
+export function montarPanelCriaturasAdmin() {
+  const panel = document.getElementById("panelMaster");
+  if (!panel) return;
+  let box = document.getElementById("panelCriaturasAdmin");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "panelCriaturasAdmin";
+    box.className = "subbox";
+    box.style.marginTop = "10px";
+    box.innerHTML = `
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong>Criaturas y drops independientes (Admin)</strong>
+        <span id="criaturasEstadoSync" class="muted" style="font-size:11px;"></span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1.4fr auto;gap:6px;margin-bottom:8px;">
+        <select id="admCriaturaZona" onchange="refrescarPanelCriaturasAdmin()">
+          ${Object.keys(ZONAS || { bosque: {}, dunas: {} }).map((z) => `<option value="${z}">${(ZONAS[z] && ZONAS[z].nombre) || z}</option>`).join("")}
+        </select>
+        <select id="admCriaturaSel" onchange="cargarCriaturaSeleccionadaAdmin()">
+          <option value="__nueva__">+ Nueva criatura...</option>
+        </select>
+        <button type="button" class="mini-btn" onclick="nuevaCriaturaAdmin()">Nueva</button>
+      </div>
+      <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:6px;margin-bottom:8px;">
+        <input type="text" id="admCriaturaNombre" placeholder="Nombre criatura" />
+        <select id="admCriaturaElem">
+          <option value="fuego">Fuego</option>
+          <option value="electrico">Eléctrico</option>
+          <option value="agua">Agua</option>
+          <option value="viento">Viento</option>
+          <option value="frio">Frío</option>
+          <option value="luz">Luz</option>
+        </select>
+        <input type="number" id="admCriaturaHp" min="1" value="25" placeholder="HP" title="HP base" />
+        <input type="number" id="admCriaturaAtq" min="1" value="8" placeholder="ATQ" title="Ataque base" />
+        <input type="number" id="admCriaturaXp" min="0" value="20" placeholder="XP" title="XP base" />
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;">
+        <input type="number" id="admCriaturaOro" min="0" value="8" placeholder="Oro base" title="Oro base" />
+        <input type="number" id="admCriaturaResBonus" min="0" value="0" placeholder="Res. drop abs." title="Bonus resistencia al absorber el 1er drop" />
+        <input type="text" id="admCriaturaRango" placeholder="Rango (ej. Nv. 1+)" value="Editado por Admin" />
+      </div>
+      <div style="font-size:12px;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;">
+        <span>Drops independientes (Ítem / % / Min / Max / Garant.)</span>
+        <button type="button" class="mini-btn" onclick="agregarFilaDropCriaturaAdmin()">+ Añadir drop</button>
+      </div>
+      <div id="criaturasDropsFilas"></div>
+      <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap;">
+        <button type="button" class="main mini-btn" onclick="guardarCriaturaDesdePanelAdmin()">Guardar criatura</button>
+        <button type="button" class="mini-btn" onclick="borrarCriaturaDesdePanelAdmin()">Borrar criatura</button>
+        <button type="button" class="mini-btn" onclick="restaurarBaseCriaturasDesdePanelAdmin()">Restaurar base</button>
+        <button type="button" class="mini-btn" onclick="probarTiradaDropsCriaturaAdmin()">Simular 10 drops</button>
+      </div>
+      <div id="admCriaturasMsg" class="muted" style="font-size:12px;margin-top:6px;"></div>
+    `;
+    panel.appendChild(box);
+  }
+  refrescarPanelCriaturasAdmin();
+}
+
+export function refrescarPanelCriaturasAdmin() {
+  const zEl = document.getElementById("admCriaturaZona");
+  const sel = document.getElementById("admCriaturaSel");
+  const st = document.getElementById("criaturasEstadoSync");
+  if (!zEl || !sel) return;
+  const zId = zEl.value || "bosque";
+  const lista = obtenerCriaturasEfectivasPorZona(zId);
+  const prevId = sel.value;
+
+  sel.innerHTML = '<option value="__nueva__">+ Nueva criatura...</option>' +
+    lista.map((c) => `<option value="${_escHtmlCriatura(c.id)}">${_escHtmlCriatura(c.nombre)} (${(c.drops || []).length} drops)</option>`).join("");
+
+  if (prevId && lista.some((c) => c.id === prevId)) {
+    sel.value = prevId;
+  } else {
+    sel.value = "__nueva__";
+  }
+  if (st) st.textContent = `${lista.length} en zona`;
+  cargarCriaturaSeleccionadaAdmin();
+}
+
+export function nuevaCriaturaAdmin() {
+  const sel = document.getElementById("admCriaturaSel");
+  if (sel) sel.value = "__nueva__";
+  cargarCriaturaSeleccionadaAdmin();
+}
+
+export function cargarCriaturaSeleccionadaAdmin() {
+  const zId = (document.getElementById("admCriaturaZona") || {}).value || "bosque";
+  const idSel = (document.getElementById("admCriaturaSel") || {}).value || "__nueva__";
+  const lista = obtenerCriaturasEfectivasPorZona(zId);
+  const c = idSel === "__nueva__" ? null : lista.find((x) => x.id === idSel);
+
+  const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  if (!c) {
+    setV("admCriaturaNombre", "");
+    setV("admCriaturaElem", zId === "dunas" ? "electrico" : "fuego");
+    setV("admCriaturaHp", "25");
+    setV("admCriaturaAtq", "8");
+    setV("admCriaturaXp", "20");
+    setV("admCriaturaOro", "8");
+    setV("admCriaturaResBonus", "0");
+    setV("admCriaturaRango", "Editado por Admin");
+    renderizarFilasDropsCriaturaAdmin([]);
+    return;
+  }
+
+  const norm = normalizarCriatura(c, zId);
+  setV("admCriaturaNombre", norm.nombre);
+  setV("admCriaturaElem", norm.elemento);
+  setV("admCriaturaHp", String(norm.hpBase));
+  setV("admCriaturaAtq", String(norm.ataqueBase));
+  setV("admCriaturaXp", String(norm.xpBase));
+  setV("admCriaturaOro", String(norm.oroBase));
+  const firstDrop = norm.drops[0]?.item;
+  const metaAbs = firstDrop && state.DROPS_ABSORBIBLES ? state.DROPS_ABSORBIBLES[firstDrop] : null;
+  setV("admCriaturaResBonus", String(metaAbs?.resistenciaBonus || 0));
+  setV("admCriaturaRango", norm.rangoNivel || "Editado por Admin");
+  renderizarFilasDropsCriaturaAdmin(norm.drops);
+}
+
+export function guardarCriaturaDesdePanelAdmin() {
+  const msg = document.getElementById("admCriaturasMsg");
+  const zona = (document.getElementById("admCriaturaZona") || {}).value || "bosque";
+  const idSel = (document.getElementById("admCriaturaSel") || {}).value || "__nueva__";
+  const nombre = ((document.getElementById("admCriaturaNombre") || {}).value || "").trim();
+  const elemento = (document.getElementById("admCriaturaElem") || {}).value || "fuego";
+  const hpBase = Math.max(1, parseInt((document.getElementById("admCriaturaHp") || {}).value, 10) || 25);
+  const ataqueBase = Math.max(1, parseInt((document.getElementById("admCriaturaAtq") || {}).value, 10) || 8);
+  const xpBase = Math.max(0, parseInt((document.getElementById("admCriaturaXp") || {}).value, 10) || 20);
+  const oroBase = Math.max(0, parseInt((document.getElementById("admCriaturaOro") || {}).value, 10) || 8);
+  const resistenciaBonus = Math.max(0, parseInt((document.getElementById("admCriaturaResBonus") || {}).value, 10) || 0);
+  const rangoNivel = ((document.getElementById("admCriaturaRango") || {}).value || "Editado por Admin").trim();
+  const { drops, descartadas } = _leerFilasDropsDesdeDom();
+
+  const res = guardarCriaturaAdmin({
+    id: idSel === "__nueva__" ? "" : idSel,
+    zona,
+    nombre,
+    elemento,
+    hpBase,
+    ataqueBase,
+    xpBase,
+    oroBase,
+    resistenciaBonus,
+    rangoNivel,
+    drops
+  });
+
+  if (!res.ok) {
+    if (msg) msg.textContent = res.error || "No se pudo guardar.";
+    return;
+  }
+  sincronizarCriaturasEnEstado();
+  refrescarPanelCriaturasAdmin();
+  const sel = document.getElementById("admCriaturaSel");
+  if (sel) {
+    sel.value = res.criatura.id;
+    cargarCriaturaSeleccionadaAdmin();
+  }
+  if (typeof window.pintarTablaEnemigosDrops === "function") window.pintarTablaEnemigosDrops();
+  if (typeof window.actualizarResumenBotonesDrawer === "function") window.actualizarResumenBotonesDrawer();
+  const descTxt = descartadas > 0 ? ` (${descartadas} fila(s) vacías descartadas)` : "";
+  if (msg) msg.textContent = `Guardada «${res.criatura.nombre}» (${res.criatura.drops.length} drops)${descTxt}.`;
+}
+
+export function borrarCriaturaDesdePanelAdmin() {
+  const msg = document.getElementById("admCriaturasMsg");
+  const zona = (document.getElementById("admCriaturaZona") || {}).value || "bosque";
+  const idSel = (document.getElementById("admCriaturaSel") || {}).value || "__nueva__";
+  if (idSel === "__nueva__") {
+    if (msg) msg.textContent = "Selecciona una criatura existente para borrar.";
+    return;
+  }
+  eliminarCriaturaAdmin(zona, idSel);
+  sincronizarCriaturasEnEstado();
+  refrescarPanelCriaturasAdmin();
+  if (typeof window.pintarTablaEnemigosDrops === "function") window.pintarTablaEnemigosDrops();
+  if (typeof window.actualizarResumenBotonesDrawer === "function") window.actualizarResumenBotonesDrawer();
+  if (msg) msg.textContent = "Criatura eliminada.";
+}
+
+export function restaurarBaseCriaturasDesdePanelAdmin() {
+  const msg = document.getElementById("admCriaturasMsg");
+  const zona = (document.getElementById("admCriaturaZona") || {}).value || "bosque";
+  restaurarBaseCriaturasZona(zona);
+  refrescarPanelCriaturasAdmin();
+  if (typeof window.pintarTablaEnemigosDrops === "function") window.pintarTablaEnemigosDrops();
+  if (typeof window.actualizarResumenBotonesDrawer === "function") window.actualizarResumenBotonesDrawer();
+  if (msg) msg.textContent = `Criaturas base restauradas en ${zona}.`;
+}
+
+export function probarTiradaDropsCriaturaAdmin() {
+  const msg = document.getElementById("admCriaturasMsg");
+  const zona = (document.getElementById("admCriaturaZona") || {}).value || "bosque";
+  const nombre = ((document.getElementById("admCriaturaNombre") || {}).value || "Criatura").trim();
+  const { drops } = _leerFilasDropsDesdeDom();
+  const conteo = {};
+  for (let i = 0; i < 10; i++) {
+    const r = resolverDropsCriatura({ nombre, zona, drops }, { aplicarMochila: false });
+    (r.entregados || []).forEach((d) => {
+      conteo[d.item] = (conteo[d.item] || 0) + d.cantidad;
+    });
+  }
+  const resumen = Object.keys(conteo).map((k) => `${k} x${conteo[k]}`).join(", ");
+  if (msg) msg.textContent = resumen ? `Simulación 10 muertes: ${resumen}` : "Simulación 10 muertes: sin drops.";
+}
+
 if (typeof window !== "undefined") {
   window.normalizarCriatura = normalizarCriatura;
   window.obtenerCriaturasEfectivasPorZona = obtenerCriaturasEfectivasPorZona;
@@ -265,4 +559,15 @@ if (typeof window !== "undefined") {
   window.resolverDropsCriatura = resolverDropsCriatura;
   window.guardarCriaturaAdmin = guardarCriaturaAdmin;
   window.eliminarCriaturaAdmin = eliminarCriaturaAdmin;
+  window.restaurarBaseCriaturasZona = restaurarBaseCriaturasZona;
+  window.montarPanelCriaturasAdmin = montarPanelCriaturasAdmin;
+  window.refrescarPanelCriaturasAdmin = refrescarPanelCriaturasAdmin;
+  window.nuevaCriaturaAdmin = nuevaCriaturaAdmin;
+  window.cargarCriaturaSeleccionadaAdmin = cargarCriaturaSeleccionadaAdmin;
+  window.agregarFilaDropCriaturaAdmin = agregarFilaDropCriaturaAdmin;
+  window.quitarFilaDropCriaturaAdmin = quitarFilaDropCriaturaAdmin;
+  window.guardarCriaturaDesdePanelAdmin = guardarCriaturaDesdePanelAdmin;
+  window.borrarCriaturaDesdePanelAdmin = borrarCriaturaDesdePanelAdmin;
+  window.restaurarBaseCriaturasDesdePanelAdmin = restaurarBaseCriaturasDesdePanelAdmin;
+  window.probarTiradaDropsCriaturaAdmin = probarTiradaDropsCriaturaAdmin;
 }

@@ -14,6 +14,7 @@ import {
   resistenciasPorDefecto,
   state
 } from "./state.js";
+import { sincronizarCriaturasEnEstado } from "./admin_criaturas.js";
 
 export function normalizarRutaImg(ruta) {
   if (!ruta || typeof ruta !== "string") return "";
@@ -235,7 +236,9 @@ export function guardarEnemigosMundoDb() {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       enemigosPorZona: state.ENEMIGOS_POR_ZONA,
-      dropsAbsorbibles: state.DROPS_ABSORBIBLES
+      dropsAbsorbibles: state.DROPS_ABSORBIBLES,
+      criaturasCustom: state.CRIATURAS_CUSTOM || {},
+      criaturasDeleted: state.CRIATURAS_DELETED || {}
     })
   }).catch(() => {});
 }
@@ -295,6 +298,13 @@ export function sincronizarMundoDesdeDb(onDone) {
           if (dataEn.dropsAbsorbibles && typeof dataEn.dropsAbsorbibles === "object") {
             Object.assign(state.DROPS_ABSORBIBLES, dataEn.dropsAbsorbibles);
           }
+          if (dataEn.criaturasCustom && typeof dataEn.criaturasCustom === "object") {
+            state.CRIATURAS_CUSTOM = Object.assign({}, dataEn.criaturasCustom, state.CRIATURAS_CUSTOM || {});
+          }
+          if (dataEn.criaturasDeleted && typeof dataEn.criaturasDeleted === "object") {
+            state.CRIATURAS_DELETED = Object.assign({}, dataEn.criaturasDeleted, state.CRIATURAS_DELETED || {});
+          }
+          sincronizarCriaturasEnEstado();
           const screenJuego = document.getElementById("screenJuego");
           if (screenJuego && !screenJuego.classList.contains("hidden") && typeof window.pintarTodo === "function") {
             window.pintarTodo();
