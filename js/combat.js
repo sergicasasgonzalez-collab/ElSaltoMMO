@@ -663,12 +663,12 @@ function asegurarEstructuraCombateModal(modal) {
       '</div>' +
       '<div class="combat-arena">' +
         '<div class="combatant-card enemy">' +
-          '<div id="enemyAnimBox" style="display:flex;align-items:center;gap:10px;margin-bottom:8px;padding:6px;border-radius:8px;border:1px solid #33486b;background:#090d16;">' +
-            '<div style="width:74px;height:74px;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#0f172a;flex-shrink:0;">' +
-              '<img id="enemyAnimImg" alt="Criatura" class="hidden" style="width:100%;height:100%;object-fit:cover;display:block;" />' +
-              '<span id="enemyAnimFallback" style="font-size:34px;line-height:1;">👾</span>' +
+          '<div id="enemyAnimBox" style="display:flex;flex-direction:column;gap:8px;margin-bottom:8px;padding:8px;border-radius:10px;border:1px solid #33486b;background:#090d16;">' +
+            '<div style="width:100%;height:clamp(260px,36vh,360px);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#0f172a;">' +
+              '<img id="enemyAnimImg" alt="Criatura" class="hidden" style="width:100%;height:100%;object-fit:contain;display:block;" />' +
+              '<span id="enemyAnimFallback" style="font-size:72px;line-height:1;">👾</span>' +
             '</div>' +
-            '<div style="flex:1;min-width:0;">' +
+            '<div style="width:100%;">' +
               '<div class="row" style="justify-content:space-between;gap:6px;">' +
                 '<span id="enemyThreatBadge" class="pill" style="font-size:11px;font-weight:700;">Evaluando...</span>' +
                 '<span id="enemyAnimFrameLabel" class="muted" style="font-size:10px;"></span>' +
