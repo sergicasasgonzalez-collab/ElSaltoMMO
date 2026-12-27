@@ -110,7 +110,7 @@ export function nombreTipoCasilla(t) {
   if (t === "wall") return "Muro";
   if (t === "portal") return "Portal";
   if (t === "tree") return "Arboleda";
-  if (t === "stone") return "Piedra";
+  if (t === "stone" || t === "stone_coal" || t === "stone_iron") return "Piedra";
   if (t === "sand") return "Duna";
   return "Hierba";
 }
@@ -121,7 +121,7 @@ export function claveTipoParaImagen(t) {
   if (t === "wall") return "muro";
   if (t === "portal") return "portal";
   if (t === "tree") return "bosque";
-  if (t === "stone") return "piedra";
+  if (t === "stone" || t === "stone_coal" || t === "stone_iron") return "piedra";
   if (t === "sand") return "duna";
   return "hierba";
 }
@@ -1235,19 +1235,20 @@ export function pintarTodo() {
     for (let y = 0; y < 20; y++) {
       for (let x = 0; x < 20; x++) {
         const tc = tipoCasilla(yo.zona, x, y);
+        const tcVisual = (tc === "stone_coal" || tc === "stone_iron") ? "stone" : tc;
         const esYo = (x === yo.x && y === yo.y);
         const otroAqui = !esYo ? otros.find((o) => Number(o.x) === x && Number(o.y) === y) : null;
-        let cls = "cell " + tc;
+        let cls = "cell " + tcVisual;
         let sym = "·";
-        if (tc === "cantina") sym = esCasillaMercado(yo.zona, x, y) ? "M" : "C";
-        else if (tc === "portal") sym = "P";
-        else if (tc === "tree") sym = "T";
-        else if (tc === "stone") sym = "R";
-        else if (tc === "wall") sym = "#";
-        else if (tc === "path") sym = "+";
+        if (tcVisual === "cantina") sym = esCasillaMercado(yo.zona, x, y) ? "M" : "C";
+        else if (tcVisual === "portal") sym = "P";
+        else if (tcVisual === "tree") sym = "T";
+        else if (tcVisual === "stone") sym = "R";
+        else if (tcVisual === "wall") sym = "#";
+        else if (tcVisual === "path") sym = "+";
         if (esYo) { cls += " me"; sym = "@"; }
         else if (otroAqui) { cls += " other-player"; sym = "J"; }
-        html += '<div class="' + cls + '" title="(' + x + ',' + y + ') ' + nombreTipoCasilla(tc) + '" onclick="irCasilla(' + x + ',' + y + ')">' + sym + '</div>';
+        html += '<div class="' + cls + '" title="(' + x + ',' + y + ') ' + nombreTipoCasilla(tcVisual) + '" onclick="irCasilla(' + x + ',' + y + ')">' + sym + '</div>';
       }
     }
     grid.innerHTML = html;
