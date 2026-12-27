@@ -198,6 +198,35 @@ export function actualizarBarraXpSuperior() {
   if (elFill) elFill.style.width = pct + "%";
 }
 
+const PAPERDOLL_SLOTS = [
+  { id: "casco", nombre: "Casco", x: 50, y: 9 },
+  { id: "collar", nombre: "Collar", x: 50, y: 21 },
+  { id: "hombreras", nombre: "Hombreras", x: 50, y: 33 },
+  { id: "pecho", nombre: "Pechera / Chaqueta", x: 50, y: 46 },
+  { id: "mano_derecha", nombre: "Mano derecha", x: 16, y: 47 },
+  { id: "mano_izquierda", nombre: "Mano izquierda", x: 84, y: 47 },
+  { id: "cinturon", nombre: "Cinturón", x: 50, y: 59 },
+  { id: "pantalones", nombre: "Pantalones", x: 50, y: 71 },
+  { id: "rodilleras", nombre: "Rodilleras", x: 50, y: 82 },
+  { id: "botas", nombre: "Botas", x: 50, y: 93 }
+];
+
+const TIPO_LABEL_ES = {
+  equipo: "Equipo (10 slots)",
+  comerciable: "Comerciable",
+  comercio: "Comerciable",
+  consumible: "Consumible",
+  trofeo: "Trofeo / Decorativo",
+  misc: "Trofeo / Decorativo"
+};
+
+function asegurarSlotsEquipoJugador(yo) {
+  if (!yo.equipo || typeof yo.equipo !== "object") yo.equipo = {};
+  PAPERDOLL_SLOTS.forEach((s) => {
+    if (!(s.id in yo.equipo)) yo.equipo[s.id] = null;
+  });
+}
+
 export function actualizarResumenBotonesDrawer() {
   const yo = state.yo;
   asegurarSlotsEquipoJugador(yo);
@@ -288,35 +317,6 @@ export function toggleDrawerDerecho(panel) {
   } else {
     abrirDrawerDerecho(panel);
   }
-}
-
-const PAPERDOLL_SLOTS = [
-  { id: "casco", nombre: "Casco", x: 50, y: 9 },
-  { id: "collar", nombre: "Collar", x: 50, y: 21 },
-  { id: "hombreras", nombre: "Hombreras", x: 50, y: 33 },
-  { id: "pecho", nombre: "Pechera / Chaqueta", x: 50, y: 46 },
-  { id: "mano_derecha", nombre: "Mano derecha", x: 16, y: 47 },
-  { id: "mano_izquierda", nombre: "Mano izquierda", x: 84, y: 47 },
-  { id: "cinturon", nombre: "Cinturón", x: 50, y: 59 },
-  { id: "pantalones", nombre: "Pantalones", x: 50, y: 71 },
-  { id: "rodilleras", nombre: "Rodilleras", x: 50, y: 82 },
-  { id: "botas", nombre: "Botas", x: 50, y: 93 }
-];
-
-const TIPO_LABEL_ES = {
-  equipo: "Equipo (10 slots)",
-  comerciable: "Comerciable",
-  comercio: "Comerciable",
-  consumible: "Consumible",
-  trofeo: "Trofeo / Decorativo",
-  misc: "Trofeo / Decorativo"
-};
-
-function asegurarSlotsEquipoJugador(yo) {
-  if (!yo.equipo || typeof yo.equipo !== "object") yo.equipo = {};
-  PAPERDOLL_SLOTS.forEach((s) => {
-    if (!(s.id in yo.equipo)) yo.equipo[s.id] = null;
-  });
 }
 
 function obtenerTipoNoEquipable(obj, meta) {
@@ -652,7 +652,8 @@ export function usarConsumibleMochila(idx) {
   normalizarFichaJugador();
   const yo = state.yo;
   if (!Array.isArray(yo.mochila) || idx < 0 || idx >= yo.mochila.length) return;
-  const obj = yo.mochila[idx];
+  const entry = yo.mochila[idx];
+  const obj = nombreEntradaMochila(entry);
   const catEf = obtenerCatalogoEfectivo();
   const meta = catEf[obj] || infoObjeto(obj);
   const maxHp = calcularVidaMaxima();
@@ -669,7 +670,8 @@ export function equiparObjeto(idx) {
   const yo = state.yo;
   asegurarSlotsEquipoJugador(yo);
   if (!Array.isArray(yo.mochila) || idx < 0 || idx >= yo.mochila.length) return;
-  const obj = yo.mochila[idx];
+  const entry = yo.mochila[idx];
+  const obj = nombreEntradaMochila(entry);
   const catEf = obtenerCatalogoEfectivo();
   const meta = catEf[obj] || infoObjeto(obj);
   const tipoNoEq = obtenerTipoNoEquipable(obj, meta);
