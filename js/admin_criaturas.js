@@ -146,6 +146,10 @@ function leerDropsDesdeDom() {
   rows.forEach((row) => {
     const item = (row.querySelector(".drop-item-input")?.value || "").trim();
     if (!item) return;
+    const catalogo = obtenerCatalogoEfectivo() || {};
+    if (Object.keys(catalogo).length > 0 && !Object.prototype.hasOwnProperty.call(catalogo, item)) {
+      logMensajeLocal("Admin Criaturas", "Aviso: el drop <strong>" + escapeHtmlLocal(item) + "</strong> no figura en el catálogo actual.");
+    }
     const min = Math.max(1, parseInt(row.querySelector(".drop-min-input")?.value, 10) || 1);
     const max = Math.max(min, parseInt(row.querySelector(".drop-max-input")?.value, 10) || min);
     const garantizado = Boolean(row.querySelector(".drop-garant-input")?.checked);
@@ -263,6 +267,9 @@ export function guardarCriaturaCatalogoAdmin() {
   if (editInp) editInp.value = criatura.id;
 
   guardarPartida();
+  if (typeof window !== "undefined" && typeof window.guardarEnemigosMundoDb === "function") {
+    try { window.guardarEnemigosMundoDb(); } catch (_) {}
+  }
   renderizarCatalogoCriaturasAdmin();
   pintarTodoLocal();
   logMensajeLocal("Admin Criaturas", "Criatura <strong>" + escapeHtmlLocal(nombre) + "</strong> guardada en <strong>" + escapeHtmlLocal(zona) + "</strong>.");
@@ -293,6 +300,9 @@ export function colocarSpawnCriaturaEnZona() {
   state.SPAWNS_ZONA.push(spawn);
 
   guardarPartida();
+  if (typeof window !== "undefined" && typeof window.guardarEnemigosMundoDb === "function") {
+    try { window.guardarEnemigosMundoDb(); } catch (_) {}
+  }
   renderizarSpawnsCriaturasAdmin();
   pintarTodoLocal();
   logMensajeLocal("Admin Criaturas", "Spawn de <strong>" + escapeHtmlLocal(base.nombre) + "</strong> colocado en " + escapeHtmlLocal(zona) + " (" + x + "," + y + ").");
@@ -454,6 +464,41 @@ export function sincronizarCriaturasEnEstado() {
       registrarCriaturaEnZona(c);
     }
   });
+}
+
+
+export function resolverDropsCriatura(enemigo) {
+  if (!enemigo || typeof enemigo !== "object") return [];
+  const dropsRaw = Array.isArray(enemigo.drops) && enemigo.drops.length
+    ? enemigo.drops
+    : (Array.isArray(enemigo.dropsPosibles) ? enemigo.dropsPosibles : []);
+  const resultados = [];
+
+  dropsRaw.forEach((raw) => {
+    const entry = normalizarDropEntry(raw);
+    if (!entry || !entry.item) return;
+    const tirada = Math.random() * 100;
+    if (entry.garantizado || tirada <= entry.chance) {
+      const cant = entry.min === entry.max
+        ? entry.min
+        : (entry.min + Math.floor(Math.random() * (entry.max - entry.min + 1)));
+      resultados.push({
+        item: entry.item,
+        cantidad: Math.max(1, cant),
+        garantizado: entry.garantizado
+      });
+    }
+  });
+
+  if (!resultados.length && enemigo.dropGarantizadoOProb) {
+    resultados.push({
+      item: String(enemigo.dropGarantizadoOProb),
+      cantidad: 1,
+      garantizado: false
+    });
+  }
+
+  return resultados;
 }
 
 if (typeof window !== "undefined") {
