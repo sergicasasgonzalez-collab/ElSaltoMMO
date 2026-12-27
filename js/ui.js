@@ -1362,6 +1362,15 @@ if (typeof window !== "undefined") {
             '<input id="editItemPrecioVenta" type="number" min="0" style="width:100%;" />' +
           '</div>' +
           '<div>' +
+            '<label class="muted" style="font-size:12px;">Zona(s) de aparición / mercado</label>' +
+            '<select id="editItemZona" style="width:100%;">' +
+              '<option value="todas">Todas las zonas</option>' +
+              '<option value="villa">Villa</option>' +
+              '<option value="bosque">Bosque</option>' +
+              '<option value="dunas">Dunas</option>' +
+            '</select>' +
+          '</div>' +
+          '<div>' +
             '<label class="muted" style="font-size:12px;">Curación HP (consumible)</label>' +
             '<input id="editItemCuracion" type="number" min="0" style="width:100%;" />' +
           '</div>' +
@@ -1412,6 +1421,18 @@ if (typeof window !== "undefined") {
     document.getElementById("editItemSlot").value = item.slot || "ninguno";
     document.getElementById("editItemPeso").value = item.peso != null ? item.peso : 1;
     document.getElementById("editItemPrecioVenta").value = item.precioVenta != null ? item.precioVenta : 3;
+    var zonasArr = Array.isArray(item.zonas) && item.zonas.length ? item.zonas : ["todas"];
+    var zonaSel = document.getElementById("editItemZona");
+    if (zonaSel) {
+      var primera = String(zonasArr[0] || "todas").toLowerCase();
+      if (!Array.prototype.some.call(zonaSel.options, function (o) { return o.value === primera; })) {
+        var opt = document.createElement("option");
+        opt.value = primera;
+        opt.textContent = primera;
+        zonaSel.appendChild(opt);
+      }
+      zonaSel.value = primera;
+    }
     document.getElementById("editItemCuracion").value = item.curacionHp != null ? item.curacionHp : 0;
     document.getElementById("editItemStackable").checked = Boolean(item.stackable);
     document.getElementById("editItemDesc").value = item.desc || "";
@@ -1433,12 +1454,14 @@ if (typeof window !== "undefined") {
     const nuevoNombre = String(document.getElementById("editItemNombre").value || "").trim();
     if (!nuevoNombre) return;
 
+    const zonaElegida = (document.getElementById("editItemZona") && document.getElementById("editItemZona").value) || "todas";
     const datos = {
       nombre: nuevoNombre,
       tipo: document.getElementById("editItemTipo").value,
       slot: document.getElementById("editItemSlot").value,
       peso: Math.max(0, Number(document.getElementById("editItemPeso").value) || 0),
       precioVenta: Math.max(0, Number(document.getElementById("editItemPrecioVenta").value) || 0),
+      zonas: [zonaElegida],
       curacionHp: Math.max(0, Number(document.getElementById("editItemCuracion").value) || 0),
       stackable: Boolean(document.getElementById("editItemStackable").checked),
       desc: String(document.getElementById("editItemDesc").value || "").trim()

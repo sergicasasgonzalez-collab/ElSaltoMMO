@@ -698,6 +698,21 @@ if (typeof window !== "undefined") {
   window.adminEditarCatalogoItem = (nombre) => {
     if (typeof window.abrirEditorItemAdmin === "function") {
       window.abrirEditorItemAdmin(nombre);
+      const selZona = document.getElementById("editItemZona");
+      if (selZona && ZONAS && typeof ZONAS === "object") {
+        const currentVal = selZona.value || "todas";
+        const keys = ["todas", ...Object.keys(ZONAS)];
+        const existing = new Set(Array.from(selZona.options).map((o) => o.value));
+        keys.forEach((k) => {
+          if (!existing.has(k)) {
+            const opt = document.createElement("option");
+            opt.value = k;
+            opt.textContent = k === "todas" ? "Todas las zonas" : (ZONAS[k]?.nombre || k);
+            selZona.appendChild(opt);
+          }
+        });
+        selZona.value = currentVal;
+      }
       return;
     }
     const cat = obtenerCatalogoEfectivo();
