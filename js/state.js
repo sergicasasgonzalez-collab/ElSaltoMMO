@@ -12,6 +12,7 @@ import {
   SLOTS_EQUIPO
 } from "./data.js";
 import { obtenerCatalogoEfectivo } from "./admin_catalogo.js";
+import { sincronizarCriaturasEnEstado } from "./admin_criaturas.js";
 
 export function equipoPorDefecto() {
   return {
@@ -299,6 +300,7 @@ export function normalizarFichaJugador() {
   const maxHp = calcularVidaMaxima();
   if (typeof yo.hp !== "number" || isNaN(yo.hp)) yo.hp = maxHp;
   if (yo.hp > maxHp) yo.hp = maxHp;
+  sincronizarCriaturasEnEstado();
 }
 
 export function xpNecesariaParaNivel(nivelActual) {

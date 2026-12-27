@@ -18,6 +18,7 @@ import {
   xpNecesariaParaNivel
 } from "./state.js";
 import { guardarPartida } from "./db.js";
+import { resolverDropsCriatura } from "./admin_criaturas.js";
 import {
   abrirTablonMisiones,
   esTablonDeGremioEnInterior,
@@ -698,25 +699,18 @@ export function finalizarVictoriaCombate() {
   yo.oro = (yo.oro || 0) + oroGanado;
 
   const dropsObjetos = [];
-  const dropEnemigo = en.dropGarantizadoOProb || "Concha de escarabajo de fuego";
-  if (Math.random() < (0.65 + Math.min(0.25, (sue - 1) * 0.002))) {
-    yo.mochila.push(dropEnemigo);
-    dropsObjetos.push("«" + dropEnemigo + "»");
-  } else if (Math.random() < 0.35) {
-    const extra = RELIQUIAS[Math.floor(Math.random() * RELIQUIAS.length)];
-    yo.mochila.push(extra);
-    dropsObjetos.push("«" + extra + "»");
-  }
+  const resultadoDrops = resolverDropsCriatura(en, { jugador: yo, suerte: sue, aplicarMochila: true });
+  (resultadoDrops.entregados || []).forEach((d) => {
+    const cantTxt = d.cantidad > 1 ? (" x" + d.cantidad) : "";
+    dropsObjetos.push("«" + d.item + "»" + cantTxt);
+  });
+  (resultadoDrops.omitidosPorPeso || []).forEach((om) => {
+    if (typeof window.logMensaje === "function") {
+      window.logMensaje("Mochila llena", "No cupo el drop «" + om.item + "» x" + om.cantidad + " por peso.");
+    }
+  });
 
   const equipoConseguido = [];
-  if (Math.random() < (0.20 + Math.min(0.20, (sue - 1) * 0.0015))) {
-    const piezaEq = EQUIPO_DROPS_POOL[Math.floor(Math.random() * EQUIPO_DROPS_POOL.length)];
-    if (!CATALOGO_OBJETOS[piezaEq.nombre]) {
-      CATALOGO_OBJETOS[piezaEq.nombre] = { slot: piezaEq.slot, desc: piezaEq.desc };
-    }
-    yo.mochila.push(piezaEq.nombre);
-    equipoConseguido.push(piezaEq.nombre + " [" + nombreSlotLegible(piezaEq.slot) + "]");
-  }
 
   const reliquiaTxt = dropsObjetos.length > 0 ? (" · Drop: " + dropsObjetos.join(", ")) : "";
   const eqTxt = equipoConseguido.length > 0 ? (" · Equipo: " + equipoConseguido.join(", ")) : "";
