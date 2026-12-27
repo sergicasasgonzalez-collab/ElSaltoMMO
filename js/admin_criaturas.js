@@ -3,6 +3,8 @@ import { state } from "./state.js";
 import { guardarPartida } from "./db.js";
 import { obtenerCatalogoEfectivo } from "./admin_catalogo.js";
 
+const CARPETA_ENEMIGOS = "img/enemigos/";
+
 function escapeHtmlLocal(str) {
   return String(str || "")
     .replace(/&/g, "&amp;")
@@ -21,6 +23,46 @@ function pintarTodoLocal() {
   if (typeof window !== "undefined" && typeof window.pintarTodo === "function") {
     window.pintarTodo();
   }
+}
+
+function normalizarRutaEnemigo(raw) {
+  let val = String(raw || "").trim().replace(/\\/g, "/");
+  if (!val) return "";
+  if (/^(https?:\/\/|data:image\/)/i.test(val)) return val;
+  val = val.replace(/^\/+/, "");
+  if (val.startsWith("img/criaturas/")) {
+    val = val.replace(/^img\/criaturas\//, CARPETA_ENEMIGOS);
+  }
+  if (!val.startsWith("img/")) {
+    val = CARPETA_ENEMIGOS + val;
+  }
+  return val;
+}
+
+function actualizarPreviewImgsCriatura() {
+  if (typeof document === "undefined") return;
+  const pares = [
+    ["criaturaImgCombate", "prevImgCombate"],
+    ["criaturaImgHuir", "prevImgHuir"]
+  ];
+  pares.forEach(([inpId, imgId]) => {
+    const inp = document.getElementById(inpId);
+    const img = document.getElementById(imgId);
+    if (!inp || !img) return;
+    const ruta = normalizarRutaEnemigo(inp.value);
+    if (!ruta) {
+      img.removeAttribute("src");
+      img.style.display = "none";
+      return;
+    }
+    img.onerror = () => {
+      img.style.display = "none";
+    };
+    img.onload = () => {
+      img.style.display = "";
+    };
+    img.src = ruta;
+  });
 }
 
 function asegurarEstadoCriaturas() {
@@ -76,6 +118,8 @@ function construirCatalogoCriaturas() {
       const drops = Array.isArray(en.drops)
         ? en.drops.map(normalizarDropEntry).filter(Boolean)
         : (Array.isArray(en.dropsPosibles) ? en.dropsPosibles.map(normalizarDropEntry).filter(Boolean) : []);
+      const imgCombate = normalizarRutaEnemigo(en.imgCombate || en.imgFrameA || "");
+      const imgHuir = normalizarRutaEnemigo(en.imgHuir || en.imgFrameB || "");
       lista.push({
         id: idStr,
         nombre: en.nombre || idStr,
@@ -88,8 +132,8 @@ function construirCatalogoCriaturas() {
         xpBase: Number(en.xpBase ?? 25) || 25,
         oroBase: Number(en.oroBase ?? 10) || 10,
         svgArte: en.svgArte || "👾",
-        imgCombate: en.imgCombate || en.imgFrameA || "",
-        imgHuir: en.imgHuir || en.imgFrameB || "",
+        imgCombate,
+        imgHuir,
         drops,
         esCustom: customMap.has(idStr)
       });
@@ -102,6 +146,8 @@ function construirCatalogoCriaturas() {
     lista.push({
       ...c,
       id: String(c.id),
+      imgCombate: normalizarRutaEnemigo(c.imgCombate || c.imgFrameA || ""),
+      imgHuir: normalizarRutaEnemigo(c.imgHuir || c.imgFrameB || ""),
       drops: Array.isArray(c.drops) ? c.drops.map(normalizarDropEntry).filter(Boolean) : [],
       esCustom: true
     });
@@ -119,6 +165,8 @@ function registrarCriaturaEnZona(criatura) {
   const idx = state.ENEMIGOS_POR_ZONA[zId].findIndex((e) => e && String(e.id) === String(criatura.id));
   const dropsPosibles = (criatura.drops || []).map((d) => d.item);
   const firstDrop = dropsPosibles[0] || "";
+  const imgCombate = normalizarRutaEnemigo(criatura.imgCombate || "");
+  const imgHuir = normalizarRutaEnemigo(criatura.imgHuir || "");
   const entry = {
     id: criatura.id,
     nombre: criatura.nombre,
@@ -134,8 +182,8 @@ function registrarCriaturaEnZona(criatura) {
     xpBase: Number(criatura.xpBase) || 25,
     oroBase: Number(criatura.oroBase) || 10,
     svgArte: criatura.svgArte || "👾",
-    imgCombate: criatura.imgCombate || "",
-    imgHuir: criatura.imgHuir || "",
+    imgCombate,
+    imgHuir,
     drops: criatura.drops || [],
     dropsPosibles,
     dropGarantizadoOProb: firstDrop
@@ -191,6 +239,27 @@ function renderizarFilasDropsDom(drops) {
   )).join("");
 }
 
+function sincronizarDatalistImagenesEnemigos() {
+  const dl = document.getElementById("dlImgEnemigos");
+  if (!dl) return;
+  const rutas = new Set([CARPETA_ENEMIGOS]);
+  (state.CRIATURAS_CUSTOM || []).forEach((c) => {
+    if (c?.imgCombate) rutas.add(normalizarRutaEnemigo(c.imgCombate));
+    if (c?.imgHuir) rutas.add(normalizarRutaEnemigo(c.imgHuir));
+  });
+  Object.values(state.ENEMIGOS_POR_ZONA || {}).forEach((arr) => {
+    if (!Array.isArray(arr)) return;
+    arr.forEach((en) => {
+      if (en?.imgCombate) rutas.add(normalizarRutaEnemigo(en.imgCombate));
+      if (en?.imgHuir) rutas.add(normalizarRutaEnemigo(en.imgHuir));
+    });
+  });
+  dl.innerHTML = Array.from(rutas)
+    .filter(Boolean)
+    .map((r) => '<option value="' + escapeHtmlLocal(r) + '"></option>')
+    .join("");
+}
+
 export function clonarCriaturaComoPlantilla(idCriatura) {
   const cat = construirCatalogoCriaturas();
   const base = cat.find((c) => c.id === idCriatura);
@@ -214,6 +283,7 @@ export function clonarCriaturaComoPlantilla(idCriatura) {
   setVal("criaturaImgCombate", base.imgCombate || "");
   setVal("criaturaImgHuir", base.imgHuir || "");
   renderizarFilasDropsDom(base.drops);
+  actualizarPreviewImgsCriatura();
   logMensajeLocal("Admin Criaturas", "Plantilla cargada desde <strong>" + escapeHtmlLocal(base.nombre) + "</strong>.");
 }
 
@@ -240,6 +310,7 @@ export function cargarCriaturaParaEditar(idCriatura) {
   setVal("criaturaImgCombate", base.imgCombate || "");
   setVal("criaturaImgHuir", base.imgHuir || "");
   renderizarFilasDropsDom(base.drops);
+  actualizarPreviewImgsCriatura();
 }
 
 export function guardarCriaturaCatalogoAdmin() {
@@ -250,6 +321,9 @@ export function guardarCriaturaCatalogoAdmin() {
   const editId = String(document.getElementById("criaturaEditId")?.value || "").trim();
   const id = editId || ("mob_" + nombre.toLowerCase().replace(/[^a-z0-9]+/g, "_") + "_" + Date.now().toString(36).slice(-4));
   const zona = String(document.getElementById("criaturaZona")?.value || "bosque");
+  const imgCombate = normalizarRutaEnemigo(document.getElementById("criaturaImgCombate")?.value || "");
+  const imgHuir = normalizarRutaEnemigo(document.getElementById("criaturaImgHuir")?.value || "");
+
   const criatura = {
     id,
     nombre,
@@ -262,8 +336,8 @@ export function guardarCriaturaCatalogoAdmin() {
     xpBase: Math.max(0, Number(document.getElementById("criaturaXp")?.value) || 25),
     oroBase: Math.max(0, Number(document.getElementById("criaturaOro")?.value) || 10),
     svgArte: String(document.getElementById("criaturaSvg")?.value || "👾").trim() || "👾",
-    imgCombate: String(document.getElementById("criaturaImgCombate")?.value || "").trim(),
-    imgHuir: String(document.getElementById("criaturaImgHuir")?.value || "").trim(),
+    imgCombate,
+    imgHuir,
     drops: leerDropsDesdeDom(),
     esCustom: true
   };
@@ -275,11 +349,17 @@ export function guardarCriaturaCatalogoAdmin() {
   registrarCriaturaEnZona(criatura);
   const editInp = document.getElementById("criaturaEditId");
   if (editInp) editInp.value = criatura.id;
+  const combInp = document.getElementById("criaturaImgCombate");
+  if (combInp) combInp.value = imgCombate;
+  const huirInp = document.getElementById("criaturaImgHuir");
+  if (huirInp) huirInp.value = imgHuir;
 
   guardarPartida();
   if (typeof window !== "undefined" && typeof window.guardarEnemigosMundoDb === "function") {
     try { window.guardarEnemigosMundoDb(); } catch (_) {}
   }
+  sincronizarDatalistImagenesEnemigos();
+  actualizarPreviewImgsCriatura();
   renderizarCatalogoCriaturasAdmin();
   pintarTodoLocal();
   logMensajeLocal("Admin Criaturas", "Criatura <strong>" + escapeHtmlLocal(nombre) + "</strong> guardada en <strong>" + escapeHtmlLocal(zona) + "</strong>.");
@@ -381,13 +461,19 @@ export function renderizarCatalogoCriaturasAdmin() {
       const rng = d.min !== d.max ? (" x" + d.min + "-" + d.max) : (d.min > 1 ? (" x" + d.min) : "");
       return d.item + rng + (d.garantizado ? " [Garant.]" : (" [" + d.chance + "%]"));
     }).join(", ");
+    const thumbHtml = c.imgCombate
+      ? '<img src="' + escapeHtmlLocal(c.imgCombate) + '" alt="' + escapeHtmlLocal(c.nombre) + '" onerror="this.style.display=\'none\'" style="width:36px;height:36px;object-fit:contain;border-radius:6px;border:1px solid #2c3e5e;background:#090d16;flex-shrink:0;" />'
+      : '';
     return (
       '<div class="shop-item" style="align-items:flex-start;gap:8px;">' +
-        '<div>' +
-          '<strong>' + escapeHtmlLocal(c.svgArte) + ' ' + escapeHtmlLocal(c.nombre) + '</strong> ' +
-          '<span class="pill" style="font-size:10px;">' + escapeHtmlLocal(c.zona) + '</span> ' +
-          '<span class="muted" style="font-size:11px;">' + escapeHtmlLocal(c.elemento + " · " + c.rangoNivel + " · HP " + c.hpBase + " · ATK " + c.atkBase + " · XP " + c.xpBase) + '</span>' +
-          '<div class="muted" style="font-size:11px;margin-top:2px;">Drops: ' + escapeHtmlLocal(dropsResumen || "Sin drops") + '</div>' +
+        '<div class="row" style="align-items:flex-start;gap:8px;">' +
+          thumbHtml +
+          '<div>' +
+            '<strong>' + escapeHtmlLocal(c.svgArte) + ' ' + escapeHtmlLocal(c.nombre) + '</strong> ' +
+            '<span class="pill" style="font-size:10px;">' + escapeHtmlLocal(c.zona) + '</span> ' +
+            '<span class="muted" style="font-size:11px;">' + escapeHtmlLocal(c.elemento + " · " + c.rangoNivel + " · HP " + c.hpBase + " · ATK " + c.atkBase + " · XP " + c.xpBase) + '</span>' +
+            '<div class="muted" style="font-size:11px;margin-top:2px;">Drops: ' + escapeHtmlLocal(dropsResumen || "Sin drops") + '</div>' +
+          '</div>' +
         '</div>' +
         '<div class="row" style="gap:4px;flex-shrink:0;">' +
           '<button type="button" class="mini-btn" onclick="window.__adminCriaturas.clonar(\'' + escapeHtmlLocal(c.id) + '\')">Clonar</button>' +
@@ -432,8 +518,15 @@ export function montarPanelCriaturasAdmin() {
         '<input id="criaturaXp" type="number" placeholder="XP base" value="25" />' +
         '<input id="criaturaOro" type="number" placeholder="Oro base" value="10" />' +
         '<input id="criaturaSvg" type="text" placeholder="Emoji / Arte" value="👾" />' +
-        '<input id="criaturaImgCombate" type="text" placeholder="Img combate (img/criaturas/...)" />' +
-        '<input id="criaturaImgHuir" type="text" placeholder="Img huir / alerta (img/criaturas/...)" />' +
+        '<div style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center;">' +
+          '<input id="criaturaImgCombate" type="text" list="dlImgEnemigos" placeholder="Img combate (img/enemigos/lobo.png)" />' +
+          '<input id="criaturaImgHuir" type="text" list="dlImgEnemigos" placeholder="Img huir / alerta (img/enemigos/lobo_huir.png)" />' +
+          '<div class="row" style="gap:6px;align-items:center;">' +
+            '<img id="prevImgCombate" alt="Combate" style="width:38px;height:38px;object-fit:contain;border-radius:6px;border:1px solid #2c3e5e;background:#090d16;display:none;" />' +
+            '<img id="prevImgHuir" alt="Huir" style="width:38px;height:38px;object-fit:contain;border-radius:6px;border:1px solid #2c3e5e;background:#090d16;display:none;" />' +
+          '</div>' +
+        '</div>' +
+        '<datalist id="dlImgEnemigos"><option value="img/enemigos/"></option></datalist>' +
         '<div style="grid-column:1/-1;">' +
           '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px;">' +
             '<span class="muted" style="font-size:11px;">Drops independientes (Ítem · Mín · Máx · % · Garant.)</span>' +
@@ -460,13 +553,16 @@ export function montarPanelCriaturasAdmin() {
 
     document.getElementById("filtroZonaCriaturasAdmin")?.addEventListener("change", renderizarCatalogoCriaturasAdmin);
     document.getElementById("filtroTextoCriaturasAdmin")?.addEventListener("input", renderizarCatalogoCriaturasAdmin);
+    document.getElementById("criaturaImgCombate")?.addEventListener("input", actualizarPreviewImgsCriatura);
+    document.getElementById("criaturaImgHuir")?.addEventListener("input", actualizarPreviewImgsCriatura);
     renderizarFilasDropsDom([]);
   }
 
+  sincronizarDatalistImagenesEnemigos();
+  actualizarPreviewImgsCriatura();
   renderizarCatalogoCriaturasAdmin();
   renderizarSpawnsCriaturasAdmin();
 }
-
 
 export function sincronizarCriaturasEnEstado() {
   asegurarEstadoCriaturas();
@@ -477,7 +573,6 @@ export function sincronizarCriaturasEnEstado() {
     }
   });
 }
-
 
 export function resolverDropsCriatura(enemigo) {
   if (!enemigo || typeof enemigo !== "object") return [];
@@ -525,7 +620,12 @@ if (typeof window !== "undefined") {
       if (idEl) idEl.value = "";
       const nEl = document.getElementById("criaturaNombre");
       if (nEl) nEl.value = "";
+      const combEl = document.getElementById("criaturaImgCombate");
+      if (combEl) combEl.value = "";
+      const huirEl = document.getElementById("criaturaImgHuir");
+      if (huirEl) huirEl.value = "";
       renderizarFilasDropsDom([]);
+      actualizarPreviewImgsCriatura();
     },
     addDropRow: () => {
       const actuales = leerDropsDesdeDom();
