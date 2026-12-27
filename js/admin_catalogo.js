@@ -151,8 +151,8 @@ const DB_OVERRIDES_PATH = "catalogoItemOverrides";
 
 function resolverUrlDbCatalogo(subPath) {
   const base =
+    (typeof state !== "undefined" && state && (state.dbUrlActiva || state.FIREBASE_DB_URL || state.dbUrl)) ||
     (typeof window !== "undefined" && (window.FIREBASE_DB_URL || window.DB_URL || window.RTDB_URL)) ||
-    (typeof state !== "undefined" && state && (state.FIREBASE_DB_URL || state.dbUrl)) ||
     "";
   if (!base) return "";
   const cleanBase = String(base).replace(/\/+$/, "");
