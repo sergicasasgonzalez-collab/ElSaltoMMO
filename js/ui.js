@@ -1295,97 +1295,13 @@ if (typeof window !== "undefined") {
   window.agruparTodoMochila = agruparTodoMochila;
 }
 
-// === EDITOR DE ITEMS (BASE + CUSTOM) EN PANEL ADMIN ===
+// === EDITOR DE ITEMS (CONSOLIDADO EN admin_catalogo.js) ===
 (function () {
-  const STORAGE_KEY_OVERRIDES = "elsaltommo_item_overrides_v1";
-  const STORAGE_KEY_CUSTOM = "elsaltommo_item_custom_v1";
-
-  function leerJsonStorage(key, fallback) {
-    try {
-      const raw = localStorage.getItem(key);
-      if (!raw) return fallback;
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === "object" ? parsed : fallback;
-    } catch (_) {
-      return fallback;
-    }
-  }
-
-  function escribirJsonStorage(key, val) {
-    try {
-      localStorage.setItem(key, JSON.stringify(val));
-    } catch (_) {}
-  }
-
-  function obtenerOverridesItems() {
-    return leerJsonStorage(STORAGE_KEY_OVERRIDES, {});
-  }
-
-  function obtenerCustomItems() {
-    return leerJsonStorage(STORAGE_KEY_CUSTOM, {});
-  }
-
-  function guardarOverridesItems(map) {
-    escribirJsonStorage(STORAGE_KEY_OVERRIDES, map || {});
-  }
-
-  function guardarCustomItems(map) {
-    escribirJsonStorage(STORAGE_KEY_CUSTOM, map || {});
-  }
-
-  function obtenerCatalogoBaseSeguro() {
-    const out = {};
-    if (typeof CATALOGO_OBJETOS === "object" && CATALOGO_OBJETOS) {
-      Object.assign(out, CATALOGO_OBJETOS);
-    }
-    if (typeof window.CATALOGO_OBJETOS === "object" && window.CATALOGO_OBJETOS) {
-      Object.assign(out, window.CATALOGO_OBJETOS);
-    }
-    return out;
-  }
-
   function construirCatalogoCombinado() {
-    const base = obtenerCatalogoBaseSeguro();
-    const efectivo = typeof obtenerCatalogoEfectivo === "function" ? (obtenerCatalogoEfectivo() || {}) : {};
-    const overrides = obtenerOverridesItems();
-    const custom = obtenerCustomItems();
-    const res = {};
-
-    const allKeys = new Set([
-      ...Object.keys(base),
-      ...Object.keys(efectivo),
-      ...Object.keys(custom)
-    ]);
-
-    allKeys.forEach((nombre) => {
-      const esCustom = Object.prototype.hasOwnProperty.call(custom, nombre);
-      const b = base[nombre] || {};
-      const ef = efectivo[nombre] || {};
-      const ov = overrides[nombre] || {};
-      res[nombre] = Object.assign({}, b, ef, esCustom ? custom[nombre] : {}, ov, {
-        nombre,
-        _origen: esCustom ? "custom" : "base",
-        _editado: Object.keys(ov).length > 0
-      });
-    });
-
-    return res;
-  }
-
-  function sincronizarMochilaConItem(nombreAnterior, nombreNuevo, datos) {
-    const yo = typeof state === "object" && state && state.yo ? state.yo : null;
-    if (!yo || !Array.isArray(yo.mochila)) return;
-    yo.mochila.forEach((entry) => {
-      if (typeof entry === "string") return;
-      if (!entry || typeof entry !== "object") return;
-      const nom = entry.nombre || entry.id || "";
-      if (nom === nombreAnterior) {
-        entry.nombre = nombreNuevo;
-        if (typeof datos.peso === "number") entry.pesoUnit = datos.peso;
-        if (typeof datos.stackable === "boolean") entry.stackable = datos.stackable;
-        if (datos.tipo) entry.tipo = datos.tipo;
-      }
-    });
+    if (typeof obtenerCatalogoEfectivo === "function") {
+      return obtenerCatalogoEfectivo() || {};
+    }
+    return Object.assign({}, CATALOGO_OBJETOS || {});
   }
 
   function asegurarModalEditorItem() {
@@ -1458,12 +1374,9 @@ if (typeof window !== "undefined") {
             '<label class="muted" style="font-size:12px;">Descripción</label>' +
             '<input id="editItemDesc" type="text" style="width:100%;" />' +
           '</div>' +
-          '<div style="grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;margin-top:6px;flex-wrap:wrap;">' +
-            '<button type="button" id="btnRestaurarItemBase" class="mini-btn">Restaurar original</button>' +
-            '<div class="row" style="gap:8px;">' +
-              '<button type="button" id="btnCancelarEditorItem" class="mini-btn">Cancelar</button>' +
-              '<button type="submit" class="mini-btn main">Guardar cambios</button>' +
-            '</div>' +
+          '<div style="grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;margin-top:6px;flex-wrap:wrap;">' +
+            '<button type="button" id="btnCancelarEditorItem" class="mini-btn">Cancelar</button>' +
+            '<button type="submit" class="mini-btn main">Guardar cambios</button>' +
           '</div>' +
         '</form>' +
       '</div>';
@@ -1471,7 +1384,6 @@ if (typeof window !== "undefined") {
 
     document.getElementById("btnCerrarModalEditorItem").addEventListener("click", cerrarEditorItemAdmin);
     document.getElementById("btnCancelarEditorItem").addEventListener("click", cerrarEditorItemAdmin);
-    document.getElementById("btnRestaurarItemBase").addEventListener("click", restaurarItemBaseAdmin);
     document.getElementById("formEditarItemAdmin").addEventListener("submit", function (e) {
       e.preventDefault();
       guardarEdicionItemAdmin();
@@ -1490,12 +1402,11 @@ if (typeof window !== "undefined") {
       curacionHp: 0,
       stackable: false,
       desc: "",
-      _origen: "base",
-      _editado: false
+      esCustom: false
     };
 
     document.getElementById("editItemOriginalNombre").value = item.nombre;
-    document.getElementById("editItemOrigen").value = item._origen || "base";
+    document.getElementById("editItemOrigen").value = item.esCustom ? "custom" : "base";
     document.getElementById("editItemNombre").value = item.nombre;
     document.getElementById("editItemTipo").value = item.tipo || "equipo";
     document.getElementById("editItemSlot").value = item.slot || "ninguno";
@@ -1507,14 +1418,7 @@ if (typeof window !== "undefined") {
 
     document.getElementById("editItemModalTitulo").textContent = "Editar ítem: " + item.nombre;
     document.getElementById("editItemModalSub").textContent =
-      item._origen === "custom"
-        ? "Ítem personalizado (custom)"
-        : "Ítem base del juego" + (item._editado ? " · modificado" : "");
-
-    const btnRest = document.getElementById("btnRestaurarItemBase");
-    if (btnRest) {
-      btnRest.classList.toggle("hidden", !(item._origen === "base" && item._editado));
-    }
+      item.esCustom ? "Ítem personalizado (catálogo consolidado)" : "Ítem base (catálogo consolidado)";
 
     document.getElementById("modalEditarItemAdmin").classList.remove("hidden");
   }
@@ -1526,11 +1430,11 @@ if (typeof window !== "undefined") {
 
   function guardarEdicionItemAdmin() {
     const original = document.getElementById("editItemOriginalNombre").value;
-    const origen = document.getElementById("editItemOrigen").value || "base";
     const nuevoNombre = String(document.getElementById("editItemNombre").value || "").trim();
     if (!nuevoNombre) return;
 
     const datos = {
+      nombre: nuevoNombre,
       tipo: document.getElementById("editItemTipo").value,
       slot: document.getElementById("editItemSlot").value,
       peso: Math.max(0, Number(document.getElementById("editItemPeso").value) || 0),
@@ -1540,141 +1444,29 @@ if (typeof window !== "undefined") {
       desc: String(document.getElementById("editItemDesc").value || "").trim()
     };
 
-    if (origen === "custom") {
-      const custom = obtenerCustomItems();
-      if (original !== nuevoNombre) delete custom[original];
-      custom[nuevoNombre] = Object.assign({}, custom[nuevoNombre] || {}, datos, { nombre: nuevoNombre });
-      guardarCustomItems(custom);
-    } else {
-      const overrides = obtenerOverridesItems();
-      overrides[original] = Object.assign({}, overrides[original] || {}, datos);
-      guardarOverridesItems(overrides);
+    if (typeof window.editarItemCatalogoAdmin === "function") {
+      window.editarItemCatalogoAdmin(original, datos);
     }
 
-    sincronizarMochilaConItem(original, nuevoNombre, datos);
     cerrarEditorItemAdmin();
-    renderizarGestorItemsAdmin();
+    if (typeof window.refrescarListaCatalogoAdmin === "function") {
+      window.refrescarListaCatalogoAdmin();
+    }
     pintarTodo();
-    if (typeof guardarPartida === "function") guardarPartida();
-    logMensaje("Admin", "Ítem <strong>" + escapeHtml(nuevoNombre) + "</strong> actualizado.");
-  }
-
-  function restaurarItemBaseAdmin() {
-    const original = document.getElementById("editItemOriginalNombre").value;
-    if (!original) return;
-    const overrides = obtenerOverridesItems();
-    delete overrides[original];
-    guardarOverridesItems(overrides);
-    cerrarEditorItemAdmin();
-    renderizarGestorItemsAdmin();
-    pintarTodo();
-    if (typeof guardarPartida === "function") guardarPartida();
+    logMensaje("Admin", "Ítem <strong>" + escapeHtml(nuevoNombre) + "</strong> actualizado en el catálogo.");
   }
 
   function eliminarItemCustomAdmin(nombreItem) {
-    const custom = obtenerCustomItems();
-    if (!custom[nombreItem]) return;
-    delete custom[nombreItem];
-    guardarCustomItems(custom);
-    const overrides = obtenerOverridesItems();
-    delete overrides[nombreItem];
-    guardarOverridesItems(overrides);
-    renderizarGestorItemsAdmin();
+    if (typeof window.adminBorrarCatalogoCustom === "function") {
+      window.adminBorrarCatalogoCustom(nombreItem);
+      return;
+    }
     pintarTodo();
-    if (typeof guardarPartida === "function") guardarPartida();
-  }
-
-  function encontrarContenedorAdmin() {
-    return (
-      document.getElementById("panelMaster") ||
-      document.getElementById("adminPanel") ||
-      document.querySelector("[data-admin-panel]") ||
-      null
-    );
-  }
-
-  function renderizarGestorItemsAdmin() {
-    const panelMaster = encontrarContenedorAdmin();
-    if (!panelMaster) return;
-
-    let box = document.getElementById("adminGestorItemsBox");
-    if (!box) {
-      box = document.createElement("div");
-      box.id = "adminGestorItemsBox";
-      box.className = "subbox";
-      box.style.marginTop = "10px";
-      panelMaster.appendChild(box);
-
-      box.addEventListener("click", function (ev) {
-        const btn = ev.target && ev.target.closest ? ev.target.closest("button[data-accion]") : null;
-        if (!btn) return;
-        const accion = btn.getAttribute("data-accion");
-        const nombre = btn.getAttribute("data-item") || "";
-        if (!nombre) return;
-        if (accion === "editar") abrirEditorItemAdmin(nombre);
-        if (accion === "borrar") eliminarItemCustomAdmin(nombre);
-      });
-    }
-
-    const prevInput = document.getElementById("adminFiltroItemsInput");
-    const filtroVal = prevInput ? String(prevInput.value || "").toLowerCase().trim() : "";
-    const catalogo = construirCatalogoCombinado();
-    const nombres = Object.keys(catalogo)
-      .sort((a, b) => a.localeCompare(b, "es"))
-      .filter((n) => !filtroVal || n.toLowerCase().includes(filtroVal));
-
-    const filas = nombres.map((nombre) => {
-      const it = catalogo[nombre];
-      const esCustom = it._origen === "custom";
-      const badge = esCustom
-        ? '<span class="pill" style="font-size:10px;border-color:#f59e0b;color:#fde68a;">Custom</span>'
-        : '<span class="pill" style="font-size:10px;">Base' + (it._editado ? " · editado" : "") + "</span>";
-      const btnBorrar = esCustom
-        ? '<button type="button" class="mini-btn" data-accion="borrar" data-item="' + escapeHtml(nombre) + '">Borrar</button>'
-        : "";
-      return (
-        '<div class="inv-item" style="padding:6px 10px;">' +
-          '<div>' +
-            '<strong>' + escapeHtml(nombre) + "</strong> " + badge +
-            '<div class="inv-item-meta">' +
-              escapeHtml((it.tipo || "equipo") + " · slot: " + (it.slot || "ninguno") + " · " + (it.peso ?? 1) + " kg · venta " + (it.precioVenta ?? 3) + " oro") +
-            "</div>" +
-          "</div>" +
-          '<div class="row" style="gap:6px;">' +
-            '<button type="button" class="mini-btn main" data-accion="editar" data-item="' + escapeHtml(nombre) + '">Editar</button>' +
-            btnBorrar +
-          "</div>" +
-        "</div>"
-      );
-    }).join("");
-
-    box.innerHTML =
-      '<div class="row" style="justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap;">' +
-        '<div><strong class="accent">Catálogo de ítems (Base + Custom)</strong> <span class="muted" style="font-size:12px;">(' + nombres.length + ")</span></div>" +
-        '<input id="adminFiltroItemsInput" type="text" placeholder="Filtrar ítem..." value="' + escapeHtml(filtroVal) + '" style="width:200px;" />' +
-      "</div>" +
-      '<div style="max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">' +
-        (filas || '<div class="muted">No hay ítems que coincidan.</div>') +
-      "</div>";
-
-    const inp = document.getElementById("adminFiltroItemsInput");
-    if (inp && !inp.dataset.bound) {
-      inp.dataset.bound = "1";
-      inp.addEventListener("input", function () {
-        renderizarGestorItemsAdmin();
-      });
-    }
   }
 
   window.abrirEditorItemAdmin = abrirEditorItemAdmin;
   window.cerrarEditorItemAdmin = cerrarEditorItemAdmin;
   window.guardarEdicionItemAdmin = guardarEdicionItemAdmin;
-  window.restaurarItemBaseAdmin = restaurarItemBaseAdmin;
   window.eliminarItemCustomAdmin = eliminarItemCustomAdmin;
-  window.renderizarGestorItemsAdmin = renderizarGestorItemsAdmin;
-
-  document.addEventListener("DOMContentLoaded", function () {
-    renderizarGestorItemsAdmin();
-  });
 })();
 

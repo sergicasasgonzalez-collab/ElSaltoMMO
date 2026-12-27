@@ -75,15 +75,54 @@ export function asegurarCatalogoAdminState() {
   if (!state.STOCK_POR_ZONA || typeof state.STOCK_POR_ZONA !== "object") {
     state.STOCK_POR_ZONA = {};
   }
+  if (!state.CATALOGO_DELETED || typeof state.CATALOGO_DELETED !== "object") {
+    state.CATALOGO_DELETED = {};
+  }
+  if (!state.CATALOGO_RENAMED || typeof state.CATALOGO_RENAMED !== "object") {
+    state.CATALOGO_RENAMED = {};
+  }
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved && Object.keys(state.CATALOGO_CUSTOM).length === 0) {
+    if (saved) {
       const parsed = JSON.parse(saved);
-      if (parsed && typeof parsed.items === "object") {
+      if (parsed && typeof parsed.items === "object" && Object.keys(state.CATALOGO_CUSTOM).length === 0) {
         state.CATALOGO_CUSTOM = parsed.items;
       }
-      if (parsed && typeof parsed.stockPorZona === "object") {
+      if (parsed && typeof parsed.stockPorZona === "object" && Object.keys(state.STOCK_POR_ZONA).length === 0) {
         state.STOCK_POR_ZONA = parsed.stockPorZona;
+      }
+      if (parsed && typeof parsed.deletedItems === "object") {
+        state.CATALOGO_DELETED = { ...parsed.deletedItems, ...state.CATALOGO_DELETED };
+      }
+      if (parsed && typeof parsed.renamedItems === "object") {
+        state.CATALOGO_RENAMED = { ...parsed.renamedItems, ...state.CATALOGO_RENAMED };
+      }
+    }
+    // Migración única de claves antiguas de ui.js si existieran
+    const legacyOv = localStorage.getItem("elsaltommo_item_overrides_v1");
+    const legacyCu = localStorage.getItem("elsaltommo_item_custom_v1");
+    if (legacyCu) {
+      const cuMap = JSON.parse(legacyCu);
+      if (cuMap && typeof cuMap === "object") {
+        Object.keys(cuMap).forEach((k) => {
+          if (!state.CATALOGO_CUSTOM[k]) {
+            state.CATALOGO_CUSTOM[k] = normalizarEntradaCatalogo(k, { ...cuMap[k], esCustom: true });
+          }
+        });
+      }
+    }
+    if (legacyOv) {
+      const ovMap = JSON.parse(legacyOv);
+      if (ovMap && typeof ovMap === "object") {
+        Object.keys(ovMap).forEach((k) => {
+          const base = (CATALOGO_OBJETOS && CATALOGO_OBJETOS[k]) || {};
+          state.CATALOGO_CUSTOM[k] = normalizarEntradaCatalogo(k, {
+            ...base,
+            ...(state.CATALOGO_CUSTOM[k] || {}),
+            ...ovMap[k],
+            esCustom: !(CATALOGO_OBJETOS && Object.prototype.hasOwnProperty.call(CATALOGO_OBJETOS, k))
+          });
+        });
       }
     }
   } catch (_) {}
@@ -96,9 +135,14 @@ export function persistirCatalogoAdmin() {
       STORAGE_KEY,
       JSON.stringify({
         items: state.CATALOGO_CUSTOM,
-        stockPorZona: state.STOCK_POR_ZONA
+        stockPorZona: state.STOCK_POR_ZONA,
+        deletedItems: state.CATALOGO_DELETED,
+        renamedItems: state.CATALOGO_RENAMED,
+        updatedAt: Date.now()
       })
     );
+    localStorage.removeItem("elsaltommo_item_overrides_v1");
+    localStorage.removeItem("elsaltommo_item_custom_v1");
   } catch (_) {}
 }
 
@@ -174,12 +218,22 @@ export async function guardarOverrideItemDb(nombre, overrideData) {
 export function obtenerCatalogoEfectivo() {
   asegurarCatalogoAdminState();
   const out = {};
+  const deleted = state.CATALOGO_DELETED || {};
+  const renamed = state.CATALOGO_RENAMED || {};
+
   Object.keys(CATALOGO_OBJETOS || {}).forEach((nombre) => {
+    if (deleted[nombre] || renamed[nombre]) return;
     out[nombre] = normalizarEntradaCatalogo(nombre, { ...CATALOGO_OBJETOS[nombre], esCustom: false });
   });
   Object.keys(state.CATALOGO_CUSTOM || {}).forEach((nombre) => {
-    const base = out[nombre] || {};
-    out[nombre] = normalizarEntradaCatalogo(nombre, { ...base, ...state.CATALOGO_CUSTOM[nombre], esCustom: true });
+    if (deleted[nombre]) return;
+    const base = out[nombre] || (CATALOGO_OBJETOS && CATALOGO_OBJETOS[nombre]) || {};
+    const esBase = Boolean(CATALOGO_OBJETOS && Object.prototype.hasOwnProperty.call(CATALOGO_OBJETOS, nombre));
+    out[nombre] = normalizarEntradaCatalogo(nombre, {
+      ...base,
+      ...state.CATALOGO_CUSTOM[nombre],
+      esCustom: state.CATALOGO_CUSTOM[nombre]?.esCustom ?? !esBase
+    });
   });
   return out;
 }
@@ -438,13 +492,29 @@ export function editarItemCatalogoAdmin(nombreOriginal, payload = {}) {
     esCustom: esBaseOriginal && orig === nuevoNombre ? false : true
   });
 
-  if (orig !== nuevoNombre && state.CATALOGO_CUSTOM && Object.prototype.hasOwnProperty.call(state.CATALOGO_CUSTOM, orig)) {
-    delete state.CATALOGO_CUSTOM[orig];
+  if (orig !== nuevoNombre) {
+    if (state.CATALOGO_CUSTOM && Object.prototype.hasOwnProperty.call(state.CATALOGO_CUSTOM, orig)) {
+      delete state.CATALOGO_CUSTOM[orig];
+    }
+    if (CATALOGO_OBJETOS && Object.prototype.hasOwnProperty.call(CATALOGO_OBJETOS, orig)) {
+      delete CATALOGO_OBJETOS[orig];
+    }
+    state.CATALOGO_RENAMED[orig] = nuevoNombre;
+    state.CATALOGO_DELETED[orig] = true;
   }
+  delete state.CATALOGO_DELETED[nuevoNombre];
 
   state.CATALOGO_CUSTOM[nuevoNombre] = entrada;
   if (CATALOGO_OBJETOS) {
     CATALOGO_OBJETOS[nuevoNombre] = entrada;
+  }
+
+  // Sincronizar equipo equipado si cambió el nombre
+  const yoEq = state && state.yo && state.yo.equipo;
+  if (yoEq && typeof yoEq === "object" && orig !== nuevoNombre) {
+    Object.keys(yoEq).forEach((slotKey) => {
+      if (yoEq[slotKey] === orig) yoEq[slotKey] = nuevoNombre;
+    });
   }
 
   // Sincronizar entradas en mochila si cambió el nombre o peso
@@ -652,4 +722,11 @@ if (typeof window !== "undefined") {
     if (typeof window.pintarTienda === "function") window.pintarTienda();
     if (typeof window.pintarTodo === "function") window.pintarTodo();
   };
+}
+
+if (typeof window !== "undefined") {
+  window.obtenerCatalogoEfectivo = obtenerCatalogoEfectivo;
+  window.guardarItemCatalogoAdmin = guardarItemCatalogoAdmin;
+  window.editarItemCatalogoAdmin = editarItemCatalogoAdmin;
+  window.eliminarItemCustomAdmin = eliminarItemCustomAdmin;
 }
