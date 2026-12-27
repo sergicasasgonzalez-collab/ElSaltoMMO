@@ -1383,6 +1383,27 @@ if (typeof window !== "undefined") {
             '<label class="muted" style="font-size:12px;">Descripción</label>' +
             '<input id="editItemDesc" type="text" style="width:100%;" />' +
           '</div>' +
+          '<div style="grid-column:1/-1;border-top:1px solid #2c3e5e;padding-top:8px;margin-top:2px;">' +
+            '<div class="muted" style="font-size:12px;font-weight:700;margin-bottom:6px;">Bonos de atributos al equipar</div>' +
+            '<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;">' +
+              '<label class="muted" style="font-size:11px;">FUE<input id="editAttrFuerza" type="number" style="width:100%;" /></label>' +
+              '<label class="muted" style="font-size:11px;">AGI<input id="editAttrAgilidad" type="number" style="width:100%;" /></label>' +
+              '<label class="muted" style="font-size:11px;">SAB<input id="editAttrSabiduria" type="number" style="width:100%;" /></label>' +
+              '<label class="muted" style="font-size:11px;">CON<input id="editAttrConcentracion" type="number" style="width:100%;" /></label>' +
+              '<label class="muted" style="font-size:11px;">SUE<input id="editAttrSuerte" type="number" style="width:100%;" /></label>' +
+            '</div>' +
+          '</div>' +
+          '<div style="grid-column:1/-1;border-top:1px solid #2c3e5e;padding-top:8px;margin-top:2px;">' +
+            '<div class="muted" style="font-size:12px;font-weight:700;margin-bottom:6px;">Bonos de resistencias / poder elemental</div>' +
+            '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">' +
+              '<label class="muted" style="font-size:11px;">Fuego<input id="editResFuego" type="number" style="width:100%;" /></label>' +
+              '<label class="muted" style="font-size:11px;">Frío<input id="editResFrio" type="number" style="width:100%;" /></label>' +
+              '<label class="muted" style="font-size:11px;">Viento<input id="editResViento" type="number" style="width:100%;" /></label>' +
+              '<label class="muted" style="font-size:11px;">Agua<input id="editResAgua" type="number" style="width:100%;" /></label>' +
+              '<label class="muted" style="font-size:11px;">Luz<input id="editResLuz" type="number" style="width:100%;" /></label>' +
+              '<label class="muted" style="font-size:11px;">Eléctrico<input id="editResElectrico" type="number" style="width:100%;" /></label>' +
+            '</div>' +
+          '</div>' +
           '<div style="grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;margin-top:6px;flex-wrap:wrap;">' +
             '<button type="button" id="btnCancelarEditorItem" class="mini-btn">Cancelar</button>' +
             '<button type="submit" class="mini-btn main">Guardar cambios</button>' +
@@ -1436,6 +1457,19 @@ if (typeof window !== "undefined") {
     document.getElementById("editItemCuracion").value = item.curacionHp != null ? item.curacionHp : 0;
     document.getElementById("editItemStackable").checked = Boolean(item.stackable);
     document.getElementById("editItemDesc").value = item.desc || "";
+    var a = item.atributos || {};
+    document.getElementById("editAttrFuerza").value = a.fuerza != null ? a.fuerza : 0;
+    document.getElementById("editAttrAgilidad").value = a.agilidad != null ? a.agilidad : 0;
+    document.getElementById("editAttrSabiduria").value = a.sabiduria != null ? a.sabiduria : 0;
+    document.getElementById("editAttrConcentracion").value = a.concentracion != null ? a.concentracion : 0;
+    document.getElementById("editAttrSuerte").value = a.suerte != null ? a.suerte : 0;
+    var r = item.resistencias || {};
+    document.getElementById("editResFuego").value = r.fuego != null ? r.fuego : 0;
+    document.getElementById("editResFrio").value = r.frio != null ? r.frio : 0;
+    document.getElementById("editResViento").value = r.viento != null ? r.viento : 0;
+    document.getElementById("editResAgua").value = r.agua != null ? r.agua : 0;
+    document.getElementById("editResLuz").value = r.luz != null ? r.luz : 0;
+    document.getElementById("editResElectrico").value = r.electrico != null ? r.electrico : 0;
 
     document.getElementById("editItemModalTitulo").textContent = "Editar ítem: " + item.nombre;
     document.getElementById("editItemModalSub").textContent =
@@ -1464,7 +1498,22 @@ if (typeof window !== "undefined") {
       zonas: [zonaElegida],
       curacionHp: Math.max(0, Number(document.getElementById("editItemCuracion").value) || 0),
       stackable: Boolean(document.getElementById("editItemStackable").checked),
-      desc: String(document.getElementById("editItemDesc").value || "").trim()
+      desc: String(document.getElementById("editItemDesc").value || "").trim(),
+      atributos: {
+        fuerza: Number(document.getElementById("editAttrFuerza").value) || 0,
+        agilidad: Number(document.getElementById("editAttrAgilidad").value) || 0,
+        sabiduria: Number(document.getElementById("editAttrSabiduria").value) || 0,
+        concentracion: Number(document.getElementById("editAttrConcentracion").value) || 0,
+        suerte: Number(document.getElementById("editAttrSuerte").value) || 0
+      },
+      resistencias: {
+        fuego: Number(document.getElementById("editResFuego").value) || 0,
+        frio: Number(document.getElementById("editResFrio").value) || 0,
+        viento: Number(document.getElementById("editResViento").value) || 0,
+        agua: Number(document.getElementById("editResAgua").value) || 0,
+        luz: Number(document.getElementById("editResLuz").value) || 0,
+        electrico: Number(document.getElementById("editResElectrico").value) || 0
+      }
     };
 
     if (typeof window.editarItemCatalogoAdmin === "function") {

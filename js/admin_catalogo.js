@@ -655,7 +655,14 @@ export function refrescarListaCatalogoAdmin() {
       : "";
     const tipoLbl = it.tipo || "equipo";
     const slotLbl = tipoLbl === "equipo" ? it.slot : "sin slot";
-    return `<div class="inv-item"><div><strong>${k}</strong>${tag} <span class="muted">[${tipoLbl}] (${slotLbl} · ${it.peso} kg · ${it.precioCompra} oro · Zonas: ${zTxt})</span></div><div class="row" style="gap:6px;">${btnEdit}${btnDel}</div></div>`;
+    const attrTxt = Object.entries(it.atributos || {})
+      .filter(([, v]) => Number(v) !== 0)
+      .map(([a, v]) => `${a.slice(0, 3).toUpperCase()} ${v > 0 ? "+" : ""}${v}`);
+    const resTxt = Object.entries(it.resistencias || {})
+      .filter(([, v]) => Number(v) !== 0)
+      .map(([r, v]) => `${r} ${v > 0 ? "+" : ""}${v}`);
+    const bonusTxt = [...attrTxt, ...resTxt].length ? ` · ${[...attrTxt, ...resTxt].join(", ")}` : "";
+    return `<div class="inv-item"><div><strong>${k}</strong>${tag} <span class="muted">[${tipoLbl}] (${slotLbl} · ${it.peso} kg · ${it.precioCompra} oro · Zonas: ${zTxt}${bonusTxt})</span></div><div class="row" style="gap:6px;">${btnEdit}${btnDel}</div></div>`;
   }).join("");
 }
 
