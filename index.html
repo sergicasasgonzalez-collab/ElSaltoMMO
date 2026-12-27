@@ -460,7 +460,7 @@
       </div>
       <pre id="outJsonMapa" class="hidden" style="max-height:180px; overflow:auto; background:#090d16; padding:8px; border-radius:8px; font-size:11px;"></pre>
 
-      <div class="row">
+      <div class="row" style="margin-bottom:8px;">
         <select id="selEnemigoZona" onchange="actualizarListaEnemigosAdmin()">
           <option value="bosque">Bosque</option>
           <option value="dunas">Dunas</option>
@@ -486,6 +486,13 @@
         <input id="inpEnemigoResBonus" type="number" placeholder="Res +" style="width:68px;" />
         <button type="button" onclick="guardarEnemigoDesdeAdmin()">Guardar enemigo</button>
         <button type="button" onclick="eliminarEnemigoDesdeAdmin()">Eliminar</button>
+      </div>
+
+      <div class="row" style="margin-bottom:8px; gap:10px; align-items:center; flex-wrap:wrap; padding:8px; border:1px solid #33486b; border-radius:8px; background:#090d16;">
+        <input id="inpEnemigoImgCombate" type="text" placeholder="Img combate (ej. img/enemigos/EscarabajoFuego.jpg)" style="flex:1; min-width:220px;" oninput="actualizarPreviewEnemigoAdmin()" />
+        <input id="inpEnemigoImgHuir" type="text" placeholder="Img huir / alerta (opcional)" style="flex:1; min-width:200px;" oninput="actualizarPreviewEnemigoAdmin()" />
+        <img id="prevEnemigoImgCombate" alt="Vista previa enemigo" class="hidden" style="height:48px; border-radius:6px; border:1px solid #33486b; object-fit:cover;" />
+        <img id="prevEnemigoImgHuir" alt="Vista previa huir" class="hidden" style="height:48px; border-radius:6px; border:1px solid #33486b; object-fit:cover;" />
       </div>
     </div>
 
