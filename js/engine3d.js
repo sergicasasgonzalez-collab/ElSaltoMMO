@@ -611,6 +611,20 @@ function reconstruirMundo3D(zId) {
   const curbMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
   const wallMat = new THREE.MeshStandardMaterial({ map: muroTex, color: 0xdbeafe, roughness: 0.85 });
   const stoneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
+  const coalOreMat = new THREE.MeshStandardMaterial({
+    color: 0x3a4352,
+    emissive: 0x111827,
+    emissiveIntensity: 0.55,
+    roughness: 0.95,
+    metalness: 0.15
+  });
+  const ironOreMat = new THREE.MeshStandardMaterial({
+    color: 0x8b7e74,
+    emissive: 0x4a3525,
+    emissiveIntensity: 0.45,
+    roughness: 0.45,
+    metalness: 0.72
+  });
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
   const crownMat = new THREE.MeshStandardMaterial({ color: 0x1f6f3b, roughness: 0.8 });
   const houseFallbackMat = new THREE.MeshStandardMaterial({ map: casaTex, color: 0xffffff, roughness: 0.78 });
@@ -646,10 +660,27 @@ function reconstruirMundo3D(zId) {
         const muro = new THREE.Mesh(wallGeo, wallMat);
         muro.position.set(x + 0.5, 0.62, y + 0.5);
         engine3d.worldGroup.add(muro);
-      } else if (t === "stone") {
-        const piedra = new THREE.Mesh(stoneGeo, stoneMat);
+      } else if (t === "stone" || t === "stone_coal" || t === "stone_iron") {
+        const matRoca = t === "stone_coal" ? coalOreMat : (t === "stone_iron" ? ironOreMat : stoneMat);
+        const piedra = new THREE.Mesh(stoneGeo, matRoca);
         piedra.position.set(x + 0.5, 0.28, y + 0.5);
-        engine3d.worldGroup.add(piedra);
+        if (t === "stone_coal" || t === "stone_iron") {
+          const vetaGeo = new THREE.DodecahedronGeometry(0.14, 0);
+          const vetaMat = t === "stone_coal"
+            ? new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.95, metalness: 0.2 })
+            : new THREE.MeshStandardMaterial({ color: 0xd6b89c, roughness: 0.32, metalness: 0.85 });
+          sharedMaterials.push(vetaMat);
+          const veta1 = new THREE.Mesh(vetaGeo, vetaMat);
+          veta1.position.set(x + 0.66, 0.36, y + 0.56);
+          const veta2 = new THREE.Mesh(vetaGeo, vetaMat);
+          veta2.scale.set(0.8, 0.8, 0.8);
+          veta2.position.set(x + 0.38, 0.24, y + 0.42);
+          engine3d.worldGroup.add(piedra);
+          engine3d.worldGroup.add(veta1);
+          engine3d.worldGroup.add(veta2);
+        } else {
+          engine3d.worldGroup.add(piedra);
+        }
       } else if (t === "tree") {
         const tronco = new THREE.Mesh(trunkGeo, trunkMat);
         tronco.position.set(x + 0.5, 0.29, y + 0.5);
