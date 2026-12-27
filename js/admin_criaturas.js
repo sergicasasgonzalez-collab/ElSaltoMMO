@@ -477,4 +477,5 @@ if (typeof window !== "undefined") {
     }
   };
   window.montarPanelCriaturasAdmin = montarPanelCriaturasAdmin;
+  window.sincronizarCriaturasEnEstado = sincronizarCriaturasEnEstado;
 }

@@ -14,7 +14,6 @@ import {
   resistenciasPorDefecto,
   state
 } from "./state.js";
-import { sincronizarCriaturasEnEstado } from "./admin_criaturas.js";
 
 export function normalizarRutaImg(ruta) {
   if (!ruta || typeof ruta !== "string") return "";
@@ -304,7 +303,7 @@ export function sincronizarMundoDesdeDb(onDone) {
           if (dataEn.criaturasDeleted && typeof dataEn.criaturasDeleted === "object") {
             state.CRIATURAS_DELETED = Object.assign({}, dataEn.criaturasDeleted, state.CRIATURAS_DELETED || {});
           }
-          sincronizarCriaturasEnEstado();
+          if (typeof window !== "undefined" && typeof window.sincronizarCriaturasEnEstado === "function") { try { window.sincronizarCriaturasEnEstado(); } catch (_) {} }
           const screenJuego = document.getElementById("screenJuego");
           if (screenJuego && !screenJuego.classList.contains("hidden") && typeof window.pintarTodo === "function") {
             window.pintarTodo();

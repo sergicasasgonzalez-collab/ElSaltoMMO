@@ -1,4 +1,5 @@
 import { abrirDialogoElfitoRespawn, resolverTratoElfito } from "./elfito_respawn.js";
+import { calcularVidaMaxima } from "./state.js";
 import {
   atributosPorDefecto,
   claveDeCuenta,
@@ -137,7 +138,7 @@ export function abrirPosadaModal() {
   const modal = document.getElementById("posadaModal");
   const aviso = document.getElementById("posadaAvisoFullHp");
   const msgEl = document.getElementById("msgPosadaModal");
-  const hpMax = Number(state.yo?.hpMax || 100);
+  const hpMax = Number((typeof calcularVidaMaxima === "function" ? calcularVidaMaxima() : (state.yo && state.yo.hpMax)) || 100);
   if (aviso) aviso.classList.toggle("hidden", Number(state.yo?.hp || 0) < hpMax);
   if (msgEl) msgEl.textContent = "";
   if (modal) modal.classList.remove("hidden");
