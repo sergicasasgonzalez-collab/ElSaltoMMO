@@ -554,8 +554,8 @@ function obtenerFramesCombateCriatura(en) {
   const f1 = String(en.imgCombate || en.imgFrameA || en.imagenCombate || "").trim();
   const f2 = String(en.imgHuir || en.imgFrameB || en.imagenHuir || "").trim();
   const frames = [];
-  if (f1) frames.push({ src: f1, etiqueta: "Pose combate" });
-  if (f2 && f2 !== f1) frames.push({ src: f2, etiqueta: "Alerta / Huida" });
+  if (f1) frames.push({ src: f1, etiqueta: "Frame A" });
+  if (f2 && f2 !== f1) frames.push({ src: f2, etiqueta: "Frame B" });
   return frames;
 }
 
@@ -628,8 +628,26 @@ function aplicarFrameCombateEnDom(en) {
   img.alt = (en?.nombre || "Criatura") + " - " + frame.etiqueta;
   if (lbl) {
     lbl.textContent = frames.length > 1
-      ? (frame.etiqueta + " (" + ((_combatAnimFrameIdx % frames.length) + 1) + "/2 · ~2s)")
+      ? (frame.etiqueta + " (" + ((_combatAnimFrameIdx % frames.length) + 1) + "/2 · 1s)")
       : frame.etiqueta;
+  }
+}
+
+function dispararPulsoAtaqueCombate() {
+  if (!state.estadoCombate) return;
+  const en = state.estadoCombate.enemigo;
+  const frames = obtenerFramesCombateCriatura(en);
+  if (frames.length >= 2) {
+    _combatAnimFrameIdx = (_combatAnimFrameIdx + 1) % frames.length;
+    aplicarFrameCombateEnDom(en);
+  }
+  const img = document.getElementById("enemyAnimImg");
+  if (img && !img.classList.contains("hidden")) {
+    img.style.transition = "transform 160ms ease";
+    img.style.transform = "scale(1.06)";
+    setTimeout(() => {
+      if (img) img.style.transform = "scale(1)";
+    }, 180);
   }
 }
 
@@ -646,7 +664,7 @@ function iniciarAnimacionCombate(en) {
     }
     _combatAnimFrameIdx = (_combatAnimFrameIdx + 1) % frames.length;
     aplicarFrameCombateEnDom(state.estadoCombate.enemigo);
-  }, 2000);
+  }, 1000);
 }
 
 function asegurarEstructuraCombateModal(modal) {
@@ -969,6 +987,7 @@ export function combateAtacarNormal() {
   const conc = (yo.atributos && yo.atributos.concentracion) ? yo.atributos.concentracion : 1;
   const dano = Math.max(6, 10 + Math.floor((fue - 1) * 1.4) + Math.floor((conc - 1) * 0.5) + Math.floor(Math.random() * 5));
   state.estadoCombate.enemigo.hp -= dano;
+  dispararPulsoAtaqueCombate();
   escribirLogCombate("Atacas con rapidez a <strong>" + state.estadoCombate.enemigo.nombre + "</strong> e infliges <strong>" + dano + "</strong> de daño.");
   if (state.estadoCombate.enemigo.hp <= 0) finalizarVictoriaCombate();
   else turnoEnemigoCombate();
@@ -987,6 +1006,7 @@ export function combateGolpePesado() {
   }
   const dano = Math.max(12, Math.round((18 + ((fue - 1) * 2.2)) * (1 + Math.random() * 0.25)));
   state.estadoCombate.enemigo.hp -= dano;
+  dispararPulsoAtaqueCombate();
   escribirLogCombate("¡Descargas un <strong>ataque pesado</strong> por <strong>" + dano + "</strong> de daño!");
   if (state.estadoCombate.enemigo.hp <= 0) finalizarVictoriaCombate();
   else turnoEnemigoCombate();
@@ -1004,6 +1024,7 @@ export function combateUsarMagia() {
   const conc = (state.yo.atributos && state.yo.atributos.concentracion) ? state.yo.atributos.concentracion : 1;
   const danoMagico = Math.max(14, 16 + Math.floor((sab - 1) * 2.1) + Math.floor((conc - 1) * 0.7));
   state.estadoCombate.enemigo.hp -= danoMagico;
+  dispararPulsoAtaqueCombate();
   escribirLogCombate("Lanzas un <strong>hechizo arcano</strong> (-" + costePm + " PM) por <strong>" + danoMagico + "</strong> de daño mágico.");
   if (state.estadoCombate.enemigo.hp <= 0) finalizarVictoriaCombate();
   else turnoEnemigoCombate();
