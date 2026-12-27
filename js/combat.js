@@ -35,6 +35,8 @@ export function tipoCasilla(zId, x, y) {
     if (ed.tipo === "portal") return "portal";
     if (ed.tipo === "bosque") return "tree";
     if (ed.tipo === "piedra") return "stone";
+    if (ed.tipo === "mena_carbon") return "stone_coal";
+    if (ed.tipo === "mena_hierro") return "stone_iron";
     if (ed.tipo === "duna") return "sand";
     if (ed.tipo === "hierba") return "grass";
   }
@@ -104,8 +106,11 @@ export function puedeMoverDeA(zId, ox, oy, dx, dy) {
   if (tipoDestino === "wall") {
     return { ok: false, motivo: "El muro bloquea el paso: es infranqueable." };
   }
-  if (tipoDestino === "stone") {
-    return { ok: false, motivo: "Una piedra grande bloquea el paso: rodea este obstáculo natural." };
+  if (tipoDestino === "stone" || tipoDestino === "stone_coal" || tipoDestino === "stone_iron") {
+    const etiqueta = tipoDestino === "stone_coal"
+      ? "Una roca con veta de carbón"
+      : (tipoDestino === "stone_iron" ? "Una roca con veta de hierro" : "Una piedra grande");
+    return { ok: false, motivo: etiqueta + " bloquea el paso: rodea este obstáculo natural." };
   }
 
   if (tipoDestino === "cantina") {
