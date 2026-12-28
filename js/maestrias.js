@@ -343,6 +343,22 @@ export function refrescarBadgeMaestrias() {
   badge.textContent = "Caza Nv." + nvCaza;
 }
 
+
+export function normalizarMaestriasJugador(yoArg) {
+  const yo = yoArg || state.yo;
+  const m = asegurarMaestriasJugador(yo);
+  if (!m) return null;
+  for (const clave of Object.keys(m.contadores)) {
+    const val = Number(m.contadores[clave]);
+    m.contadores[clave] = Number.isFinite(val) && val > 0 ? Math.floor(val) : 0;
+  }
+  return m;
+}
+
+export function renderizarPanelMaestrias() {
+  return pintarMaestriasModal();
+}
+
 if (typeof window !== "undefined") {
   window.abrirMaestriasModal = abrirMaestriasModal;
   window.cerrarMaestriasModal = cerrarMaestriasModal;
