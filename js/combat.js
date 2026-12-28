@@ -504,7 +504,19 @@ export function elegirOpcionPosada(opcion) {
 }
 
 export function elegirEnemigoParaZona(zId) {
-  const pool = obtenerEnemigosZona(zId);
+  const rawPool = obtenerEnemigosZona(zId);
+  const pool = Array.isArray(rawPool) && rawPool.length > 0
+    ? rawPool
+    : [{
+        id: "criatura_errante",
+        nombre: "Criatura errante",
+        elemento: zId === "dunas" ? "fuego" : "viento",
+        hpBase: 40,
+        ataqueBase: 8,
+        xpBase: 30,
+        oroBase: 6,
+        svgArte: "👾"
+      }];
   const plantilla = pool[Math.floor(Math.random() * pool.length)];
   const nv = Math.max(1, state.yo.nivel || 1);
   const escala = 1 + ((nv - 1) * 0.08);
@@ -1365,6 +1377,7 @@ export function accionCasilla() {
       window.logMensaje("Explorar", yo.nombre + " explora (" + yo.x + "," + yo.y + ") en " + z.nombre + " y provoca un encuentro con <strong>" + enemigoBuscado.nombre + "</strong>.");
     }
     pintarVentanaCombate();
+    iniciarAnimacionCombate(enemigoBuscado);
   }
   guardarPartida();
 }
@@ -1373,4 +1386,5 @@ if (typeof window !== "undefined") {
   window.abrirPosadaModal = abrirPosadaModal;
   window.cerrarPosadaModal = cerrarPosadaModal;
   window.elegirOpcionPosada = elegirOpcionPosada;
+  window.accionCasilla = accionCasilla;
 }

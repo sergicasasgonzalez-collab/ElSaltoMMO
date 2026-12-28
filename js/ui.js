@@ -1232,8 +1232,18 @@ export function pintarTodo() {
       btnAcc.textContent = "Mirar tablón de misiones";
     } else if (tActual === "path") {
       btnAcc.textContent = "Actuar en este punto";
+      btnAcc.onclick = () => {
+        if (typeof window.accionCasilla === "function") {
+          window.accionCasilla();
+        }
+      };
     } else {
       btnAcc.textContent = z.accionTxt || "Actuar en este punto";
+      btnAcc.onclick = () => {
+        if (typeof window.accionCasilla === "function") {
+          window.accionCasilla();
+        }
+      };
     }
   }
 
