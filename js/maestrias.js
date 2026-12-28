@@ -290,9 +290,15 @@ function asegurarEstilosToastMaestria() {
       border: 1px solid #f59e0b;
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
       color: #f8fafc;
+      cursor: pointer;
+      pointer-events: auto;
       opacity: 0;
       transform: translateY(12px);
-      transition: opacity 220ms ease, transform 220ms ease;
+      transition: opacity 220ms ease, transform 220ms ease, border-color 160ms ease, filter 160ms ease;
+    }
+    .maestria-toast:hover {
+      filter: brightness(1.08);
+      transform: translateY(-2px);
     }
     .maestria-toast.show {
       opacity: 1;
@@ -359,6 +365,9 @@ function procesarColaToastMaestria() {
   const toast = document.createElement("div");
   toast.className = "maestria-toast";
   toast.style.borderColor = acento;
+  toast.setAttribute("role", "button");
+  toast.setAttribute("tabindex", "0");
+  toast.title = "Clic para ver en Maestrías";
   toast.innerHTML = `
     <div class="maestria-toast-icon" style="border-color:${escaparAttr(acento)};">
       ${imgSrc
@@ -372,6 +381,20 @@ function procesarColaToastMaestria() {
       ${item.sub ? `<div class="maestria-toast-sub">${escaparAttr(item.sub)}</div>` : ""}
     </div>
   `;
+
+  const abrirDesdeToast = () => {
+    abrirMaestriasModal();
+    if (item.clave && MAESTRIAS_DEF[item.clave]) {
+      abrirDetalleMaestriaModal(item.clave);
+    }
+  };
+  toast.addEventListener("click", abrirDesdeToast);
+  toast.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      abrirDesdeToast();
+    }
+  });
 
   cont.appendChild(toast);
   requestAnimationFrame(() => toast.classList.add("show"));
