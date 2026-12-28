@@ -341,44 +341,89 @@ function solicitarTexturaFachada(src, onReady) {
  * Contrato nativo de 6 caras para una casa:
  * { frente, trasera, izq, der, tejado, suelo }
  */
+function esTipoEdificio3D(tipo, zId, x, y) {
+  if (tipo === "cantina" || tipo === "casa" || tipo === "mercado" || tipo === "forja" || tipo === "herreria") {
+    return true;
+  }
+  const coordKey = zId + ":" + Number(x) + "," + Number(y);
+  const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[coordKey];
+  return Boolean(ed && (ed.tipo === "forja" || ed.tipo === "herreria" || ed.tipo === "casa" || ed.tipo === "cantina" || ed.tipo === "mercado"));
+}
+
+function parsearObjetoCaras(val) {
+  if (!val) return null;
+  if (typeof val === "object") return val;
+  if (typeof val === "string") {
+    try { return JSON.parse(val); } catch (_) { return null; }
+  }
+  return null;
+}
+
 function obtenerContrato6CarasCasa(zId, x, y) {
   const coordKey = zId + ":" + Number(x) + "," + Number(y);
   const ed = (state.EDICIONES_MAPA && state.EDICIONES_MAPA[coordKey]) || null;
   const punt = (state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[coordKey]) || null;
   const info = (typeof resolverCasilla === "function") ? resolverCasilla(zId, x, y) : null;
 
-  let carasEd = null;
-  if (ed && ed.caras3D) {
-    if (typeof ed.caras3D === "object") carasEd = ed.caras3D;
-    else if (typeof ed.caras3D === "string") {
-      try { carasEd = JSON.parse(ed.caras3D); } catch (_) { carasEd = null; }
-    }
-  }
-  const carasPunt = (punt && punt.caras3D && typeof punt.caras3D === "object") ? punt.caras3D : null;
-  const carasInfo = (info && info.caras3D && typeof info.caras3D === "object") ? info.caras3D : null;
+  const raw = Object.assign(
+    {},
+    parsearObjetoCaras(info && info.caras3D) || {},
+    parsearObjetoCaras(info && info.caras) || {},
+    parsearObjetoCaras(punt && punt.caras3D) || {},
+    parsearObjetoCaras(punt && punt.caras) || {},
+    parsearObjetoCaras(ed && ed.caras3D) || {},
+    parsearObjetoCaras(ed && ed.caras) || {}
+  );
 
-  const raw = Object.assign({}, carasInfo || {}, carasPunt || {}, carasEd || {});
+  const lateralesGenericos = normalizarRutaImagen(raw.laterales || raw.sides || "");
 
   const frente = normalizarRutaImagen(
-    raw.frente || raw.frontal ||
+    raw.frente || raw.frontal || raw.front ||
     (ed && (ed.fachadaSrc || ed.src)) ||
     (punt && (punt.fachadaSrc || punt.src)) ||
     (info && info.fachadaSrc) || ""
   );
-  const trasera = normalizarRutaImagen(raw.trasera || raw.atras || raw.posterior || raw.back || "");
-  const izq = normalizarRutaImagen(raw.izq || raw.izquierda || raw.left || "");
-  const der = normalizarRutaImagen(raw.der || raw.derecha || raw.right || "");
-  const tejado = normalizarRutaImagen(raw.tejado || raw.roof || "");
-  const suelo = normalizarRutaImagen(raw.suelo || raw.floor || "");
+  const trasera = normalizarRutaImagen(
+    raw.trasera || raw.atras || raw.detras || raw.posterior || raw.back || ""
+  );
+  const izq = normalizarRutaImagen(
+    raw.izq || raw.izquierda || raw.lateralIzq || raw.left || lateralesGenericos || ""
+  );
+  const der = normalizarRutaImagen(
+    raw.der || raw.derecha || raw.lateralDer || raw.right || lateralesGenericos || ""
+  );
+  const tejado = normalizarRutaImagen(
+    raw.tejado || raw.roof ||
+    (ed && (ed.tejadoSrc || ed.imagenTejado)) ||
+    (punt && (punt.tejadoSrc || punt.imagenTejado)) || ""
+  );
+  const suelo = normalizarRutaImagen(
+    raw.suelo || raw.floor ||
+    (ed && (ed.sueloSrc || ed.imagenSuelo)) ||
+    (punt && (punt.sueloSrc || punt.imagenSuelo)) || ""
+  );
+  const interior = normalizarRutaImagen(
+    raw.interior ||
+    (ed && (ed.interiorSrc || ed.imagenInterior)) ||
+    (punt && (punt.interiorSrc || punt.imagenInterior)) ||
+    (info && info.interiorSrc) || ""
+  );
+
+  const esForja = Boolean(
+    (ed && (ed.tipo === "forja" || ed.tipo === "herreria")) ||
+    (info && (info.tipo === "forja" || info.tipo === "herreria"))
+  );
 
   return {
     tienePersonalizacion: Boolean(frente || trasera || izq || der || tejado || suelo),
+    esForja,
     frente,
     trasera,
     izq,
     der,
     tejado,
-    suelo
+    suelo,
+    interior
   };
 }
 
@@ -650,7 +695,7 @@ function reconstruirMundo3D(zId) {
       tile.position.set(x + 0.5, -0.07, y + 0.5);
       engine3d.worldGroup.add(tile);
 
-      if (t === "path" || t === "cantina") {
+      if (t === "path" || esTipoEdificio3D(t, zId, x, y)) {
         const acera = new THREE.Mesh(curbGeo, curbMat);
         acera.position.set(x + 0.5, 0.01, y + 0.5);
         engine3d.worldGroup.add(acera);
@@ -688,7 +733,7 @@ function reconstruirMundo3D(zId) {
         copa.position.set(x + 0.5, 0.94, y + 0.5);
         engine3d.worldGroup.add(tronco);
         engine3d.worldGroup.add(copa);
-      } else if (t === "cantina") {
+      } else if (esTipoEdificio3D(t, zId, x, y)) {
         const pDir = puertaDeCasa(zId, x, y);
         const { mats, caras } = construirMaterialesCasa6Caras(zId, x, y, pDir, houseFallbackMat, sharedMaterials);
 
@@ -696,7 +741,21 @@ function reconstruirMundo3D(zId) {
         casa.position.set(x + 0.5, ALTO_CASA * 0.5, y + 0.5);
         engine3d.worldGroup.add(casa);
 
-        const tejado = new THREE.Mesh(roofGeo, roofMat);
+        let matTejadoActual = roofMat;
+        if (caras.tejado) {
+          matTejadoActual = crearMaterialCara6Caras(caras.tejado, roofMat, sharedMaterials);
+        } else if (caras.esForja) {
+          matTejadoActual = new THREE.MeshStandardMaterial({
+            color: 0x3f2314,
+            emissive: 0x7c2d12,
+            emissiveIntensity: 0.35,
+            roughness: 0.6,
+            metalness: 0.35
+          });
+          sharedMaterials.push(matTejadoActual);
+        }
+
+        const tejado = new THREE.Mesh(roofGeo, matTejadoActual);
         tejado.position.set(x + 0.5, ALTO_CASA + 0.23, y + 0.5);
         tejado.rotation.y = Math.PI / 4;
         engine3d.worldGroup.add(tejado);

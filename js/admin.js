@@ -184,7 +184,8 @@ function asegurarControlesCaras3DAdmin() {
     { id: "inpCaraTrasera3D", ph: "Trasera 3D (img/...)" },
     { id: "inpCaraIzq3D", ph: "Lateral izq. 3D (img/...)" },
     { id: "inpCaraDer3D", ph: "Lateral der. 3D (img/...)" },
-    { id: "inpCaraTejado3D", ph: "Tejado 3D (img/...)" }
+    { id: "inpCaraTejado3D", ph: "Tejado 3D (img/...)" },
+    { id: "inpCaraSuelo3D", ph: "Suelo 3D (img/...)" }
   ];
 
   campos.forEach((c) => {
@@ -213,6 +214,7 @@ function setCheckedInput(id, checked) {
 function tipoInternoABrocha(t) {
   if (t === "path") return "camino";
   if (t === "cantina") return "casa";
+  if (t === "forja" || t === "herreria") return "forja";
   if (t === "wall") return "muro";
   if (t === "portal") return "portal";
   if (t === "tree") return "bosque";
@@ -263,9 +265,10 @@ export function cargarCasillaActualEnEditor(x, y, forzar) {
   const tituloActual = (ed && ed.titulo) || (punt && punt.titulo) || "";
   const srcActual = (ed && ed.src) || (punt && punt.src) || "";
   const interiorActual = (ed && ed.interiorSrc) || (punt && punt.interiorSrc) || "";
+  const esEdificioConPuerta = tipoInterno === "cantina" || tipoActual === "casa" || tipoActual === "forja" || tipoActual === "herreria";
   const entrableActual = ed && typeof ed.entrable === "boolean"
     ? ed.entrable
-    : (tipoInterno === "cantina" ? esCasaEntrable(zona, cx, cy) : Boolean(interiorActual));
+    : (esEdificioConPuerta ? esCasaEntrable(zona, cx, cy) : Boolean(interiorActual));
 
   setValorInput("selBrocha", tipoActual);
   setValorInput("selPuertaCasa", puertaActual || "sur");
@@ -286,6 +289,7 @@ export function cargarCasillaActualEnEditor(x, y, forzar) {
   setValorInput("inpCaraIzq3D", caras.izq || caras.izquierda || "");
   setValorInput("inpCaraDer3D", caras.der || caras.derecha || "");
   setValorInput("inpCaraTejado3D", caras.tejado || "");
+  setValorInput("inpCaraSuelo3D", caras.suelo || "");
   setValorInput("inpAdminX", String(cx));
   setValorInput("inpAdminY", String(cy));
 
@@ -381,11 +385,13 @@ export function sincronizarBrocha() {
   const p = document.getElementById("selPuertaCasa");
   const chkEntrable = asegurarControlCasaEntrable();
   const esCasa = Boolean(b && b.value === "casa");
+  const esForja = Boolean(b && (b.value === "forja" || b.value === "herreria"));
+  const esEdificio = esCasa || esForja;
   const esMuro = Boolean(b && b.value === "muro");
-  if (p) p.disabled = !(esCasa || esMuro);
-  if (chkEntrable) chkEntrable.disabled = !esCasa;
+  if (p) p.disabled = !(esEdificio || esMuro);
+  if (chkEntrable) chkEntrable.disabled = !esEdificio;
   const boxCaras = asegurarControlesCaras3DAdmin();
-  if (boxCaras) boxCaras.style.display = esCasa ? "flex" : "none";
+  if (boxCaras) boxCaras.style.display = esEdificio ? "flex" : "none";
 }
 
 export function previsualizarImgAdmin() {
@@ -485,8 +491,9 @@ export function aplicarBrochaCasilla(x, y) {
     return;
   }
 
+  const esEdificioBrocha = brocha === "casa" || brocha === "forja" || brocha === "herreria";
   const ed = { tipo: brocha };
-  if (brocha === "casa") {
+  if (esEdificioBrocha) {
     ed.puerta = puerta;
     ed.entrable = entrable;
   } else if (brocha === "muro" && srcVal) {
@@ -502,18 +509,20 @@ export function aplicarBrochaCasilla(x, y) {
   if (interiorVal) ed.interiorSrc = interiorVal;
 
   let caras3D = null;
-  if (brocha === "casa") {
+  if (esEdificioBrocha) {
     const trasera3D = ((document.getElementById("inpCaraTrasera3D") || {}).value || "").trim();
     const izq3D = ((document.getElementById("inpCaraIzq3D") || {}).value || "").trim();
     const der3D = ((document.getElementById("inpCaraDer3D") || {}).value || "").trim();
     const tejado3D = ((document.getElementById("inpCaraTejado3D") || {}).value || "").trim();
+    const suelo3D = ((document.getElementById("inpCaraSuelo3D") || {}).value || "").trim();
     const tmp = {};
     if (srcVal) tmp.frente = srcVal;
     if (trasera3D) tmp.trasera = trasera3D;
     if (izq3D) tmp.izq = izq3D;
     if (der3D) tmp.der = der3D;
     if (tejado3D) tmp.tejado = tejado3D;
-    if (trasera3D || izq3D || der3D || tejado3D) {
+    if (suelo3D) tmp.suelo = suelo3D;
+    if (trasera3D || izq3D || der3D || tejado3D || suelo3D) {
       caras3D = tmp;
       ed.caras3D = tmp;
     }
@@ -535,7 +544,7 @@ export function aplicarBrochaCasilla(x, y) {
   guardarEdicionesMapa(true);
   _ultimoKeyCargadoAdmin = key;
   forzarRepintadoMundo(srcVal);
-  const estadoPuertaTxt = brocha === "casa" ? (entrable ? " · abierta" : " · cerrada") : "";
+  const estadoPuertaTxt = esEdificioBrocha ? (entrable ? " · abierta" : " · cerrada") : "";
   setMsgAdmin("Guardado en " + key + " (" + brocha + estadoPuertaTxt + (tituloVal ? " · " + tituloVal : "") + (interiorVal ? " · con interior" : "") + ").");
 }
 
