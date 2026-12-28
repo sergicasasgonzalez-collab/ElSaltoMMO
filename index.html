@@ -412,6 +412,7 @@
             <option value="camino">Camino</option>
             <option value="casa">Casa / Cantina</option>
             <option value="mercado">Mercado</option>
+            <option value="forja">Forja / Herrería</option>
             <option value="bosque">Bosque</option>
             <option value="piedra">Piedra (Roca -> Piedra)</option>
             <option value="mena_carbon">Veta de Carbón (Roca -> Carbón)</option>
@@ -682,6 +683,36 @@
         <button type="button" onclick="cerrarTablonModal()">Cerrar</button>
       </div>
       <div id="tablonModalBody"></div>
+    </div>
+  </div>
+  <div id="forjaModal" class="mercado-backdrop hidden" role="dialog" aria-modal="true" onclick="if(event.target===this) cerrarForjaModal();">
+    <div class="modal-card" style="max-width:540px;">
+      <div class="modal-header-bar">
+        <div>
+          <h3 class="accent" style="margin:0;">La Forja</h3>
+          <div id="forjaProfesionTxt" class="muted" style="font-size:12px;">Aún no eres Aprendiz de Forja</div>
+        </div>
+        <button type="button" onclick="cerrarForjaModal()">Cerrar</button>
+      </div>
+      <div id="forjaMisionBox" class="subbox" style="margin:0 0 10px; font-size:13px;"></div>
+      <div class="subbox" style="margin:0 0 10px;">
+        <div class="row" style="justify-content:space-between; align-items:center;">
+          <strong>Forja Nivel 1 · Espada básica</strong>
+          <span class="pill">Madera · Hierro · Carbón</span>
+        </div>
+        <div id="forjaCostesTxt" class="muted" style="font-size:12px; margin:6px 0;"></div>
+        <button id="btnForjarEspadaN1" type="button" class="main" onclick="forjarEspadaBasicaN1()">Forjar espada (Nv. 1)</button>
+      </div>
+      <div class="subbox" style="margin:0 0 10px; opacity:0.75;">
+        <div class="row" style="justify-content:space-between; align-items:center;">
+          <strong>Forja Nivel 2 · Fusión (+2 / Nv. 2)</strong>
+          <span class="pill">Próximamente</span>
+        </div>
+        <div class="muted" style="font-size:12px; margin-top:4px;">
+          Requiere 2× Espada básica (Nv. 1). Se activará al ampliar el sistema de fusión.
+        </div>
+      </div>
+      <div id="forjaMsg" class="muted" style="margin-top:8px;">El calor del yunque te recibe.</div>
     </div>
   </div>
   <script type="module" src="js/main.js"></script>
