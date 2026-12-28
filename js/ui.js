@@ -1283,26 +1283,18 @@ export function pintarTodo() {
   if (typeof window.renderizarGestorItemsAdmin === "function") window.renderizarGestorItemsAdmin();
 
   const topRow = document.querySelector("#screenJuego > .row");
-  if (topRow && !document.getElementById("btnExtraMenuTop")) {
-    const rightBtns = topRow.querySelectorAll("button");
-    const lastBtn = rightBtns.length ? rightBtns[rightBtns.length - 1] : null;
-    const btnExtra = document.createElement("button");
-    btnExtra.type = "button";
-    btnExtra.id = "btnExtraMenuTop";
-    btnExtra.className = "mini-btn main";
-    btnExtra.textContent = "Extra · Agrupar";
-    btnExtra.title = "Agrupa pilas iguales en la mochila y abre el inventario";
-    btnExtra.onclick = () => {
-      if (typeof window.agruparTodoMochila === "function") window.agruparTodoMochila();
-      abrirDrawerDerecho("mochila");
-    };
-    if (lastBtn && lastBtn.parentNode === topRow) {
-      topRow.insertBefore(btnExtra, lastBtn);
-    } else {
-      topRow.appendChild(btnExtra);
-    }
+  if (topRow) {
+    topRow.querySelectorAll("button").forEach((btn) => {
+      const txt = (btn.textContent || "").trim().toLowerCase();
+      const onclickAttr = (btn.getAttribute("onclick") || "").toLowerCase();
+      if (btn.id === "btnExtraMenuTop" || txt === "intro" || onclickAttr.includes("abririntro")) {
+        btn.remove();
+      }
+    });
 
     if (!document.getElementById("btnMaestriasTop")) {
+      const rightBtns = topRow.querySelectorAll("button");
+      const lastBtn = rightBtns.length ? rightBtns[rightBtns.length - 1] : null;
       const btnMaestrias = document.createElement("button");
       btnMaestrias.type = "button";
       btnMaestrias.id = "btnMaestriasTop";
