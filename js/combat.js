@@ -25,6 +25,10 @@ import {
   esTablonMurallaPoblado,
   registrarEventoMision
 } from "./quests.js";
+import {
+  obtenerBonusCombateMaestria,
+  registrarVictoriaMaestria
+} from "./maestrias.js";
 
 export function tipoCasilla(zId, x, y) {
   const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[zId + ":" + x + "," + y];
@@ -961,6 +965,7 @@ export function finalizarVictoriaCombate() {
   const yo = state.yo;
   const en = state.estadoCombate.enemigo;
   marcarEnemigoDescubierto(en.id);
+  registrarVictoriaMaestria(en);
   const zId = state.estadoCombate.zId;
   registrarEventoMision("kill_enemigo", { zona: zId, enemigoId: en.id });
   const bonosEq = calcularBonosEquipo();
@@ -1088,7 +1093,9 @@ export function combateAtacarNormal() {
   const yo = state.yo;
   const fue = (yo.atributos && yo.atributos.fuerza) ? yo.atributos.fuerza : 1;
   const conc = (yo.atributos && yo.atributos.concentracion) ? yo.atributos.concentracion : 1;
-  const dano = Math.max(6, 10 + Math.floor((fue - 1) * 1.4) + Math.floor((conc - 1) * 0.5) + Math.floor(Math.random() * 5));
+  const bonusMaestria = obtenerBonusCombateMaestria(yo, state.estadoCombate.enemigo);
+  const danoBase = Math.max(6, 10 + Math.floor((fue - 1) * 1.4) + Math.floor((conc - 1) * 0.5) + Math.floor(Math.random() * 5));
+  const dano = Math.max(1, Math.round(danoBase * bonusMaestria.multiplicador));
   state.estadoCombate.enemigo.hp -= dano;
   dispararPulsoAtaqueCombate();
   escribirLogCombate("Atacas con rapidez a <strong>" + state.estadoCombate.enemigo.nombre + "</strong> e infliges <strong>" + dano + "</strong> de daño.");
@@ -1107,7 +1114,9 @@ export function combateGolpePesado() {
     turnoEnemigoCombate();
     return;
   }
-  const dano = Math.max(12, Math.round((18 + ((fue - 1) * 2.2)) * (1 + Math.random() * 0.25)));
+  const bonusMaestria = obtenerBonusCombateMaestria(yo, state.estadoCombate.enemigo);
+  const danoBase = Math.max(12, Math.round((18 + ((fue - 1) * 2.2)) * (1 + Math.random() * 0.25)));
+  const dano = Math.max(1, Math.round(danoBase * bonusMaestria.multiplicador));
   state.estadoCombate.enemigo.hp -= dano;
   dispararPulsoAtaqueCombate();
   escribirLogCombate("¡Descargas un <strong>ataque pesado</strong> por <strong>" + dano + "</strong> de daño!");
@@ -1125,7 +1134,9 @@ export function combateUsarMagia() {
   state.estadoCombate.pm -= costePm;
   const sab = (state.yo.atributos && state.yo.atributos.sabiduria) ? state.yo.atributos.sabiduria : 1;
   const conc = (state.yo.atributos && state.yo.atributos.concentracion) ? state.yo.atributos.concentracion : 1;
-  const danoMagico = Math.max(14, 16 + Math.floor((sab - 1) * 2.1) + Math.floor((conc - 1) * 0.7));
+  const bonusMaestria = obtenerBonusCombateMaestria(state.yo, state.estadoCombate.enemigo);
+  const danoMagicoBase = Math.max(14, 16 + Math.floor((sab - 1) * 2.1) + Math.floor((conc - 1) * 0.7));
+  const danoMagico = Math.max(1, Math.round(danoMagicoBase * bonusMaestria.multiplicador));
   state.estadoCombate.enemigo.hp -= danoMagico;
   dispararPulsoAtaqueCombate();
   escribirLogCombate("Lanzas un <strong>hechizo arcano</strong> (-" + costePm + " PM) por <strong>" + danoMagico + "</strong> de daño mágico.");

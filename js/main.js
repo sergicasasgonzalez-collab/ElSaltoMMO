@@ -1,4 +1,10 @@
 import { abrirDialogoElfitoRespawn, resolverTratoElfito } from "./elfito_respawn.js";
+import {
+  abrirMaestriasModal,
+  cerrarMaestriasModal,
+  normalizarMaestriasJugador,
+  renderizarPanelMaestrias
+} from "./maestrias.js";
 import { calcularVidaMaxima } from "./state.js";
 import {
   atributosPorDefecto,
@@ -223,6 +229,7 @@ function completarEntradaConPartida(guardada, nombre, estilo, passHash) {
     state.mensajesCronicaLocal = [];
   }
   normalizarProfesionesJugador();
+  normalizarMaestriasJugador();
 
   state.cuentaPassHash = passHash;
   document.getElementById("screenLogin")?.classList.add("hidden");
@@ -321,6 +328,7 @@ export async function entrarMundo() {
       if (esPayloadMasReciente(res.data, actual)) {
         aplicarPayloadPartida(res.data, state.cuentaNombreActual, estilo);
         normalizarProfesionesJugador();
+        normalizarMaestriasJugador();
         try {
           localStorage.setItem(claveObjetivo, JSON.stringify(res.data));
         } catch (e) {}
@@ -351,6 +359,7 @@ export function salirMundo() {
   cerrarTablonMisiones();
   cerrarPosadaModal();
   cerrarForjaModal();
+  cerrarMaestriasModal();
 
   document.getElementById("screenJuego")?.classList.add("hidden");
   document.getElementById("screenLogin")?.classList.remove("hidden");
@@ -391,6 +400,9 @@ function registrarFuncionesGlobales() {
     descansarPosada,
     abrirForjaModal,
     cerrarForjaModal,
+    abrirMaestriasModal,
+    cerrarMaestriasModal,
+    renderizarPanelMaestrias,
     completarMisionInicialForja,
     forjarEspadaBasicaN1,
     abrirTablonMisiones,
@@ -484,6 +496,11 @@ document.addEventListener("keydown", (ev) => {
     const mForja = document.getElementById("forjaModal");
     if (mForja && !mForja.classList.contains("hidden")) {
       cerrarForjaModal();
+      return;
+    }
+    const mMaestrias = document.getElementById("maestriasModal");
+    if (mMaestrias && !mMaestrias.classList.contains("hidden")) {
+      cerrarMaestriasModal();
       return;
     }
     const mTab = document.getElementById("tablonModal");

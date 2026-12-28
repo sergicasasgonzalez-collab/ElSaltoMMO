@@ -1301,6 +1301,25 @@ export function pintarTodo() {
     } else {
       topRow.appendChild(btnExtra);
     }
+
+    if (!document.getElementById("btnMaestriasTop")) {
+      const btnMaestrias = document.createElement("button");
+      btnMaestrias.type = "button";
+      btnMaestrias.id = "btnMaestriasTop";
+      btnMaestrias.className = "mini-btn";
+      btnMaestrias.textContent = "Maestrías";
+      btnMaestrias.title = "Abre el panel de maestrías";
+      btnMaestrias.onclick = () => {
+        if (typeof window.abrirMaestriasModal === "function") {
+          window.abrirMaestriasModal();
+        }
+      };
+      if (lastBtn && lastBtn.parentNode === topRow) {
+        topRow.insertBefore(btnMaestrias, lastBtn);
+      } else {
+        topRow.appendChild(btnMaestrias);
+      }
+    }
   }
 
   if (typeof window.actualizarEscena3D === "function") {
