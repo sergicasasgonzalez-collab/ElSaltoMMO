@@ -338,6 +338,7 @@ export function construirPayloadPartida() {
     nivel: typeof yo.nivel === "number" ? yo.nivel : 1,
     xp: typeof yo.xp === "number" ? yo.xp : 0,
     puntosStat: typeof yo.puntosStat === "number" ? yo.puntosStat : 0,
+    escudoPosada: Math.max(0, Number(yo.escudoPosada) || 0),
     enemigosDescubiertos: Array.isArray(yo.enemigosDescubiertos) ? yo.enemigosDescubiertos : [],
     misiones: yo.misiones && typeof yo.misiones === "object" ? yo.misiones : {
       activas: {},
@@ -345,6 +346,11 @@ export function construirPayloadPartida() {
       reclamadas: [],
       progreso: { killsBosque: 0, comprasMercado: 0, patrullaCruce: false }
     },
+    maestrias: yo.maestrias && typeof yo.maestrias === "object"
+      ? JSON.parse(JSON.stringify(yo.maestrias))
+      : { contadores: {}, imagenes: {}, desbloqueadas: {} },
+    zonasExploradas: Array.isArray(yo.zonasExploradas) ? yo.zonasExploradas.slice() : [],
+    mapaNivel3Desbloqueado: Boolean(yo.mapaNivel3Desbloqueado),
     historialCronica: cronica,
     actualizadoEn: ahoraIso,
     actualizadoTs: Date.now()
@@ -368,6 +374,7 @@ export function aplicarPayloadPartida(guardada, nombreFallback, estiloFallback) 
   yo.nivel = typeof guardada.nivel === "number" ? guardada.nivel : 1;
   yo.xp = typeof guardada.xp === "number" ? guardada.xp : 0;
   yo.puntosStat = typeof guardada.puntosStat === "number" ? guardada.puntosStat : 0;
+  yo.escudoPosada = Math.max(0, Number(guardada.escudoPosada) || 0);
   yo.enemigosDescubiertos = Array.isArray(guardada.enemigosDescubiertos) ? guardada.enemigosDescubiertos : [];
   yo.misiones = guardada.misiones && typeof guardada.misiones === "object"
     ? JSON.parse(JSON.stringify(guardada.misiones))
@@ -377,7 +384,15 @@ export function aplicarPayloadPartida(guardada, nombreFallback, estiloFallback) 
         reclamadas: [],
         progreso: { killsBosque: 0, comprasMercado: 0, patrullaCruce: false }
       };
+  yo.maestrias = guardada.maestrias && typeof guardada.maestrias === "object"
+    ? JSON.parse(JSON.stringify(guardada.maestrias))
+    : { contadores: {}, imagenes: {}, desbloqueadas: {} };
+  yo.zonasExploradas = Array.isArray(guardada.zonasExploradas) ? guardada.zonasExploradas.slice() : [];
+  yo.mapaNivel3Desbloqueado = Boolean(guardada.mapaNivel3Desbloqueado);
   normalizarFichaJugador();
+  if (typeof window !== "undefined" && typeof window.normalizarMaestriasJugador === "function") {
+    try { window.normalizarMaestriasJugador(yo); } catch (_) {}
+  }
   state.mensajesCronicaLocal = Array.isArray(guardada.historialCronica) ? guardada.historialCronica.slice(-100) : [];
   if (typeof window.renderizarChat === "function") window.renderizarChat();
 }
