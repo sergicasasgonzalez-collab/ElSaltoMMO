@@ -30,7 +30,7 @@ export function tipoCasilla(zId, x, y) {
   const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[zId + ":" + x + "," + y];
   if (ed && ed.tipo) {
     if (ed.tipo === "camino") return "path";
-    if (ed.tipo === "casa") return "cantina";
+    if (ed.tipo === "casa" || ed.tipo === "forja" || ed.tipo === "herreria") return "cantina";
     if (ed.tipo === "muro") return "wall";
     if (ed.tipo === "portal") return "portal";
     if (ed.tipo === "bosque") return "tree";
@@ -306,6 +306,25 @@ export function esCasillaInterior(zId, x, y, tipoConcreto) {
   return false;
 }
 
+
+export function esCasillaForja(zId, x, y) {
+  const nx = Number(x);
+  const ny = Number(y);
+  const coordKey = zId + ":" + nx + "," + ny;
+  const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[coordKey];
+  const punt = state.IMAGENES_PUNTUALES && state.IMAGENES_PUNTUALES[coordKey];
+  if (ed && (ed.tipo === "forja" || ed.tipo === "herreria")) return true;
+  const tit = ((ed && ed.titulo) || (punt && punt.titulo) || "").toLowerCase();
+  return tit.includes("forja") || tit.includes("herrería") || tit.includes("herreria");
+}
+
+function intentarAbrirForjaSiProcede() {
+  if (typeof window !== "undefined" && typeof window.abrirForjaModal === "function") {
+    window.abrirForjaModal();
+    return true;
+  }
+  return false;
+}
 
 export function esCasillaCantinaExacta(zId, x, y) {
   const nx = Number(x);
@@ -1234,7 +1253,9 @@ export function moverA(nx, ny) {
     if (typeof window.logMensaje === "function") {
       window.logMensaje("Interior", "Entras en " + (infoLlegada.titulo || "el interior") + " (" + yo.x + ", " + yo.y + ").");
     }
-    if (esCasillaCantinaExacta(yo.zona, yo.x, yo.y) && !esCasillaMercado(yo.zona, yo.x, yo.y)) {
+    if (esCasillaForja(yo.zona, yo.x, yo.y)) {
+      intentarAbrirForjaSiProcede();
+    } else if (esCasillaCantinaExacta(yo.zona, yo.x, yo.y) && !esCasillaMercado(yo.zona, yo.x, yo.y)) {
       abrirPosadaModal();
     } else if (esCasillaMercado(yo.zona, yo.x, yo.y) && !esCasillaCantinaExacta(yo.zona, yo.x, yo.y)) {
       abrirMercadoModal();
@@ -1296,9 +1317,10 @@ export function accionCasilla() {
     atravesarPortalActual(true);
     return;
   }
-  const esCantinaAqui = esCasillaCantinaExacta(yo.zona, yo.x, yo.y);
-  const esMercadoAqui = !esCantinaAqui && esCasillaMercado(yo.zona, yo.x, yo.y);
-  const esTablonAqui = !esCantinaAqui && !esMercadoAqui && esCasillaTablonExacta(yo.zona, yo.x, yo.y);
+  const esForjaAqui = esCasillaForja(yo.zona, yo.x, yo.y);
+  const esCantinaAqui = !esForjaAqui && esCasillaCantinaExacta(yo.zona, yo.x, yo.y);
+  const esMercadoAqui = !esForjaAqui && !esCantinaAqui && esCasillaMercado(yo.zona, yo.x, yo.y);
+  const esTablonAqui = !esForjaAqui && !esCantinaAqui && !esMercadoAqui && esCasillaTablonExacta(yo.zona, yo.x, yo.y);
 
   if (info.esInteriorizable && !state.enInteriorCasa) {
     state.enInteriorCasa = true;
@@ -1311,7 +1333,9 @@ export function accionCasilla() {
     if (typeof window.logMensaje === "function") {
       window.logMensaje("Interior", yo.nombre + " entra en " + (info.titulo || "el edificio") + " (" + yo.x + ", " + yo.y + ").");
     }
-    if (esCantinaAqui) {
+    if (esForjaAqui) {
+      intentarAbrirForjaSiProcede();
+    } else if (esCantinaAqui) {
       abrirPosadaModal();
     } else if (esMercadoAqui) {
       abrirMercadoModal();
@@ -1319,6 +1343,10 @@ export function accionCasilla() {
       abrirTablonMisiones(yo.zona);
     }
     guardarPartida();
+    return;
+  }
+  if (esForjaAqui) {
+    intentarAbrirForjaSiProcede();
     return;
   }
   if (esCantinaAqui) {
