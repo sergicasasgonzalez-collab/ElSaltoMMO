@@ -1254,7 +1254,9 @@ export function moverA(nx, ny) {
       window.logMensaje("Interior", "Entras en " + (infoLlegada.titulo || "el interior") + " (" + yo.x + ", " + yo.y + ").");
     }
     if (esCasillaForja(yo.zona, yo.x, yo.y)) {
-      intentarAbrirForjaSiProcede();
+      if (typeof window.logMensaje === "function") {
+        window.logMensaje("Forja", "Estás dentro de la forja. Pulsa «Forjar» cuando quieras usar el yunque.");
+      }
     } else if (esCasillaCantinaExacta(yo.zona, yo.x, yo.y) && !esCasillaMercado(yo.zona, yo.x, yo.y)) {
       abrirPosadaModal();
     } else if (esCasillaMercado(yo.zona, yo.x, yo.y) && !esCasillaCantinaExacta(yo.zona, yo.x, yo.y)) {
@@ -1285,7 +1287,6 @@ export function irCasilla(tx, ty) {
     return;
   }
   if (tx === state.yo.x && ty === state.yo.y) {
-    accionCasilla();
     return;
   }
   const nx = state.yo.x + (tx > state.yo.x ? 1 : tx < state.yo.x ? -1 : 0);
@@ -1317,50 +1318,6 @@ export function accionCasilla() {
     atravesarPortalActual(true);
     return;
   }
-  const esForjaAqui = esCasillaForja(yo.zona, yo.x, yo.y);
-  const esCantinaAqui = !esForjaAqui && esCasillaCantinaExacta(yo.zona, yo.x, yo.y);
-  const esMercadoAqui = !esForjaAqui && !esCantinaAqui && esCasillaMercado(yo.zona, yo.x, yo.y);
-  const esTablonAqui = !esForjaAqui && !esCantinaAqui && !esMercadoAqui && esCasillaTablonExacta(yo.zona, yo.x, yo.y);
-
-  if (info.esInteriorizable && !state.enInteriorCasa) {
-    state.enInteriorCasa = true;
-    if (typeof window.entrarInteriorCasa === "function") {
-      window.entrarInteriorCasa();
-    } else if (typeof window.pintarTodo === "function") {
-      window.pintarTodo();
-    }
-    if (typeof window.mostrarNivel === "function") window.mostrarNivel(1);
-    if (typeof window.logMensaje === "function") {
-      window.logMensaje("Interior", yo.nombre + " entra en " + (info.titulo || "el edificio") + " (" + yo.x + ", " + yo.y + ").");
-    }
-    if (esForjaAqui) {
-      intentarAbrirForjaSiProcede();
-    } else if (esCantinaAqui) {
-      abrirPosadaModal();
-    } else if (esMercadoAqui) {
-      abrirMercadoModal();
-    } else if (esTablonAqui) {
-      abrirTablonMisiones(yo.zona);
-    }
-    guardarPartida();
-    return;
-  }
-  if (esForjaAqui) {
-    intentarAbrirForjaSiProcede();
-    return;
-  }
-  if (esCantinaAqui) {
-    abrirPosadaModal();
-    return;
-  }
-  if (esMercadoAqui) {
-    abrirMercadoModal();
-    return;
-  }
-  if (esTablonAqui) {
-    abrirTablonMisiones(yo.zona);
-    return;
-  }
   const maxHp = calcularVidaMaxima();
   if (t === "cantina" || z.segura) {
     const bonosEq = calcularBonosEquipo();
@@ -1369,7 +1326,7 @@ export function accionCasilla() {
     yo.hp = Math.min(maxHp, yo.hp + curacion);
     if (typeof window.pintarTodo === "function") window.pintarTodo();
     if (typeof window.logMensaje === "function") {
-      window.logMensaje("Cantina", yo.nombre + " descansa en " + z.nombre + " y recupera vida (" + yo.hp + "/" + maxHp + " HP).");
+      window.logMensaje("Descanso", yo.nombre + " descansa en " + z.nombre + " y recupera vida (" + yo.hp + "/" + maxHp + " HP).");
     }
   } else {
     const enemigoBuscado = elegirEnemigoParaZona(yo.zona);
