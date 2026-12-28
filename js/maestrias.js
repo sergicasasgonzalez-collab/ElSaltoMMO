@@ -503,11 +503,11 @@ export function cerrarMaestriasModal() {
 
 export function refrescarBadgeMaestrias() {
   const badge = document.getElementById("badgeMaestriasTop");
-  if (!badge || !state.yo) return;
-  const m = asegurarMaestriasJugador(state.yo);
-  const cont = (m && m.contadores) || {};
-  const nvCaza = calcularNivelMaestria(cont.cazador || 0, MAESTRIAS_DEF.cazador.xpPorNivel).nivel;
-  badge.textContent = "Caza Nv." + nvCaza;
+  if (badge) badge.textContent = "Maestrías";
+  const btn = document.getElementById("btnMaestriasTop");
+  if (btn && !btn.querySelector("#badgeMaestriasTop")) {
+    btn.textContent = "Maestrías";
+  }
 }
 
 export function normalizarMaestriasJugador(yoArg) {
