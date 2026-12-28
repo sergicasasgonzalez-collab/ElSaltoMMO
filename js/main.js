@@ -163,11 +163,14 @@ export function cerrarPosadaModal() {
 }
 
 export function descansarPosada(opcion) {
+  normalizarFichaJugador();
   const yo = state.yo;
   const msgEl = document.getElementById("msgPosadaModal");
   if (!yo) return;
 
-  const hpMax = Number(yo.hpMax || 100);
+  const hpMax = Math.max(1, Number((typeof calcularVidaMaxima === "function" ? calcularVidaMaxima() : yo.hpMax) || 100));
+  yo.hpMax = hpMax;
+  const hpActual = Math.max(0, Number(yo.hp) || 0);
   const bonoParroquiano = yo.estilo === "Parroquiano" ? 1.15 : 1;
 
   const tarifas = {
@@ -188,7 +191,7 @@ export function descansarPosada(opcion) {
 
   if (cfg.tipo === "parcial") {
     const curacion = Math.round(hpMax * 0.5 * bonoParroquiano);
-    yo.hp = Math.min(hpMax, (yo.hp || 0) + curacion);
+    yo.hp = Math.min(hpMax, hpActual + curacion);
     logMensaje("Elfito", "«Un trago rápido y un plato caliente para " + yo.nombre + ". Sin siestas largas.»");
   } else if (cfg.tipo === "completa") {
     yo.hp = hpMax;
