@@ -1292,14 +1292,14 @@ export function pintarTodo() {
       }
     });
 
-    if (!document.getElementById("btnMaestriasTop")) {
+    let btnMaestrias = document.getElementById("btnMaestriasTop");
+    if (!btnMaestrias) {
       const rightBtns = topRow.querySelectorAll("button");
       const lastBtn = rightBtns.length ? rightBtns[rightBtns.length - 1] : null;
-      const btnMaestrias = document.createElement("button");
+      btnMaestrias = document.createElement("button");
       btnMaestrias.type = "button";
       btnMaestrias.id = "btnMaestriasTop";
       btnMaestrias.className = "mini-btn";
-      btnMaestrias.textContent = "Maestrías";
       btnMaestrias.title = "Abre el panel de maestrías";
       btnMaestrias.onclick = () => {
         if (typeof window.abrirMaestriasModal === "function") {
@@ -1312,6 +1312,7 @@ export function pintarTodo() {
         topRow.appendChild(btnMaestrias);
       }
     }
+    btnMaestrias.textContent = "Maestrías";
   }
 
   if (typeof window.actualizarEscena3D === "function") {
