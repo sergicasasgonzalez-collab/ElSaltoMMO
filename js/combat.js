@@ -50,6 +50,7 @@ export function tipoCasilla(zId, x, y) {
   if (z.mercado && z.mercado[0] === x && z.mercado[1] === y) return "cantina";
   if (z.portal && z.portal[0] === x && z.portal[1] === y) return "portal";
   if (z.portalNorte && z.portalNorte[0] === x && z.portalNorte[1] === y) return "portal";
+  if (z.portalEste && z.portalEste[0] === x && z.portalEste[1] === y) return "portal";
   if (zId === "villa" && x === 11 && y >= 1 && y <= 10) return "path";
   if (zId === "dunas" && x === 11 && y >= 10 && y <= 18) return "path";
   if (y === 10 && x >= 1 && x <= 18) return "path";
@@ -180,6 +181,17 @@ export function obtenerDestinoPortalActual(zId, x, y) {
     };
   }
   if (zId === "bosque") {
+    if (z.portalEste && x === z.portalEste[0] && y === z.portalEste[1]) {
+      const destEste = ZONAS.bosque_este || {};
+      const pEste = Array.isArray(destEste.spawn) ? destEste.spawn : [0, 10];
+      return {
+        destinoZona: "bosque_este",
+        destX: pEste[0],
+        destY: pEste[1],
+        etiqueta: "Sendero Este hacia Claro del Este",
+        mensajeLlegada: "Cruzas el lindero oriental del bosque y entras en Claro del Este (" + pEste[0] + ", " + pEste[1] + ")."
+      };
+    }
     const pVillaEste = ZONAS.villa.portal;
     return {
       destinoZona: "villa",
@@ -187,6 +199,16 @@ export function obtenerDestinoPortalActual(zId, x, y) {
       destY: pVillaEste[1],
       etiqueta: "Portal de regreso hacia Villa Robledal",
       mensajeLlegada: "Atraviesas el portal y apareces en el portal Este de Villa Robledal (" + pVillaEste[0] + ", " + pVillaEste[1] + ")."
+    };
+  }
+  if (zId === "bosque_este") {
+    const pBosque = (ZONAS.bosque && ZONAS.bosque.portalEste) || [19, 10];
+    return {
+      destinoZona: "bosque",
+      destX: pBosque[0],
+      destY: pBosque[1],
+      etiqueta: "Sendero Oeste hacia Bosque Susurrante",
+      mensajeLlegada: "Cruzas de vuelta hacia el Bosque Susurrante (" + pBosque[0] + ", " + pBosque[1] + ")."
     };
   }
   if (zId === "dunas") {

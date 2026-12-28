@@ -8,6 +8,7 @@
   const MACRO_ZONES = [
     { id: "villa", nombre: "Villa Robledal", bioma: "villa", x: 1, y: 1 },
     { id: "bosque", nombre: "Bosque", bioma: "bosque", x: 0, y: 1 },
+    { id: "bosque_este", nombre: "Claro del Este", bioma: "bosque", x: 0, y: 2 },
     { id: "dunas", nombre: "Dunas", bioma: "dunas", x: 2, y: 1 },
     { id: "frontera_norte", nombre: "Frontera Norte", bioma: "bosque", x: 1, y: 0 },
     { id: "ruinas_sur", nombre: "Ruinas Sur", bioma: "dunas", x: 1, y: 2 }
@@ -217,7 +218,10 @@
 
   function refrescarBotonMapaNivel3() {
     const yo = getYo();
-    const topRow = document.querySelector("#screenJuego > .row");
+    const topRow =
+      document.querySelector("#screenJuego > .row") ||
+      document.querySelector("#screenJuego .row") ||
+      document.getElementById("screenJuego");
     if (!topRow || !yo) return;
 
     let btn = document.getElementById("btnMapaNivel3Top");
