@@ -262,7 +262,8 @@ export function pintarMaestriasModal() {
   if (tabsEl) {
     tabsEl.innerHTML = ramas.map((r) => {
       const act = r === _ramaActivaModal ? " active main" : "";
-      return '<button type="button" class="mini-btn' + act + '" onclick="seleccionarRamaMaestrias('' + r + '')">' + r + '</button>';
+      const safeR = String(r).replace(/'/g, "\\'");
+      return `<button type="button" class="mini-btn${act}" data-rama="${r}" onclick="seleccionarRamaMaestrias(this.dataset.rama)">${r}</button>`;
     }).join("");
   }
 
