@@ -604,6 +604,13 @@ function renderMedallaMaestriaHtml(def, nivel) {
 }
 
 let _ramaActivaModal = "Todas";
+let _maestriaExpandidaId = null;
+
+export function toggleMaestriaDetalle(id) {
+  if (!id) return;
+  _maestriaExpandidaId = (_maestriaExpandidaId === id) ? null : id;
+  pintarMaestriasModal();
+}
 
 function asegurarModalMaestrias() {
   let modal = document.getElementById("maestriasModal");
@@ -633,19 +640,66 @@ function asegurarModalMaestrias() {
         }
         #maestriasModal .maestrias-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
-          gap: 12px;
+          grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+          gap: 10px;
+          align-items: start;
         }
         @media (max-width: 600px) {
           #maestriasModal .maestrias-grid { grid-template-columns: 1fr; }
         }
         #maestriasModal .maestria-card {
-          display: grid;
-          grid-template-columns: 96px 1fr;
-          gap: 14px;
-          align-items: center;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
           margin: 0;
-          padding: 14px;
+          padding: 12px;
+          cursor: pointer;
+          transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+        }
+        #maestriasModal .maestria-card:hover {
+          border-color: rgba(251, 191, 36, 0.55);
+          transform: translateY(-1px);
+        }
+        #maestriasModal .maestria-card.expandida {
+          grid-column: 1 / -1;
+          border-color: #f59e0b;
+          background: rgba(15, 23, 42, 0.85);
+        }
+        #maestriasModal .maestria-resumen {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          text-align: center;
+          gap: 6px;
+        }
+        #maestriasModal .maestria-card.expandida .maestria-resumen {
+          flex-direction: row;
+          align-items: center;
+          text-align: left;
+          gap: 14px;
+        }
+        #maestriasModal .maestria-nombre-compacto {
+          font-size: 13px;
+          font-weight: 700;
+          line-height: 1.25;
+        }
+        #maestriasModal .maestria-meta-compacta {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          flex-wrap: wrap;
+          justify-content: center;
+        }
+        #maestriasModal .maestria-card.expandida .maestria-meta-compacta {
+          justify-content: flex-start;
+        }
+        #maestriasModal .maestria-detalle {
+          display: none;
+          border-top: 1px solid rgba(148, 163, 184, 0.22);
+          padding-top: 10px;
+        }
+        #maestriasModal .maestria-card.expandida .maestria-detalle {
+          display: block;
         }
         #maestriasModal .maestria-card.bloqueada {
           opacity: 0.78;
@@ -789,16 +843,30 @@ export function pintarMaestriasModal() {
       ? "Sin desbloquear (Nv. 0) · Completa su hito inicial"
       : ("Progreso nivel: " + prog.enNivel + " / " + prog.paso);
 
+    const expandida = _maestriaExpandidaId === def.id;
+    const clasesCard = [
+      "subbox",
+      "maestria-card",
+      prog.bloqueada ? "bloqueada" : "",
+      expandida ? "expandida" : ""
+    ].filter(Boolean).join(" ");
+
     return `
-      <div class="subbox maestria-card${prog.bloqueada ? " bloqueada" : ""}">
-        ${renderMedallaMaestriaHtml(def, prog.nivel)}
-        <div style="min-width:0;">
-          <div class="row" style="justify-content:space-between;align-items:center;gap:8px;">
-            <div>
-              <strong>${def.nombre}</strong>
-              <span class="muted" style="font-size:11px;"> · ${def.rama} · ${tipoLabel}${padreTxt}</span>
+      <div class="${clasesCard}" role="button" tabindex="0" aria-expanded="${expandida ? "true" : "false"}" data-maestria-id="${escaparAttr(def.id)}" onclick="toggleMaestriaDetalle(this.dataset.maestriaId)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleMaestriaDetalle(this.dataset.maestriaId);}">
+        <div class="maestria-resumen">
+          ${renderMedallaMaestriaHtml(def, prog.nivel)}
+          <div style="min-width:0;">
+            <div class="maestria-nombre-compacto">${def.nombre}</div>
+            <div class="maestria-meta-compacta" style="margin-top:4px;">
+              <span class="pill">Nv. ${prog.nivel}</span>
+              ${expandida ? `<span class="muted" style="font-size:11px;">${def.rama} · ${tipoLabel}${padreTxt}</span>` : ""}
             </div>
-            <span class="pill">Nv. ${prog.nivel} · ${puntos} pts</span>
+          </div>
+        </div>
+        <div class="maestria-detalle">
+          <div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+            <span class="muted" style="font-size:11px;">${def.rama} · ${tipoLabel}${padreTxt}</span>
+            <span class="pill">${puntos} pts</span>
           </div>
           <div class="muted" style="font-size:12px;margin:4px 0;">${def.descripcion}</div>
           <div class="xp-track" style="height:8px;margin:6px 0;">
@@ -868,6 +936,7 @@ if (typeof window !== "undefined") {
   window.abrirMaestriasModal = abrirMaestriasModal;
   window.cerrarMaestriasModal = cerrarMaestriasModal;
   window.seleccionarRamaMaestrias = seleccionarRamaMaestrias;
+  window.toggleMaestriaDetalle = toggleMaestriaDetalle;
   window.registrarAccionMaestria = registrarAccionMaestria;
   window.registrarVictoriaMaestria = registrarVictoriaMaestria;
   window.registrarMisionForjaCompletada = registrarMisionForjaCompletada;
