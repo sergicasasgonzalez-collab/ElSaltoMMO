@@ -46,6 +46,13 @@ import {
   toggleSubpanelCombate
 } from "./combat.js";
 import {
+  abrirForjaModal,
+  cerrarForjaModal,
+  completarMisionInicialForja,
+  forjarEspadaBasicaN1,
+  normalizarProfesionesJugador
+} from "./forge.js";
+import {
   abrirTablonMisiones,
   aceptarMision,
   cerrarTablonMisiones,
@@ -215,6 +222,7 @@ function completarEntradaConPartida(guardada, nombre, estilo, passHash) {
     normalizarFichaJugador();
     state.mensajesCronicaLocal = [];
   }
+  normalizarProfesionesJugador();
 
   state.cuentaPassHash = passHash;
   document.getElementById("screenLogin")?.classList.add("hidden");
@@ -312,6 +320,7 @@ export async function entrarMundo() {
       actual.actualizadoTs = Date.parse(actual.actualizadoEn || 0) || 0;
       if (esPayloadMasReciente(res.data, actual)) {
         aplicarPayloadPartida(res.data, state.cuentaNombreActual, estilo);
+        normalizarProfesionesJugador();
         try {
           localStorage.setItem(claveObjetivo, JSON.stringify(res.data));
         } catch (e) {}
@@ -341,6 +350,7 @@ export function salirMundo() {
   cerrarMercadoModal();
   cerrarTablonMisiones();
   cerrarPosadaModal();
+  cerrarForjaModal();
 
   document.getElementById("screenJuego")?.classList.add("hidden");
   document.getElementById("screenLogin")?.classList.remove("hidden");
@@ -379,6 +389,10 @@ function registrarFuncionesGlobales() {
     abrirPosadaModal,
     cerrarPosadaModal,
     descansarPosada,
+    abrirForjaModal,
+    cerrarForjaModal,
+    completarMisionInicialForja,
+    forjarEspadaBasicaN1,
     abrirTablonMisiones,
     cerrarTablonMisiones,
     aceptarMision,
@@ -465,6 +479,11 @@ document.addEventListener("keydown", (ev) => {
     const mPos = document.getElementById("posadaModal");
     if (mPos && !mPos.classList.contains("hidden")) {
       cerrarPosadaModal();
+      return;
+    }
+    const mForja = document.getElementById("forjaModal");
+    if (mForja && !mForja.classList.contains("hidden")) {
+      cerrarForjaModal();
       return;
     }
     const mTab = document.getElementById("tablonModal");
