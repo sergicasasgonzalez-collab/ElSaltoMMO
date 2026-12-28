@@ -1,9 +1,10 @@
 import { state, normalizarFichaJugador } from "./state.js";
 
-// Definición extensible de maestrías en cascada.
-// Cada entrada puede tener:
+// Definición extensible de maestrías en cascada con soporte para:
+// - `tipoMaestria`: "principal" | "secundaria" | "oficio"
 // - `padre`: propagación de puntos en cascada
 // - `xpPorNivel`: puntos necesarios por nivel
+// - `desbloqueo`: "primera_victoria" | "victoria_enemigo" | "mision_forja" | "primera_recoleccion" | "tala" | "mineria"
 // - `imagen` / `iconoSrc`: ruta o data-URL de imagen personalizada para la medalla
 // - `fases`: hitos y bonus
 export const MAESTRIAS_DEF = {
@@ -11,46 +12,96 @@ export const MAESTRIAS_DEF = {
     id: "cazador",
     nombre: "Cazador",
     rama: "Combate",
+    tipoMaestria: "principal",
     padre: null,
+    desbloqueo: "primera_victoria",
     xpPorNivel: 10,
     imagen: "",
     acento: "#f59e0b",
-    descripcion: "Maestría general de caza. Sube cuando derrotas criaturas.",
+    descripcion: "Maestría principal de caza. Se desbloquea al derrotar a tu primer enemigo y sube en cascada.",
     fases: [
       { nivel: 3, label: "Fase 1", bonusTxt: "+3% daño vs criaturas", multDanoGeneral: 0.03 },
       { nivel: 7, label: "Fase 2", bonusTxt: "+7% daño vs criaturas", multDanoGeneral: 0.07 },
       { nivel: 15, label: "Fase 3", bonusTxt: "+12% daño vs criaturas", multDanoGeneral: 0.12 }
     ]
   },
-  cazador_escarabajo: {
-    id: "cazador_escarabajo",
-    nombre: "Cazador de Escarabajos",
+  cazador_escarabajo_fuego: {
+    id: "cazador_escarabajo_fuego",
+    nombre: "Escarabajo de Fuego",
     rama: "Combate",
+    tipoMaestria: "secundaria",
     padre: "cazador",
+    desbloqueo: "victoria_enemigo",
     xpPorNivel: 5,
     imagen: "",
-    acento: "#10b981",
+    acento: "#f97316",
     matchEnemigo: (en) => {
       const id = String(en?.id || "").toLowerCase();
       const nom = String(en?.nombre || "").toLowerCase();
-      return id.includes("escarabajo") || nom.includes("escarabajo");
+      return id.includes("escarabajo_fuego") || id.includes("escarabajo-fuego") || nom.includes("escarabajo de fuego");
     },
-    descripcion: "Conocimiento táctico sobre escarabajos. Suma +1 punto a Cazador.",
+    descripcion: "Maestría secundaria del bosque para Escarabajo de Fuego. Suma +1 en cascada a Cazador.",
     fases: [
-      { nivel: 5, label: "Fase 1", bonusTxt: "+10% en combate vs escarabajos", multDanoObjetivo: 0.10 },
-      { nivel: 10, label: "Fase 2", bonusTxt: "+20% en combate vs escarabajos", multDanoObjetivo: 0.20 },
-      { nivel: 20, label: "Fase 3", bonusTxt: "+35% en combate vs escarabajos", multDanoObjetivo: 0.35 }
+      { nivel: 5, label: "Fase 1", bonusTxt: "+10% daño vs Escarabajo de Fuego", multDanoObjetivo: 0.10 },
+      { nivel: 10, label: "Fase 2", bonusTxt: "+20% daño vs Escarabajo de Fuego", multDanoObjetivo: 0.20 },
+      { nivel: 20, label: "Fase 3", bonusTxt: "+35% daño vs Escarabajo de Fuego", multDanoObjetivo: 0.35 }
+    ]
+  },
+  cazador_escarabajo_chispa: {
+    id: "cazador_escarabajo_chispa",
+    nombre: "Escarabajo de Chispa",
+    rama: "Combate",
+    tipoMaestria: "secundaria",
+    padre: "cazador",
+    desbloqueo: "victoria_enemigo",
+    xpPorNivel: 5,
+    imagen: "",
+    acento: "#eab308",
+    matchEnemigo: (en) => {
+      const id = String(en?.id || "").toLowerCase();
+      const nom = String(en?.nombre || "").toLowerCase();
+      return id.includes("escarabajo_chispa") || id.includes("escarabajo-chispa") || nom.includes("escarabajo de chispa");
+    },
+    descripcion: "Maestría secundaria de dunas para Escarabajo de Chispa. Suma +1 en cascada a Cazador.",
+    fases: [
+      { nivel: 5, label: "Fase 1", bonusTxt: "+10% daño vs Escarabajo de Chispa", multDanoObjetivo: 0.10 },
+      { nivel: 10, label: "Fase 2", bonusTxt: "+20% daño vs Escarabajo de Chispa", multDanoObjetivo: 0.20 },
+      { nivel: 20, label: "Fase 3", bonusTxt: "+35% daño vs Escarabajo de Chispa", multDanoObjetivo: 0.35 }
+    ]
+  },
+  cazador_escorpion_voltio: {
+    id: "cazador_escorpion_voltio",
+    nombre: "Escorpión de Voltio",
+    rama: "Combate",
+    tipoMaestria: "secundaria",
+    padre: "cazador",
+    desbloqueo: "victoria_enemigo",
+    xpPorNivel: 5,
+    imagen: "",
+    acento: "#38bdf8",
+    matchEnemigo: (en) => {
+      const id = String(en?.id || "").toLowerCase();
+      const nom = String(en?.nombre || "").toLowerCase();
+      return id.includes("escorpion_voltio") || id.includes("escorpion-voltio") || nom.includes("escorpión de voltio") || nom.includes("escorpion de voltio");
+    },
+    descripcion: "Maestría secundaria de dunas para Escorpión de Voltio. Suma +1 en cascada a Cazador.",
+    fases: [
+      { nivel: 5, label: "Fase 1", bonusTxt: "+10% daño vs Escorpión de Voltio", multDanoObjetivo: 0.10 },
+      { nivel: 10, label: "Fase 2", bonusTxt: "+20% daño vs Escorpión de Voltio", multDanoObjetivo: 0.20 },
+      { nivel: 20, label: "Fase 3", bonusTxt: "+35% daño vs Escorpión de Voltio", multDanoObjetivo: 0.35 }
     ]
   },
   forjador: {
     id: "forjador",
-    nombre: "Forjador",
+    nombre: "Aprendiz de Forja",
     rama: "Oficios",
+    tipoMaestria: "oficio",
     padre: null,
+    desbloqueo: "mision_forja",
     xpPorNivel: 5,
     imagen: "",
     acento: "#fb923c",
-    descripcion: "Base preparada para futuras mecánicas de forja y fusión.",
+    descripcion: "Se desbloquea al completar la tarea inicial de forja. Base para yunque y fusión.",
     fases: [
       { nivel: 5, label: "Fase 1", bonusTxt: "Hitos de yunque listos para ampliar" }
     ]
@@ -59,13 +110,45 @@ export const MAESTRIAS_DEF = {
     id: "recolector",
     nombre: "Recolector",
     rama: "Oficios",
+    tipoMaestria: "principal",
     padre: null,
+    desbloqueo: "primera_recoleccion",
     xpPorNivel: 8,
     imagen: "",
-    acento: "#38bdf8",
-    descripcion: "Base preparada para tala, minería y recolección.",
+    acento: "#34d399",
+    descripcion: "Maestría principal de recolección. Recibe propagación en cascada de sus secundarias.",
     fases: [
       { nivel: 5, label: "Fase 1", bonusTxt: "Hitos de recolección listos para ampliar" }
+    ]
+  },
+  lenador: {
+    id: "lenador",
+    nombre: "Leñador",
+    rama: "Oficios",
+    tipoMaestria: "secundaria",
+    padre: "recolector",
+    desbloqueo: "tala",
+    xpPorNivel: 5,
+    imagen: "",
+    acento: "#a3e635",
+    descripcion: "Maestría secundaria de tala de madera. Suma +1 en cascada a Recolector.",
+    fases: [
+      { nivel: 5, label: "Fase 1", bonusTxt: "Hitos de tala listos para ampliar" }
+    ]
+  },
+  mineria: {
+    id: "mineria",
+    nombre: "Minería",
+    rama: "Oficios",
+    tipoMaestria: "secundaria",
+    padre: "recolector",
+    desbloqueo: "mineria",
+    xpPorNivel: 5,
+    imagen: "",
+    acento: "#94a3b8",
+    descripcion: "Maestría secundaria de extracción de piedra y menas. Suma +1 en cascada a Recolector.",
+    fases: [
+      { nivel: 5, label: "Fase 1", bonusTxt: "Hitos de minería listos para ampliar" }
     ]
   }
 };
@@ -98,7 +181,7 @@ export function obtenerImagenMaestria(def) {
 function asegurarMaestriasJugador(yo) {
   if (!yo || typeof yo !== "object") return null;
   if (!yo.maestrias || typeof yo.maestrias !== "object") {
-    yo.maestrias = { contadores: {}, imagenes: {} };
+    yo.maestrias = { contadores: {}, imagenes: {}, desbloqueadas: {} };
   }
   if (!yo.maestrias.contadores || typeof yo.maestrias.contadores !== "object") {
     yo.maestrias.contadores = {};
@@ -106,19 +189,44 @@ function asegurarMaestriasJugador(yo) {
   if (!yo.maestrias.imagenes || typeof yo.maestrias.imagenes !== "object") {
     yo.maestrias.imagenes = {};
   }
+  if (!yo.maestrias.desbloqueadas || typeof yo.maestrias.desbloqueadas !== "object") {
+    yo.maestrias.desbloqueadas = {};
+  }
   return yo.maestrias;
 }
 
-export function calcularNivelMaestria(puntos, xpPorNivel = 5) {
+export function estaMaestriaDesbloqueada(yo, clave, puntosOverride = null) {
+  const def = MAESTRIAS_DEF[clave];
+  if (!def) return false;
+  const m = asegurarMaestriasJugador(yo);
+  const puntos = puntosOverride !== null
+    ? Math.max(0, Number(puntosOverride) || 0)
+    : Math.max(0, Number(m?.contadores?.[clave]) || 0);
+  if (puntos > 0) return true;
+  return Boolean(m?.desbloqueadas?.[clave]);
+}
+
+export function calcularNivelMaestria(puntos, xpPorNivel = 5, desbloqueada = null) {
   const p = Math.max(0, Number(puntos) || 0);
   const paso = Math.max(1, Number(xpPorNivel) || 5);
+  const estaActiva = desbloqueada === null ? p > 0 : (Boolean(desbloqueada) || p > 0);
+  if (!estaActiva) {
+    return {
+      nivel: 0,
+      enNivel: 0,
+      paso,
+      pct: 0,
+      bloqueada: true
+    };
+  }
   const nivel = Math.floor(p / paso) + 1;
   const enNivel = p % paso;
   return {
     nivel,
     enNivel,
     paso,
-    pct: Math.round((enNivel / paso) * 100)
+    pct: Math.round((enNivel / paso) * 100),
+    bloqueada: false
   };
 }
 
@@ -136,6 +244,170 @@ export function obtenerSiguienteFase(def, nivel) {
   return fases.find((f) => nivel < Number(f.nivel || 0)) || null;
 }
 
+const _toastQueue = [];
+let _toastActivo = false;
+
+function asegurarEstilosToastMaestria() {
+  if (document.getElementById("maestriaToastStyle")) return;
+  const st = document.createElement("style");
+  st.id = "maestriaToastStyle";
+  st.textContent = `
+    #maestriaToastContainer {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 10050;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .maestria-toast {
+      min-width: 260px;
+      max-width: 360px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid #f59e0b;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+      color: #f8fafc;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 220ms ease, transform 220ms ease;
+    }
+    .maestria-toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .maestria-toast-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 2px solid #f59e0b;
+      background: rgba(30, 41, 59, 0.95);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      font-size: 20px;
+    }
+    .maestria-toast-icon img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .maestria-toast-kicker {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #fbbf24;
+      font-weight: 700;
+    }
+    .maestria-toast-title {
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+    .maestria-toast-sub {
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-top: 2px;
+    }
+  `;
+  document.head.appendChild(st);
+}
+
+function procesarColaToastMaestria() {
+  if (_toastActivo || _toastQueue.length === 0) return;
+  _toastActivo = true;
+  asegurarEstilosToastMaestria();
+
+  let cont = document.getElementById("maestriaToastContainer");
+  if (!cont) {
+    cont = document.createElement("div");
+    cont.id = "maestriaToastContainer";
+    document.body.appendChild(cont);
+  }
+
+  const item = _toastQueue.shift();
+  const def = MAESTRIAS_DEF[item.clave] || null;
+  const imgSrc = def ? obtenerImagenMaestria(def) : "";
+  const acento = (def && def.acento) || "#f59e0b";
+  const glifo = obtenerGlifoMaestria(item.clave);
+
+  const toast = document.createElement("div");
+  toast.className = "maestria-toast";
+  toast.style.borderColor = acento;
+  toast.innerHTML = `
+    <div class="maestria-toast-icon" style="border-color:${escaparAttr(acento)};">
+      ${imgSrc
+        ? `<img src="${escaparAttr(imgSrc)}" alt="${escaparAttr(item.nombre)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" /><span style="display:none;color:${escaparAttr(acento)};">${glifo}</span>`
+        : `<span style="color:${escaparAttr(acento)};">${glifo}</span>`
+      }
+    </div>
+    <div>
+      <div class="maestria-toast-kicker" style="color:${escaparAttr(acento)};">${escaparAttr(item.kicker || "Maestría desbloqueada")}</div>
+      <div class="maestria-toast-title">${escaparAttr(item.nombre)}</div>
+      ${item.sub ? `<div class="maestria-toast-sub">${escaparAttr(item.sub)}</div>` : ""}
+    </div>
+  `;
+
+  cont.appendChild(toast);
+  requestAnimationFrame(() => toast.classList.add("show"));
+
+  setTimeout(() => {
+    toast.classList.remove("show");
+    setTimeout(() => {
+      toast.remove();
+      _toastActivo = false;
+      procesarColaToastMaestria();
+    }, 240);
+  }, 4200);
+}
+
+export function mostrarToastMaestria(clave, titulo, sub = "", kicker = "Maestría desbloqueada") {
+  if (typeof document === "undefined" || !document.body) return;
+  _toastQueue.push({ clave, nombre: titulo, sub, kicker });
+  procesarColaToastMaestria();
+}
+
+export function desbloquearMaestria(clave, opciones = {}) {
+  normalizarFichaJugador();
+  const yo = opciones.jugador || state.yo;
+  const def = MAESTRIAS_DEF[clave];
+  if (!yo || !def) return { desbloqueadaAhora: false, nivel: 0 };
+
+  const m = asegurarMaestriasJugador(yo);
+  const yaEstaba = Boolean(m.desbloqueadas[clave]) || (Number(m.contadores[clave]) || 0) > 0;
+  m.desbloqueadas[clave] = true;
+
+  const puntos = Math.max(0, Number(m.contadores[clave]) || 0);
+  const nivelActual = calcularNivelMaestria(puntos, def.xpPorNivel, true).nivel;
+
+  if (!yaEstaba && opciones.silencioso !== true) {
+    mostrarToastMaestria(
+      clave,
+      def.nombre,
+      opciones.sub || "Nivel 1 desbloqueado",
+      opciones.kicker || "Maestría desbloqueada"
+    );
+    if (typeof window.logMensaje === "function") {
+      window.logMensaje(
+        "Maestría",
+        "¡Desbloqueaste <strong>" + def.nombre + "</strong> (Nv. " + nivelActual + ")!"
+      );
+    }
+  }
+
+  refrescarBadgeMaestrias();
+  return { desbloqueadaAhora: !yaEstaba, nivel: nivelActual };
+}
+
 export function sumarMaestriaCascada(yo, clave, cantidad = 1, visitados = new Set()) {
   if (!yo || !clave || visitados.has(clave)) return [];
   visitados.add(clave);
@@ -146,14 +418,26 @@ export function sumarMaestriaCascada(yo, clave, cantidad = 1, visitados = new Se
   const m = asegurarMaestriasJugador(yo);
   const paso = Math.max(1, Number(def.xpPorNivel) || 5);
   const puntosAntes = Math.max(0, Number(m.contadores[clave]) || 0);
-  const nivelAntes = calcularNivelMaestria(puntosAntes, paso).nivel;
+  const desblAntes = Boolean(m.desbloqueadas[clave]) || puntosAntes > 0;
+  const nivelAntes = calcularNivelMaestria(puntosAntes, paso, desblAntes).nivel;
 
   const inc = Math.max(1, Number(cantidad) || 1);
   const puntosDespues = puntosAntes + inc;
   m.contadores[clave] = puntosDespues;
+  m.desbloqueadas[clave] = true;
 
-  const nivelDespues = calcularNivelMaestria(puntosDespues, paso).nivel;
+  const nivelDespues = calcularNivelMaestria(puntosDespues, paso, true).nivel;
   const eventos = [];
+
+  const desbloqueoInicial = !desblAntes && nivelDespues >= 1;
+  if (desbloqueoInicial) {
+    mostrarToastMaestria(
+      clave,
+      def.nombre,
+      "Nivel 1 desbloqueado",
+      "Maestría desbloqueada"
+    );
+  }
 
   if (nivelDespues > nivelAntes) {
     const fasesNuevas = (def.fases || []).filter(
@@ -164,6 +448,7 @@ export function sumarMaestriaCascada(yo, clave, cantidad = 1, visitados = new Se
       nombre: def.nombre,
       nivelAnterior: nivelAntes,
       nivel: nivelDespues,
+      desbloqueoInicial,
       fasesNuevas
     });
   }
@@ -200,7 +485,7 @@ export function registrarVictoriaMaestria(enemigo) {
   if (!enemigo) return [];
   const eventos = [];
 
-  // 1. Buscar maestrías específicas que hagan match con el enemigo
+  // 1. Buscar maestrías específicas (secundarias) que hagan match con el enemigo
   const especificas = Object.values(MAESTRIAS_DEF).filter(
     (def) => typeof def.matchEnemigo === "function" && def.matchEnemigo(enemigo)
   );
@@ -210,15 +495,34 @@ export function registrarVictoriaMaestria(enemigo) {
       eventos.push(...registrarAccionMaestria(def.id, 1));
     });
   } else {
-    // 2. Si no hay específica, suma directo a Cazador
+    // 2. Si no hay secundaria específica, suma directo a Cazador (principal)
     eventos.push(...registrarAccionMaestria("cazador", 1));
   }
   return eventos;
 }
 
+export function registrarMisionForjaCompletada() {
+  return desbloquearMaestria("forjador", {
+    kicker: "Maestría desbloqueada",
+    sub: "Tarea de forja completada · Nv. 1"
+  });
+}
+
+export function registrarRecoleccionMaestria(tipo = "general", cantidad = 1) {
+  const t = String(tipo || "general").toLowerCase();
+  if (t === "tala" || t === "madera" || t === "bosque") {
+    return registrarAccionMaestria("lenador", cantidad);
+  }
+  if (t === "mineria" || t === "mina" || t === "piedra" || t === "mena") {
+    return registrarAccionMaestria("mineria", cantidad);
+  }
+  return registrarAccionMaestria("recolector", cantidad);
+}
+
 export function obtenerBonusCombateMaestria(yo, enemigo) {
   const m = asegurarMaestriasJugador(yo);
   const cont = (m && m.contadores) || {};
+  const desbl = (m && m.desbloqueadas) || {};
 
   let multExtra = 0;
   const fuentes = [];
@@ -226,7 +530,7 @@ export function obtenerBonusCombateMaestria(yo, enemigo) {
   // Bonus general de Cazador
   const defCazador = MAESTRIAS_DEF.cazador;
   if (defCazador) {
-    const nv = calcularNivelMaestria(cont.cazador || 0, defCazador.xpPorNivel).nivel;
+    const nv = calcularNivelMaestria(cont.cazador || 0, defCazador.xpPorNivel, desbl.cazador).nivel;
     const fase = obtenerFaseActiva(defCazador, nv);
     if (fase && fase.multDanoGeneral) {
       multExtra += Number(fase.multDanoGeneral);
@@ -234,10 +538,10 @@ export function obtenerBonusCombateMaestria(yo, enemigo) {
     }
   }
 
-  // Bonus específico por enemigo (ej. Cazador de Escarabajos)
+  // Bonus específico por enemigo (ej. Escarabajo de Fuego, Escarabajo de Chispa, Escorpión de Voltio)
   Object.values(MAESTRIAS_DEF).forEach((def) => {
     if (typeof def.matchEnemigo !== "function" || !def.matchEnemigo(enemigo)) return;
-    const nv = calcularNivelMaestria(cont[def.id] || 0, def.xpPorNivel).nivel;
+    const nv = calcularNivelMaestria(cont[def.id] || 0, def.xpPorNivel, desbl[def.id]).nivel;
     const fase = obtenerFaseActiva(def, nv);
     if (fase && fase.multDanoObjetivo) {
       multExtra += Number(fase.multDanoObjetivo);
@@ -249,7 +553,8 @@ export function obtenerBonusCombateMaestria(yo, enemigo) {
 }
 
 function obtenerTierMedalla(nivel) {
-  const nv = Math.max(1, Number(nivel) || 1);
+  const nv = Number(nivel) || 0;
+  if (nv <= 0) return { nombre: "Bloqueada", borde: "#475569", halo: "rgba(71,85,105,0.12)" };
   if (nv >= 15) return { nombre: "Mítica", borde: "#34d399", halo: "rgba(52,211,153,0.28)" };
   if (nv >= 10) return { nombre: "Oro", borde: "#fbbf24", halo: "rgba(251,191,36,0.28)" };
   if (nv >= 5)  return { nombre: "Plata", borde: "#cbd5e1", halo: "rgba(203,213,225,0.24)" };
@@ -264,18 +569,31 @@ function escaparAttr(val) {
     .replace(/>/g, "&gt;");
 }
 
+function obtenerGlifoMaestria(id) {
+  if (id === "forjador") return "⚒";
+  if (id === "recolector") return "🌿";
+  if (id === "lenador") return "🪓";
+  if (id === "mineria") return "⛏";
+  if (id === "cazador_escarabajo_fuego") return "🪲";
+  if (id === "cazador_escarabajo_chispa") return "⚡";
+  if (id === "cazador_escorpion_voltio") return "🦂";
+  return "🏹";
+}
+
 function renderMedallaMaestriaHtml(def, nivel) {
   const tier = obtenerTierMedalla(nivel);
   const acento = def.acento || tier.borde;
   const imgSrc = obtenerImagenMaestria(def);
+  const glifo = obtenerGlifoMaestria(def.id);
+  const bloqueadaCls = nivel <= 0 ? " bloqueada" : "";
 
   const centroVisual = imgSrc
     ? `<img class="medalla-custom-img" src="${escaparAttr(imgSrc)}" alt="${escaparAttr(def.nombre)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
        <span class="medalla-fallback-glyph" style="display:none;color:${escaparAttr(acento)};">✦</span>`
-    : `<span class="medalla-fallback-glyph" style="color:${escaparAttr(acento)};">${def.id === "forjador" ? "⚒" : def.id === "recolector" ? "🌿" : "🏹"}</span>`;
+    : `<span class="medalla-fallback-glyph" style="color:${escaparAttr(acento)};">${glifo}</span>`;
 
   return `
-    <div class="medalla-wrap" style="--medalla-borde:${escaparAttr(tier.borde)};--medalla-halo:${escaparAttr(tier.halo)};" title="${escaparAttr(def.nombre)} · Tier ${tier.nombre} · Nv. ${nivel}">
+    <div class="medalla-wrap${bloqueadaCls}" style="--medalla-borde:${escaparAttr(tier.borde)};--medalla-halo:${escaparAttr(tier.halo)};" title="${escaparAttr(def.nombre)} · Tier ${tier.nombre} · Nv. ${nivel}">
       <div class="medalla-cinta" aria-hidden="true"></div>
       <div class="medalla-disco">
         ${centroVisual}
@@ -329,6 +647,9 @@ function asegurarModalMaestrias() {
           margin: 0;
           padding: 14px;
         }
+        #maestriasModal .maestria-card.bloqueada {
+          opacity: 0.78;
+        }
         #maestriasModal .medalla-wrap {
           position: relative;
           width: 88px;
@@ -338,6 +659,10 @@ function asegurarModalMaestrias() {
           align-items: center;
           justify-content: flex-end;
           margin: 0 auto;
+        }
+        #maestriasModal .medalla-wrap.bloqueada .medalla-disco,
+        #maestriasModal .medalla-wrap.bloqueada .medalla-cinta {
+          filter: grayscale(100%) brightness(0.75);
         }
         #maestriasModal .medalla-cinta {
           position: absolute;
@@ -411,6 +736,7 @@ export function pintarMaestriasModal() {
   const yo = state.yo || {};
   const m = asegurarMaestriasJugador(yo);
   const cont = (m && m.contadores) || {};
+  const desblMap = (m && m.desbloqueadas) || {};
 
   const sub = document.getElementById("maestriasSubResumen");
   if (sub) {
@@ -440,29 +766,37 @@ export function pintarMaestriasModal() {
 
   listaEl.innerHTML = filtradas.map((def) => {
     const puntos = Math.max(0, Number(cont[def.id]) || 0);
-    const prog = calcularNivelMaestria(puntos, def.xpPorNivel);
+    const desbl = Boolean(desblMap[def.id]) || puntos > 0;
+    const prog = calcularNivelMaestria(puntos, def.xpPorNivel, desbl);
     const faseAct = obtenerFaseActiva(def, prog.nivel);
     const faseSig = obtenerSiguienteFase(def, prog.nivel);
+    const tipoLabel = def.tipoMaestria === "principal"
+      ? "Principal"
+      : (def.tipoMaestria === "secundaria" ? "Secundaria" : "Oficio");
     const padreTxt = def.padre && MAESTRIAS_DEF[def.padre]
       ? (" · Cascada → " + MAESTRIAS_DEF[def.padre].nombre)
       : "";
 
     const fasesHtml = (def.fases || []).map((f) => {
-      const desbl = prog.nivel >= f.nivel;
-      const color = desbl ? "#34d399" : "#94a3b8";
+      const desblFase = prog.nivel >= f.nivel;
+      const color = desblFase ? "#34d399" : "#94a3b8";
       return '<span class="pill" style="font-size:11px;border-color:' + color + ';color:' + color + ';">' +
         f.label + ' (Nv.' + f.nivel + '): ' + f.bonusTxt +
       '</span>';
     }).join("");
 
+    const estadoTxt = prog.bloqueada
+      ? "Sin desbloquear (Nv. 0) · Completa su hito inicial"
+      : ("Progreso nivel: " + prog.enNivel + " / " + prog.paso);
+
     return `
-      <div class="subbox maestria-card">
+      <div class="subbox maestria-card${prog.bloqueada ? " bloqueada" : ""}">
         ${renderMedallaMaestriaHtml(def, prog.nivel)}
         <div style="min-width:0;">
           <div class="row" style="justify-content:space-between;align-items:center;gap:8px;">
             <div>
               <strong>${def.nombre}</strong>
-              <span class="muted" style="font-size:11px;"> · ${def.rama}${padreTxt}</span>
+              <span class="muted" style="font-size:11px;"> · ${def.rama} · ${tipoLabel}${padreTxt}</span>
             </div>
             <span class="pill">Nv. ${prog.nivel} · ${puntos} pts</span>
           </div>
@@ -471,7 +805,7 @@ export function pintarMaestriasModal() {
             <div class="xp-fill" style="width:${prog.pct}%;height:100%;"></div>
           </div>
           <div class="row" style="justify-content:space-between;font-size:11px;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
-            <span class="muted">Progreso nivel: ${prog.enNivel} / ${prog.paso}</span>
+            <span class="muted">${estadoTxt}</span>
             <span class="muted">${faseSig ? ("Siguiente fase: Nv. " + faseSig.nivel + " (" + faseSig.bonusTxt + ")") : "Máxima fase alcanzada"}</span>
           </div>
           <div class="row" style="gap:6px;flex-wrap:wrap;">
@@ -516,7 +850,12 @@ export function normalizarMaestriasJugador(yoArg) {
   if (!m) return null;
   for (const clave of Object.keys(m.contadores)) {
     const val = Number(m.contadores[clave]);
-    m.contadores[clave] = Number.isFinite(val) && val > 0 ? Math.floor(val) : 0;
+    const limpio = Number.isFinite(val) && val > 0 ? Math.floor(val) : 0;
+    m.contadores[clave] = limpio;
+    if (limpio > 0) m.desbloqueadas[clave] = true;
+  }
+  for (const clave of Object.keys(m.desbloqueadas)) {
+    m.desbloqueadas[clave] = Boolean(m.desbloqueadas[clave]);
   }
   return m;
 }
@@ -531,6 +870,10 @@ if (typeof window !== "undefined") {
   window.seleccionarRamaMaestrias = seleccionarRamaMaestrias;
   window.registrarAccionMaestria = registrarAccionMaestria;
   window.registrarVictoriaMaestria = registrarVictoriaMaestria;
+  window.registrarMisionForjaCompletada = registrarMisionForjaCompletada;
+  window.registrarRecoleccionMaestria = registrarRecoleccionMaestria;
+  window.desbloquearMaestria = desbloquearMaestria;
+  window.mostrarToastMaestria = mostrarToastMaestria;
   window.obtenerBonusCombateMaestria = obtenerBonusCombateMaestria;
   window.refrescarBadgeMaestrias = refrescarBadgeMaestrias;
   window.establecerImagenMaestria = establecerImagenMaestria;
