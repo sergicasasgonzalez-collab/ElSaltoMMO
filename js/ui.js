@@ -30,6 +30,7 @@ import {
 } from "./db.js";
 import {
   esCasillaCantinaExacta,
+  esCasillaForja,
   esCasillaMercado,
   esCasillaTablonExacta,
   obtenerDestinoPortalActual,
@@ -1209,11 +1210,20 @@ export function pintarTodo() {
 
   const btnAcc = document.getElementById("btnAccionN1");
   if (btnAcc) {
-    const esCantinaElfito = esCasillaCantinaExacta(yo.zona, yo.x, yo.y);
-    const esMercadoAqui = !esCantinaElfito && esCasillaMercado(yo.zona, yo.x, yo.y);
-    const tieneTablon = !esCantinaElfito && !esMercadoAqui && esCasillaTablonExacta(yo.zona, yo.x, yo.y);
+    const esForjaAqui = esCasillaForja(yo.zona, yo.x, yo.y);
+    const esCantinaElfito = !esForjaAqui && esCasillaCantinaExacta(yo.zona, yo.x, yo.y);
+    const esMercadoAqui = !esForjaAqui && !esCantinaElfito && esCasillaMercado(yo.zona, yo.x, yo.y);
+    const tieneTablon = !esForjaAqui && !esCantinaElfito && !esMercadoAqui && esCasillaTablonExacta(yo.zona, yo.x, yo.y);
+    btnAcc.onclick = null;
     if (tActual === "portal") {
       btnAcc.textContent = "Atravesar portal";
+    } else if (esForjaAqui) {
+      btnAcc.textContent = "Forjar";
+      btnAcc.onclick = () => {
+        if (typeof window.abrirForjaModal === "function") {
+          window.abrirForjaModal();
+        }
+      };
     } else if (esCantinaElfito) {
       btnAcc.textContent = "Beber y Descansar";
     } else if (esMercadoAqui) {
