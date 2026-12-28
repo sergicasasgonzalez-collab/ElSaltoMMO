@@ -150,6 +150,22 @@ export const MAESTRIAS_DEF = {
     fases: [
       { nivel: 5, label: "Fase 1", bonusTxt: "Hitos de minería listos para ampliar" }
     ]
+  },
+  explorador: {
+    id: "explorador",
+    nombre: "Explorador",
+    rama: "Exploración",
+    tipoMaestria: "principal",
+    padre: null,
+    desbloqueo: "exploracion_zonas",
+    xpPorNivel: 5,
+    imagen: "",
+    acento: "#38bdf8",
+    descripcion: "Maestría principal de exploración. Explora 5 cuadrículas 20×20 diferentes para desbloquear el Mapa (Nivel 3). Futuras secundarias por bioma (Bosque, Dunas...) propagarán en cascada.",
+    fases: [
+      { nivel: 1, label: "Mapa (Nv.3)", bonusTxt: "Desbloquea el modal de Mapa (5 zonas 20×20)" },
+      { nivel: 2, label: "Fase 2", bonusTxt: "Hitos de cartografía listos para ampliar" }
+    ]
   }
 };
 
@@ -519,6 +535,45 @@ export function registrarRecoleccionMaestria(tipo = "general", cantidad = 1) {
   return registrarAccionMaestria("recolector", cantidad);
 }
 
+export function registrarExploracionZonaMaestria(zonaId, umbralZonas = 5) {
+  normalizarFichaJugador();
+  const yo = state.yo;
+  if (!yo) return { desbloqueadoMapa: false, totalZonas: 0, eventos: [] };
+
+  const id = String(zonaId || "").trim().toLowerCase();
+  if (!Array.isArray(yo.zonasExploradas)) yo.zonasExploradas = [];
+  let nuevaZona = false;
+  if (id && !yo.zonasExploradas.includes(id)) {
+    yo.zonasExploradas.push(id);
+    nuevaZona = true;
+  }
+
+  const totalZonas = yo.zonasExploradas.length;
+  const m = asegurarMaestriasJugador(yo);
+  let eventos = [];
+  let desbloqueadoMapa = Boolean(yo.mapaNivel3Desbloqueado);
+
+  if (totalZonas >= umbralZonas) {
+    const yaDesbl = Boolean(m.desbloqueadas.explorador) || (Number(m.contadores.explorador) || 0) > 0;
+    if (!yaDesbl) {
+      eventos = registrarAccionMaestria("explorador", 1);
+    }
+    m.desbloqueadas.explorador = true;
+    if (!yo.mapaNivel3Desbloqueado) {
+      yo.mapaNivel3Desbloqueado = true;
+      desbloqueadoMapa = true;
+      if (typeof window.refrescarBotonMapaNivel3 === "function") {
+        window.refrescarBotonMapaNivel3();
+      }
+    }
+  }
+
+  if (nuevaZona) {
+    refrescarBadgeMaestrias();
+  }
+  return { desbloqueadoMapa, totalZonas, eventos };
+}
+
 export function obtenerBonusCombateMaestria(yo, enemigo) {
   const m = asegurarMaestriasJugador(yo);
   const cont = (m && m.contadores) || {};
@@ -577,6 +632,7 @@ function obtenerGlifoMaestria(id) {
   if (id === "cazador_escarabajo_fuego") return "🪲";
   if (id === "cazador_escarabajo_chispa") return "⚡";
   if (id === "cazador_escorpion_voltio") return "🦂";
+  if (id === "explorador") return "🧭";
   return "🏹";
 }
 
@@ -1055,6 +1111,7 @@ if (typeof window !== "undefined") {
   window.registrarVictoriaMaestria = registrarVictoriaMaestria;
   window.registrarMisionForjaCompletada = registrarMisionForjaCompletada;
   window.registrarRecoleccionMaestria = registrarRecoleccionMaestria;
+  window.registrarExploracionZonaMaestria = registrarExploracionZonaMaestria;
   window.desbloquearMaestria = desbloquearMaestria;
   window.mostrarToastMaestria = mostrarToastMaestria;
   window.obtenerBonusCombateMaestria = obtenerBonusCombateMaestria;
