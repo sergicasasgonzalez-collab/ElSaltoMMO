@@ -5,6 +5,7 @@ import {
   normalizarMaestriasJugador,
   renderizarPanelMaestrias
 } from "./maestrias.js";
+import { ZONAS } from "./data.js";
 import { calcularVidaMaxima } from "./state.js";
 import {
   atributosPorDefecto,
@@ -372,6 +373,7 @@ export function salirMundo() {
 
 function registrarFuncionesGlobales() {
   window.__GAME_STATE__ = state;
+  window.ZONAS = ZONAS;
   Object.defineProperty(window, "yo", {
     configurable: true,
     get() {

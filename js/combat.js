@@ -52,6 +52,7 @@ export function tipoCasilla(zId, x, y) {
   if (z.portal && z.portal[0] === x && z.portal[1] === y) return "portal";
   if (z.portalNorte && z.portalNorte[0] === x && z.portalNorte[1] === y) return "portal";
   if (z.portalEste && z.portalEste[0] === x && z.portalEste[1] === y) return "portal";
+  if (z.portalSur && z.portalSur[0] === x && z.portalSur[1] === y) return "portal";
   if (zId === "villa" && x === 11 && y >= 1 && y <= 10) return "path";
   if (zId === "dunas" && x === 11 && y >= 10 && y <= 18) return "path";
   if (y === 10 && x >= 1 && x <= 18) return "path";
@@ -157,7 +158,7 @@ export function puedeMoverDeA(zId, ox, oy, dx, dy) {
 export function direccionSalidaPortal(zId, x, y) {
   const z = ZONAS[zId];
   if (y === 0 || (z && z.portalNorte && z.portalNorte[0] === x && z.portalNorte[1] === y && y <= 1)) return { dx: 0, dy: -1, borde: "norte" };
-  if (y === 19) return { dx: 0, dy: 1, borde: "sur" };
+  if (y === 19 || (z && z.portalSur && z.portalSur[0] === x && z.portalSur[1] === y)) return { dx: 0, dy: 1, borde: "sur" };
   if (x === 19 || (z && z.portal && z.portal[0] === x && z.portal[1] === y && x >= 18)) return { dx: 1, dy: 0, borde: "este" };
   if (x === 0 || (z && z.portal && z.portal[0] === x && z.portal[1] === y && x <= 1)) return { dx: -1, dy: 0, borde: "oeste" };
   return null;
@@ -215,6 +216,17 @@ export function obtenerDestinoPortalActual(zId, x, y) {
     };
   }
   if (zId === "bosque_este") {
+    if (z.portalSur && x === z.portalSur[0] && y === z.portalSur[1] && ZONAS.bosque_espeso) {
+      const destEspeso = ZONAS.bosque_espeso;
+      const pEspeso = Array.isArray(destEspeso.spawn) ? destEspeso.spawn : [10, 1];
+      return {
+        destinoZona: "bosque_espeso",
+        destX: pEspeso[0],
+        destY: pEspeso[1],
+        etiqueta: "Senda Sur hacia Bosque espeso",
+        mensajeLlegada: "Bajas por la senda sur y entras en el Bosque espeso (" + pEspeso[0] + ", " + pEspeso[1] + ")."
+      };
+    }
     const pBosque = (ZONAS.bosque && ZONAS.bosque.portalEste) || [19, 10];
     return {
       destinoZona: "bosque",
@@ -222,6 +234,18 @@ export function obtenerDestinoPortalActual(zId, x, y) {
       destY: pBosque[1],
       etiqueta: "Sendero Oeste hacia Bosque Susurrante",
       mensajeLlegada: "Cruzas de vuelta hacia el Bosque Susurrante (" + pBosque[0] + ", " + pBosque[1] + ")."
+    };
+  }
+  if (zId === "bosque_espeso") {
+    const pEsteSur = (ZONAS.bosque_este && ZONAS.bosque_este.portalSur) || [10, 19];
+    const destX = pEsteSur[0];
+    const destY = Math.max(0, pEsteSur[1] - 1);
+    return {
+      destinoZona: "bosque_este",
+      destX,
+      destY,
+      etiqueta: "Senda Norte hacia Claro del Este",
+      mensajeLlegada: "Subes de vuelta hacia Claro del Este (" + destX + ", " + destY + ")."
     };
   }
   if (zId === "dunas") {
