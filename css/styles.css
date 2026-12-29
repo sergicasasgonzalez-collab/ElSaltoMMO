@@ -610,8 +610,8 @@ button.main:hover { background: #fbbf24; }
   padding: 14px;
 }
 .summary-window {
-  width: min(540px, 92vw);
-  max-width: 540px;
+  width: min(270px, 92vw);
+  max-width: 270px;
   min-height: min(680px, 88vh);
   max-height: 92vh;
   overflow-y: auto;
@@ -885,8 +885,8 @@ button.main:hover { background: #fbbf24; }
 #combatSummaryModal .modal-card,
 #combatSummaryModal .mercado-window,
 .summary-window {
-  width: min(520px, 92vw) !important;
-  max-width: 520px !important;
+  width: min(270px, 92vw) !important;
+  max-width: 270px !important;
   min-height: min(720px, 90vh) !important;
   max-height: 92vh !important;
   margin: auto !important;
