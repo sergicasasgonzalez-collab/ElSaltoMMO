@@ -113,8 +113,10 @@ function construirCatalogoCriaturas() {
     arr.forEach((en) => {
       if (!en || !en.id) return;
       const idStr = String(en.id);
-      if (seenIds.has(idStr)) return;
-      seenIds.add(idStr);
+      const zonaKey = String(en.zona || zId);
+      const claveUnica = zonaKey + "::" + idStr;
+      if (seenIds.has(claveUnica)) return;
+      seenIds.add(claveUnica);
       const drops = Array.isArray(en.drops)
         ? en.drops.map(normalizarDropEntry).filter(Boolean)
         : (Array.isArray(en.dropsPosibles) ? en.dropsPosibles.map(normalizarDropEntry).filter(Boolean) : []);
@@ -142,8 +144,11 @@ function construirCatalogoCriaturas() {
   });
 
   state.CRIATURAS_CUSTOM.forEach((c) => {
-    if (!c || !c.id || seenIds.has(String(c.id))) return;
-    seenIds.add(String(c.id));
+    if (!c || !c.id) return;
+    const zonaKey = String(c.zona || "bosque");
+    const claveUnica = zonaKey + "::" + String(c.id);
+    if (seenIds.has(claveUnica)) return;
+    seenIds.add(claveUnica);
     const imgCombate = normalizarRutaEnemigo(c.imgCombate || c.img || c.imgFrameA || "");
     const imgHuir = normalizarRutaEnemigo(c.imgHuir || c.imgFrameB || "");
     lista.push({
@@ -266,18 +271,35 @@ function sincronizarDatalistImagenesEnemigos() {
     .join("");
 }
 
-export function clonarCriaturaComoPlantilla(idCriatura) {
+function buscarCriaturaEnCatalogo(idCriatura, zonaOpcional) {
   const cat = construirCatalogoCriaturas();
-  const base = cat.find((c) => c.id === idCriatura);
+  if (zonaOpcional) {
+    const exacta = cat.find((c) => c.id === idCriatura && c.zona === zonaOpcional);
+    if (exacta) return exacta;
+  }
+  return cat.find((c) => c.id === idCriatura) || null;
+}
+
+export function clonarCriaturaComoPlantilla(idCriatura, zonaOrigen) {
+  const base = buscarCriaturaEnCatalogo(idCriatura, zonaOrigen);
   if (!base) return;
+
+  const filtroZona = String(document.getElementById("filtroZonaCriaturasAdmin")?.value || "");
+  const zonaActualJugador = String(state.yo?.zona || "");
+  const zonaDestino =
+    (filtroZona && filtroZona !== "todas" && filtroZona !== base.zona)
+      ? filtroZona
+      : ((zonaActualJugador && zonaActualJugador !== base.zona && ZONAS[zonaActualJugador])
+          ? zonaActualJugador
+          : (base.zona || "bosque"));
 
   const setVal = (id, v) => {
     const el = document.getElementById(id);
     if (el) el.value = v;
   };
   setVal("criaturaEditId", "");
-  setVal("criaturaNombre", base.nombre + " (Variante)");
-  setVal("criaturaZona", base.zona || "bosque");
+  setVal("criaturaNombre", base.nombre);
+  setVal("criaturaZona", zonaDestino);
   setVal("criaturaElemento", base.elemento || "neutro");
   setVal("criaturaRango", base.rangoNivel || "Nv. 1-5");
   setVal("criaturaHp", base.hpBase || 40);
@@ -290,12 +312,14 @@ export function clonarCriaturaComoPlantilla(idCriatura) {
   setVal("criaturaImgHuir", base.imgHuir || "");
   renderizarFilasDropsDom(base.drops);
   actualizarPreviewImgsCriatura();
-  logMensajeLocal("Admin Criaturas", "Plantilla cargada desde <strong>" + escapeHtmlLocal(base.nombre) + "</strong>.");
+  logMensajeLocal(
+    "Admin Criaturas",
+    "Plantilla clonada desde <strong>" + escapeHtmlLocal(base.nombre) + "</strong> para <strong>" + escapeHtmlLocal(zonaDestino) + "</strong>. Pulsa «Guardar criatura» para confirmar."
+  );
 }
 
-export function cargarCriaturaParaEditar(idCriatura) {
-  const cat = construirCatalogoCriaturas();
-  const base = cat.find((c) => c.id === idCriatura);
+export function cargarCriaturaParaEditar(idCriatura, zonaOrigen) {
+  const base = buscarCriaturaEnCatalogo(idCriatura, zonaOrigen);
   if (!base) return;
 
   const setVal = (id, v) => {
@@ -349,7 +373,9 @@ export function guardarCriaturaCatalogoAdmin() {
     esCustom: true
   };
 
-  const idxCustom = state.CRIATURAS_CUSTOM.findIndex((c) => c && String(c.id) === id);
+  const idxCustom = state.CRIATURAS_CUSTOM.findIndex(
+    (c) => c && String(c.id) === id && String(c.zona || "bosque") === zona
+  );
   if (idxCustom >= 0) state.CRIATURAS_CUSTOM[idxCustom] = criatura;
   else state.CRIATURAS_CUSTOM.push(criatura);
 
@@ -483,8 +509,8 @@ export function renderizarCatalogoCriaturasAdmin() {
           '</div>' +
         '</div>' +
         '<div class="row" style="gap:4px;flex-shrink:0;">' +
-          '<button type="button" class="mini-btn" onclick="window.__adminCriaturas.clonar(\'' + escapeHtmlLocal(c.id) + '\')">Clonar</button>' +
-          '<button type="button" class="mini-btn main" onclick="window.__adminCriaturas.editar(\'' + escapeHtmlLocal(c.id) + '\')">Editar</button>' +
+          '<button type="button" class="mini-btn" onclick="window.__adminCriaturas.clonar(\'' + escapeHtmlLocal(c.id) + '\', \'' + escapeHtmlLocal(c.zona) + '\')">Clonar</button>' +
+          '<button type="button" class="mini-btn main" onclick="window.__adminCriaturas.editar(\'' + escapeHtmlLocal(c.id) + '\', \'' + escapeHtmlLocal(c.zona) + '\')">Editar</button>' +
         '</div>' +
       '</div>'
     );
