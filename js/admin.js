@@ -58,10 +58,37 @@ function normalizarRutaEnemigoAdmin(raw) {
   return limpio.startsWith("img/") ? limpio : "img/enemigos/" + limpio;
 }
 
+function asegurarCampoImgVencidoEditorClasico() {
+  if (typeof document === "undefined") return;
+  if (document.getElementById("inpEnemigoImgVencido")) return;
+  const refInp = document.getElementById("inpEnemigoImgHuir");
+  if (!refInp || !refInp.parentElement) return;
+
+  const wrap = document.createElement("div");
+  wrap.style.display = "flex";
+  wrap.style.alignItems = "center";
+  wrap.style.gap = "6px";
+  wrap.style.marginTop = "6px";
+  wrap.innerHTML =
+    '<input id="inpEnemigoImgVencido" type="text" list="dlImgEnemigos" placeholder="Img vencido (img/enemigos/lobo_vencido.png)" style="flex:1;min-width:180px;" />' +
+    '<img id="prevEnemigoImgVencido" alt="Vencido" class="hidden" style="width:36px;height:36px;object-fit:contain;border-radius:6px;border:1px solid #2c3e5e;background:#090d16;" />';
+
+  if (refInp.parentElement.nextSibling) {
+    refInp.parentElement.parentElement?.insertBefore(wrap, refInp.parentElement.nextSibling);
+  } else {
+    refInp.parentElement.appendChild(wrap);
+  }
+  const newInp = document.getElementById("inpEnemigoImgVencido");
+  if (newInp) {
+    newInp.addEventListener("input", actualizarPreviewEnemigoAdmin);
+  }
+}
+
 export function actualizarPreviewEnemigoAdmin() {
   const pares = [
     ["inpEnemigoImgCombate", "prevEnemigoImgCombate"],
-    ["inpEnemigoImgHuir", "prevEnemigoImgHuir"]
+    ["inpEnemigoImgHuir", "prevEnemigoImgHuir"],
+    ["inpEnemigoImgVencido", "prevEnemigoImgVencido"]
   ];
   pares.forEach(([inpId, imgId]) => {
     const inp = document.getElementById(inpId);
@@ -215,7 +242,7 @@ function tipoInternoABrocha(t) {
   if (t === "path") return "camino";
   if (t === "cantina") return "casa";
   if (t === "forja" || t === "herreria") return "forja";
-  if (t === "wall") return "muro";
+  if (t === "muro") return "muro";
   if (t === "portal") return "portal";
   if (t === "tree") return "bosque";
   if (t === "stone") return "piedra";
@@ -308,6 +335,7 @@ export function refrescarEditorCasillaActiva(forzar) {
   if (!state.esMasterActivo || !state.yo) return;
   asegurarControlCasaEntrable();
   asegurarControlTablonCasilla();
+  asegurarCampoImgVencidoEditorClasico();
   cargarCasillaActualEnEditor(state.yo.x, state.yo.y, Boolean(forzar));
 }
 
@@ -332,6 +360,7 @@ export function actualizarUiMaster() {
   if (autorizado && state.esMasterActivo && state.yo) {
     asegurarControlCasaEntrable();
     asegurarControlTablonCasilla();
+    asegurarCampoImgVencidoEditorClasico();
     montarPanelCatalogoAdmin();
     refrescarListaCatalogoAdmin();
     sincronizarCriaturasEnEstado();
@@ -357,6 +386,7 @@ export function toggleModoMaster() {
   if (state.esMasterActivo) {
     asegurarControlCasaEntrable();
     asegurarControlTablonCasilla();
+    asegurarCampoImgVencidoEditorClasico();
     montarPanelCatalogoAdmin();
     refrescarListaCatalogoAdmin();
     sincronizarCriaturasEnEstado();
@@ -645,6 +675,7 @@ export function actualizarListaEnemigosAdmin() {
 }
 
 export function cargarEnemigoEnEditor() {
+  asegurarCampoImgVencidoEditorClasico();
   const zEl = document.getElementById("selEnemigoZona");
   const sel = document.getElementById("selEnemigoExistente");
   if (!zEl || !sel) return;
@@ -662,6 +693,7 @@ export function cargarEnemigoEnEditor() {
     setValorInput("inpEnemigoResBonus", "2");
     setValorInput("inpEnemigoImgCombate", "");
     setValorInput("inpEnemigoImgHuir", "");
+    setValorInput("inpEnemigoImgVencido", "");
     actualizarPreviewEnemigoAdmin();
     return;
   }
@@ -680,10 +712,12 @@ export function cargarEnemigoEnEditor() {
   setValorInput("inpEnemigoResBonus", String((dMeta && dMeta.resistenciaBonus) || 2));
   setValorInput("inpEnemigoImgCombate", en.imgCombate || en.img || "");
   setValorInput("inpEnemigoImgHuir", en.imgHuir || "");
+  setValorInput("inpEnemigoImgVencido", en.imgVencido || en.imgDerrotado || "");
   actualizarPreviewEnemigoAdmin();
 }
 
 export function guardarEnemigoDesdeAdmin() {
+  asegurarCampoImgVencidoEditorClasico();
   const zId = (document.getElementById("selEnemigoZona") || {}).value || "bosque";
   const idSel = (document.getElementById("selEnemigoExistente") || {}).value || "__nuevo__";
   const nombre = ((document.getElementById("inpEnemigoNombre") || {}).value || "").trim();
@@ -697,6 +731,7 @@ export function guardarEnemigoDesdeAdmin() {
   const resBonus = Math.max(0, parseInt((document.getElementById("inpEnemigoResBonus") || {}).value, 10) || 0);
   const imgCombate = normalizarRutaEnemigoAdmin((document.getElementById("inpEnemigoImgCombate") || {}).value || "");
   const imgHuir = normalizarRutaEnemigoAdmin((document.getElementById("inpEnemigoImgHuir") || {}).value || "");
+  const imgVencido = normalizarRutaEnemigoAdmin((document.getElementById("inpEnemigoImgVencido") || {}).value || "");
 
   if (!nombre) {
     setMsgAdmin("Escribe un nombre para el enemigo.");
@@ -721,7 +756,8 @@ export function guardarEnemigoDesdeAdmin() {
     dropsPosibles: drop ? [drop] : ["Concha de escarabajo de fuego"],
     img: imgCombate,
     imgCombate,
-    imgHuir
+    imgHuir,
+    imgVencido
   };
 
   const idx = lista.findIndex((x) => x.id === idFinal);
@@ -741,7 +777,8 @@ export function guardarEnemigoDesdeAdmin() {
         xpBase,
         oroBase,
         imgCombate,
-        imgHuir
+        imgHuir,
+        imgVencido
       });
     }
   }
@@ -757,6 +794,7 @@ export function guardarEnemigoDesdeAdmin() {
 
   setValorInput("inpEnemigoImgCombate", imgCombate);
   setValorInput("inpEnemigoImgHuir", imgHuir);
+  setValorInput("inpEnemigoImgVencido", imgVencido);
   actualizarPreviewEnemigoAdmin();
 
   guardarEnemigosMundoDb();
