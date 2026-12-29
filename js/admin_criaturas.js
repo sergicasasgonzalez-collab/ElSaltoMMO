@@ -127,6 +127,7 @@ function construirCatalogoCriaturas() {
       imgCombate,
       imgHuir,
       imgVencido,
+      imgDerrotado: imgVencido,
       drops: Array.isArray(c.drops) ? c.drops.map(normalizarDropEntry).filter(Boolean) : [],
       esCustom: true
     });
@@ -147,7 +148,7 @@ function construirCatalogoCriaturas() {
         : (Array.isArray(en.dropsPosibles) ? en.dropsPosibles.map(normalizarDropEntry).filter(Boolean) : []);
       const imgCombate = normalizarRutaEnemigo(en.imgCombate || en.img || en.imgFrameA || customMatch?.imgCombate || customMatch?.img || "");
       const imgHuir = normalizarRutaEnemigo(en.imgHuir || en.imgFrameB || customMatch?.imgHuir || "");
-      const imgVencido = normalizarRutaEnemigo(en.imgVencido || en.imgDerrotado || customMatch?.imgVencido || "");
+      const imgVencido = normalizarRutaEnemigo(en.imgVencido || en.imgDerrotado || customMatch?.imgVencido || customMatch?.imgDerrotado || "");
       lista.push({
         id: idStr,
         nombre: en.nombre || idStr,
@@ -164,6 +165,7 @@ function construirCatalogoCriaturas() {
         imgCombate,
         imgHuir,
         imgVencido,
+        imgDerrotado: imgVencido,
         drops,
         esCustom: Boolean(customMatch)
       });
@@ -185,7 +187,7 @@ function registrarCriaturaEnZona(criatura) {
   const firstDrop = dropsPosibles[0] || "";
   const imgCombate = normalizarRutaEnemigo(criatura.imgCombate || criatura.img || prevEntry?.imgCombate || prevEntry?.img || "");
   const imgHuir = normalizarRutaEnemigo(criatura.imgHuir || prevEntry?.imgHuir || "");
-  const imgVencido = normalizarRutaEnemigo(criatura.imgVencido || prevEntry?.imgVencido || prevEntry?.imgDerrotado || "");
+  const imgVencido = normalizarRutaEnemigo(criatura.imgVencido || criatura.imgDerrotado || prevEntry?.imgVencido || prevEntry?.imgDerrotado || "");
   const entry = Object.assign({}, prevEntry || {}, {
     id: criatura.id,
     nombre: criatura.nombre,
@@ -270,14 +272,14 @@ function sincronizarDatalistImagenesEnemigos() {
   (state.CRIATURAS_CUSTOM || []).forEach((c) => {
     if (c?.imgCombate) rutas.add(normalizarRutaEnemigo(c.imgCombate));
     if (c?.imgHuir) rutas.add(normalizarRutaEnemigo(c.imgHuir));
-    if (c?.imgVencido) rutas.add(normalizarRutaEnemigo(c.imgVencido));
+    if (c?.imgVencido || c?.imgDerrotado) rutas.add(normalizarRutaEnemigo(c.imgVencido || c.imgDerrotado));
   });
   Object.values(state.ENEMIGOS_POR_ZONA || {}).forEach((arr) => {
     if (!Array.isArray(arr)) return;
     arr.forEach((en) => {
       if (en?.imgCombate) rutas.add(normalizarRutaEnemigo(en.imgCombate));
       if (en?.imgHuir) rutas.add(normalizarRutaEnemigo(en.imgHuir));
-      if (en?.imgVencido) rutas.add(normalizarRutaEnemigo(en.imgVencido));
+      if (en?.imgVencido || en?.imgDerrotado) rutas.add(normalizarRutaEnemigo(en.imgVencido || en.imgDerrotado));
     });
   });
   dl.innerHTML = Array.from(rutas)
@@ -301,6 +303,7 @@ function sincronizarCombateActivoConCriatura(criatura) {
     state?.combate,
     state?.combateActual,
     state?.enemigoActivo,
+    state?.estadoCombate,
     window.combateActual,
     window.enemigoActivo
   ].filter((obj) => obj && typeof obj === "object");
@@ -310,11 +313,12 @@ function sincronizarCombateActivoConCriatura(criatura) {
     const mismoId = en.id && String(en.id) === String(criatura.id);
     const mismoNombre = en.nombre && String(en.nombre).toLowerCase() === String(criatura.nombre).toLowerCase();
     if (!mismoId && !mismoNombre) return;
+    const venc = criatura.imgVencido || criatura.imgDerrotado || en.imgVencido || en.imgDerrotado || "";
     en.img = criatura.imgCombate || en.img || "";
     en.imgCombate = criatura.imgCombate || en.imgCombate || "";
     en.imgHuir = criatura.imgHuir || en.imgHuir || "";
-    en.imgVencido = criatura.imgVencido || en.imgVencido || "";
-    en.imgDerrotado = criatura.imgVencido || en.imgDerrotado || "";
+    en.imgVencido = venc;
+    en.imgDerrotado = venc;
     en.imgFrameA = criatura.imgCombate || en.imgFrameA || "";
     en.imgFrameB = criatura.imgHuir || en.imgHuir || "";
   });
@@ -357,7 +361,7 @@ export function clonarCriaturaComoPlantilla(idCriatura, zonaOrigen) {
   setVal("criaturaSvg", base.svgArte || "👾");
   setVal("criaturaImgCombate", base.imgCombate || "");
   setVal("criaturaImgHuir", base.imgHuir || "");
-  setVal("criaturaImgVencido", base.imgVencido || "");
+  setVal("criaturaImgVencido", base.imgVencido || base.imgDerrotado || "");
   renderizarFilasDropsDom(base.drops);
   actualizarPreviewImgsCriatura();
   logMensajeLocal(
@@ -387,7 +391,7 @@ export function cargarCriaturaParaEditar(idCriatura, zonaOrigen) {
   setVal("criaturaSvg", base.svgArte || "👾");
   setVal("criaturaImgCombate", base.imgCombate || "");
   setVal("criaturaImgHuir", base.imgHuir || "");
-  setVal("criaturaImgVencido", base.imgVencido || "");
+  setVal("criaturaImgVencido", base.imgVencido || base.imgDerrotado || "");
   renderizarFilasDropsDom(base.drops);
   actualizarPreviewImgsCriatura();
 }
@@ -403,7 +407,7 @@ export function guardarCriaturaCatalogoAdmin() {
 
   const prevCustom = state.CRIATURAS_CUSTOM.find(
     (c) => c && String(c.id) === id && String(c.zona || "bosque") === zona
-  ) || null;
+  ) || state.CRIATURAS_CUSTOM.find((c) => c && String(c.id) === id) || null;
   const prevZonaEntry = Array.isArray(state.ENEMIGOS_POR_ZONA[zona])
     ? (state.ENEMIGOS_POR_ZONA[zona].find((e) => e && String(e.id) === id) || null)
     : null;

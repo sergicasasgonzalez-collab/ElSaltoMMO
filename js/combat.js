@@ -121,7 +121,6 @@ export function puedeMoverDeA(zId, ox, oy, dx, dy) {
     return { ok: false, motivo: etiqueta + " bloquea el paso: rodea este obstáculo natural." };
   }
 
-
   if (tipoDestino === "cantina") {
     const puertaDest = puertaDeCasa(zId, dx, dy);
     const vDest = vectorPuerta(puertaDest);
@@ -155,7 +154,7 @@ export function direccionSalidaPortal(zId, x, y) {
 }
 
 export function rumboEntradaDesdePortal(zId, x, y, destinoZona) {
-  if (zId === "bosque_espeso" && y <= 1) return 2; // mirar al sur al entrar desde bosque_este
+  if (zId === "bosque_espeso" && y <= 1) return 2;
   if (y === 0) return 2;
   if (x === 19) return 3;
   if (y === 19) return 0;
@@ -361,7 +360,6 @@ export function esCasillaInterior(zId, x, y, tipoConcreto) {
   return false;
 }
 
-
 export function esCasillaForja(zId, x, y) {
   const nx = Number(x);
   const ny = Number(y);
@@ -371,14 +369,6 @@ export function esCasillaForja(zId, x, y) {
   if (ed && (ed.tipo === "forja" || ed.tipo === "herreria")) return true;
   const tit = ((ed && ed.titulo) || (punt && punt.titulo) || "").toLowerCase();
   return tit.includes("forja") || tit.includes("herrería") || tit.includes("herreria");
-}
-
-function intentarAbrirForjaSiProcede() {
-  if (typeof window !== "undefined" && typeof window.abrirForjaModal === "function") {
-    window.abrirForjaModal();
-    return true;
-  }
-  return false;
 }
 
 export function esCasillaCantinaExacta(zId, x, y) {
@@ -588,7 +578,8 @@ export function elegirEnemigoParaZona(zId) {
     svgArte: plantilla.svgArte || "👾",
     imgCombate: plantilla.imgCombate || plantilla.imgFrameA || plantilla.imagenCombate || "",
     imgHuir: plantilla.imgHuir || plantilla.imgFrameB || plantilla.imagenHuir || "",
-    imgVencido: plantilla.imgVencido || plantilla.imgDerrotado || ""
+    imgVencido: plantilla.imgVencido || plantilla.imgDerrotado || "",
+    imgDerrotado: plantilla.imgDerrotado || plantilla.imgVencido || ""
   };
 }
 
@@ -624,7 +615,6 @@ export function toggleSubpanelCombate(nombrePanel) {
     el.classList.add("hidden");
   }
 }
-
 
 let _combatAnimTimer = null;
 let _combatAnimFrameIdx = 0;
@@ -899,8 +889,8 @@ function asegurarEstructuraResumenCombate(modal) {
   modal.innerHTML =
     '<div class="combat-window">' +
       '<div class="row" style="gap:12px;align-items:center;border-bottom:1px solid #2c3e5e;padding-bottom:10px;margin-bottom:10px;">' +
-        '<div style="width:92px;height:92px;border-radius:10px;border:1px solid #33486b;background:#090d16;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">' +
-          '<img id="summaryEnemyImg" alt="Enemigo vencido" class="hidden" style="width:100%;height:100%;object-fit:contain;display:block;opacity:0.92;filter:grayscale(0.22);" />' +
+        '<div class="summary-enemy-stage" style="width:120px;height:120px;min-height:120px;padding:6px;margin:0;flex-shrink:0;">' +
+          '<img id="summaryEnemyImg" alt="Enemigo vencido" class="hidden" style="object-fit:contain;opacity:0.95;" />' +
           '<span id="summaryEnemyFallback" style="font-size:44px;line-height:1;">👾</span>' +
         '</div>' +
         '<div style="min-width:0;flex:1;">' +
@@ -1006,7 +996,21 @@ export function abrirResumenCombate(datos) {
 
   const imgEl = document.getElementById("summaryEnemyImg");
   const fbEl = document.getElementById("summaryEnemyFallback");
-  const srcVencido = String(datos.imgVencido || datos.imgCombate || "").trim();
+  let srcVencido = String(datos.imgVencido || datos.imgDerrotado || "").trim();
+  if (!srcVencido && (datos.enemigoId || datos.enemigoNombre)) {
+    const idBuscado = String(datos.enemigoId || "");
+    const nomBuscado = String(datos.enemigoNombre || "").toLowerCase();
+    const customMatch = Array.isArray(state.CRIATURAS_CUSTOM)
+      ? state.CRIATURAS_CUSTOM.find((c) => c && ((idBuscado && String(c.id) === idBuscado) || (nomBuscado && String(c.nombre || "").toLowerCase() === nomBuscado)))
+      : null;
+    const zonaEntries = Object.values(state.ENEMIGOS_POR_ZONA || {}).flat().filter(Boolean);
+    const zonaMatch = zonaEntries.find((e) => (idBuscado && String(e.id) === idBuscado) || (nomBuscado && String(e.nombre || "").toLowerCase() === nomBuscado));
+    srcVencido = String(
+      customMatch?.imgVencido || customMatch?.imgDerrotado ||
+      zonaMatch?.imgVencido || zonaMatch?.imgDerrotado ||
+      datos.imgCombate || ""
+    ).trim();
+  }
   if (imgEl && fbEl) {
     if (srcVencido) {
       fbEl.classList.add("hidden");
@@ -1103,6 +1107,7 @@ export function finalizarVictoriaCombate() {
   }
 
   const datosResumen = {
+    enemigoId: en.id || "",
     enemigoNombre: en.nombre,
     elemento: en.elemento,
     zonaNombre: ZONAS[zId] ? ZONAS[zId].nombre : zId,
@@ -1114,8 +1119,9 @@ export function finalizarVictoriaCombate() {
     dropsObjetos,
     equipoConseguido,
     svgArte: en.svgArte || "👾",
-    imgCombate: en.imgCombate || "",
-    imgVencido: en.imgVencido || ""
+    imgCombate: en.imgCombate || en.img || "",
+    imgVencido: en.imgVencido || en.imgDerrotado || "",
+    imgDerrotado: en.imgDerrotado || en.imgVencido || ""
   };
 
   cerrarVentanaCombate();

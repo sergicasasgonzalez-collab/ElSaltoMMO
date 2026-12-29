@@ -757,7 +757,8 @@ export function guardarEnemigoDesdeAdmin() {
     img: imgCombate,
     imgCombate,
     imgHuir,
-    imgVencido
+    imgVencido,
+    imgDerrotado: imgVencido
   };
 
   const idx = lista.findIndex((x) => x.id === idFinal);
@@ -776,9 +777,11 @@ export function guardarEnemigoDesdeAdmin() {
         atkBase: ataqueBase,
         xpBase,
         oroBase,
+        img: imgCombate,
         imgCombate,
         imgHuir,
-        imgVencido
+        imgVencido,
+        imgDerrotado: imgVencido
       });
     }
   }
