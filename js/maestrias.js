@@ -169,8 +169,6 @@ export const MAESTRIAS_DEF = {
   }
 };
 
-// Sobrescrituras en memoria / runtime para asignar imágenes personalizadas
-// por maestría sin tocar MAESTRIAS_DEF (ej. desde admin o consola).
 export const IMAGENES_MAESTRIAS = {};
 
 export function establecerImagenMaestria(clave, src) {
@@ -546,7 +544,6 @@ export function registrarVictoriaMaestria(enemigo) {
   if (!enemigo) return [];
   const eventos = [];
 
-  // 1. Buscar maestrías específicas (secundarias) que hagan match con el enemigo
   const especificas = Object.values(MAESTRIAS_DEF).filter(
     (def) => typeof def.matchEnemigo === "function" && def.matchEnemigo(enemigo)
   );
@@ -556,7 +553,6 @@ export function registrarVictoriaMaestria(enemigo) {
       eventos.push(...registrarAccionMaestria(def.id, 1));
     });
   } else {
-    // 2. Si no hay secundaria específica, suma directo a Cazador (principal)
     eventos.push(...registrarAccionMaestria("cazador", 1));
   }
   return eventos;
@@ -645,7 +641,6 @@ export function obtenerBonusCombateMaestria(yo, enemigo) {
   let multExtra = 0;
   const fuentes = [];
 
-  // Bonus general de Cazador
   const defCazador = MAESTRIAS_DEF.cazador;
   if (defCazador) {
     const nv = calcularNivelMaestria(cont.cazador || 0, defCazador.xpPorNivel, desbl.cazador).nivel;
@@ -656,7 +651,6 @@ export function obtenerBonusCombateMaestria(yo, enemigo) {
     }
   }
 
-  // Bonus específico por enemigo (ej. Escarabajo de Fuego, Escarabajo de Chispa, Escorpión de Voltio)
   Object.values(MAESTRIAS_DEF).forEach((def) => {
     if (typeof def.matchEnemigo !== "function" || !def.matchEnemigo(enemigo)) return;
     const nv = calcularNivelMaestria(cont[def.id] || 0, def.xpPorNivel, desbl[def.id]).nivel;
@@ -723,7 +717,6 @@ function renderMedallaMaestriaHtml(def, nivel, compacta = false) {
 }
 
 let _ramaActivaModal = "Todas";
-
 let _maestriaDetalleId = null;
 
 export function cerrarDetalleMaestriaModal() {
@@ -816,6 +809,11 @@ export function pintarDetalleMaestriaModal() {
       ? "Sin desbloquear (Nivel 0) · Completa su hito inicial"
       : ("Progreso nivel: " + prog.enNivel + " / " + prog.paso));
 
+  const pctDet = progExpDet ? progExpDet.pct : prog.pct;
+  const colorDet = progExpDet
+    ? (progExpDet.completado ? "#34d399" : (def.acento || "#38bdf8"))
+    : (def.acento || "#f59e0b");
+
   const tituloEl = document.getElementById("maestriaDetalleTitulo");
   const subEl = document.getElementById("maestriaDetalleSub");
   const contEl = document.getElementById("maestriaDetalleContenido");
@@ -834,8 +832,8 @@ export function pintarDetalleMaestriaModal() {
           <div class="muted" style="font-size:12px;margin-top:8px;">${def.descripcion}</div>
         </div>
       </div>
-      <div class="xp-track" style="height:8px;margin:8px 0;">
-        <div class="xp-fill" style="width:${prog.pct}%;height:100%;"></div>
+      <div class="xp-track" style="height:8px;margin:8px 0;background:rgba(15,23,42,0.9);border-radius:999px;overflow:hidden;">
+        <div class="xp-fill" style="width:${pctDet}%;height:100%;background:${escaparAttr(colorDet)};"></div>
       </div>
       <div class="row" style="justify-content:space-between;font-size:12px;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
         <span class="muted">${estadoTxt}</span>
@@ -938,6 +936,21 @@ function asegurarModalMaestrias() {
           font-size: 12px;
           font-weight: 700;
           color: #e2e8f0;
+        }
+        #maestriasModal .maestria-ficha-bar-wrap {
+          width: 100%;
+          height: 6px;
+          border-radius: 999px;
+          background: rgba(15, 23, 42, 0.9);
+          border: 1px solid rgba(148, 163, 184, 0.25);
+          overflow: hidden;
+          display: block;
+        }
+        #maestriasModal .maestria-ficha-bar-fill {
+          height: 100%;
+          border-radius: 999px;
+          transition: width 220ms ease;
+          display: block;
         }
         #maestriasModal .maestria-ficha.bloqueada .maestria-ficha-nivel {
           color: #94a3b8;
@@ -1105,6 +1118,11 @@ export function pintarMaestriasModal() {
       prog.bloqueada ? "bloqueada" : ""
     ].filter(Boolean).join(" ");
 
+    const pctBarra = progExp ? progExp.pct : prog.pct;
+    const colorBarra = progExp
+      ? (progExp.completado ? "#34d399" : (def.acento || "#38bdf8"))
+      : (def.acento || "#f59e0b");
+
     const extraSub = progExp
       ? `<div class="muted" style="font-size:11px;font-weight:700;color:${progExp.completado ? '#34d399' : '#38bdf8'};">${progExp.texto} zonas</div>`
       : "";
@@ -1114,6 +1132,9 @@ export function pintarMaestriasModal() {
         <div class="maestria-ficha-titulo">${def.nombre}</div>
         ${renderMedallaMaestriaHtml(def, prog.nivel, true)}
         ${extraSub}
+        <div class="maestria-ficha-bar-wrap" style="width:100%;height:6px;border-radius:999px;background:rgba(15,23,42,0.9);border:1px solid rgba(148,163,184,0.25);overflow:hidden;" aria-hidden="true">
+          <div class="maestria-ficha-bar-fill" style="width:${pctBarra}%;height:100%;background:${escaparAttr(colorBarra)};border-radius:999px;"></div>
+        </div>
         <div class="maestria-ficha-nivel">Nivel ${prog.nivel}</div>
       </div>
     `;
