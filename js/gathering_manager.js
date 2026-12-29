@@ -62,6 +62,17 @@
   let accionActiva = false;
   let modalCreado = false;
 
+  function notificarRecoleccionMaestria(tipo, cantidad = 1) {
+    const fn = window.registrarRecoleccionMaestria;
+    if (typeof fn === "function") {
+      try {
+        return fn(tipo, cantidad);
+      } catch (e) {}
+    }
+    return [];
+  }
+
+
   function setVisible(el, visible) {
     if (!el) return;
     el.classList.toggle("hidden", !visible);
@@ -424,6 +435,7 @@
         const unidades = Math.floor(Math.random() * 3) + 1;
         anadirRecursoAMochila(yoActual, "Madera", unidades, 2, 1);
         taladosEnMapaActual.add(claveCasilla(yoActual));
+        notificarRecoleccionMaestria("tala", 1);
         if (typeof window.logMensaje === "function") {
           window.logMensaje("Sistema", `Has talado el árbol y obtenido <strong>${unidades}</strong> de <strong>Madera</strong>.`);
         }
@@ -471,6 +483,7 @@
         const kg = min + Math.floor(Math.random() * (max - min + 1)); // 1 a 3 kg
         anadirRecursoAMochila(yoActual, item, kg, 3, pesoKg);
         cooldownMenas.set(objetivo.clave, Date.now() + cooldownMs);
+        notificarRecoleccionMaestria("mineria", 1);
         if (typeof window.logMensaje === "function") {
           window.logMensaje(
             "Minería",
