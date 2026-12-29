@@ -43,6 +43,7 @@ export const ZONAS = {
   villa: {
     nombre: "Villa Robledal",
     continente: "Solaria",
+    region: "villa",
     segura: true,
     spawn: [10, 10],
     cantina: [12, 8],
@@ -54,6 +55,7 @@ export const ZONAS = {
   bosque: {
     nombre: "Bosque Susurrante",
     continente: "Solaria",
+    region: "bosque",
     segura: false,
     spawn: [1, 10],
     portal: [0, 10],
@@ -63,6 +65,8 @@ export const ZONAS = {
   bosque_este: {
     nombre: "Claro del Este",
     continente: "Solaria",
+    region: "bosque",
+    heredaEnemigosDe: "bosque",
     segura: false,
     spawn: [0, 10],
     portal: [0, 10],
@@ -71,6 +75,7 @@ export const ZONAS = {
   dunas: {
     nombre: "Dunas del Espejismo",
     continente: "Levante",
+    region: "dunas",
     segura: false,
     spawn: [11, 18],
     portal: [11, 19],

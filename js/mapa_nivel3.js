@@ -4,15 +4,71 @@
 
   const UMBRAL_ZONAS_MAPA = 5;
 
-  // Macrocuadrícula base de cuadrículas 20x20 (ampliable al añadir nuevas zonas)
-  const MACRO_ZONES = [
-    { id: "villa", nombre: "Villa Robledal", bioma: "villa", x: 1, y: 1 },
-    { id: "bosque", nombre: "Bosque", bioma: "bosque", x: 0, y: 1 },
-    { id: "bosque_este", nombre: "Claro del Este", bioma: "bosque", x: 0, y: 2 },
-    { id: "dunas", nombre: "Dunas", bioma: "dunas", x: 2, y: 1 },
-    { id: "frontera_norte", nombre: "Frontera Norte", bioma: "bosque", x: 1, y: 0 },
-    { id: "ruinas_sur", nombre: "Ruinas Sur", bioma: "dunas", x: 1, y: 2 }
-  ];
+  // Posiciones opcionales en la macrocuadrícula (fuente principal: window.ZONAS)
+  const POSICIONES_MACRO = {
+    frontera_norte: { x: 1, y: 0, region: "bosque" },
+    bosque: { x: 0, y: 1, region: "bosque" },
+    villa: { x: 1, y: 1, region: "villa" },
+    dunas: { x: 2, y: 1, region: "dunas" },
+    bosque_este: { x: 1, y: 2, region: "bosque" },
+    ruinas_sur: { x: 2, y: 2, region: "dunas" }
+  };
+
+  function getZonasData() {
+    const st = getState();
+    return (window.ZONAS && typeof window.ZONAS === "object")
+      ? window.ZONAS
+      : ((st && st.ZONAS && typeof st.ZONAS === "object") ? st.ZONAS : {});
+  }
+
+  function inferirRegion(id, zObj) {
+    if (zObj && (zObj.region || zObj.padre || zObj.bioma)) {
+      return String(zObj.region || zObj.padre || zObj.bioma).trim().toLowerCase();
+    }
+    if (POSICIONES_MACRO[id] && POSICIONES_MACRO[id].region) {
+      return POSICIONES_MACRO[id].region;
+    }
+    if (id.startsWith("bosque")) return "bosque";
+    if (id.startsWith("duna") || id.startsWith("ruina")) return "dunas";
+    if (id.startsWith("villa")) return "villa";
+    return id || "zona";
+  }
+
+  function construirMacroZonas(exploradasSet) {
+    const zonasData = getZonasData();
+    const ids = new Set([
+      ...Object.keys(zonasData),
+      ...Object.keys(POSICIONES_MACRO),
+      ...Array.from(exploradasSet || [])
+    ]);
+
+    let extraIdx = 0;
+    return Array.from(ids)
+      .filter(Boolean)
+      .map((id) => {
+        const zObj = zonasData[id] || {};
+        const pos = POSICIONES_MACRO[id] || {
+          x: extraIdx % 3,
+          y: 3 + Math.floor(extraIdx / 3)
+        };
+        if (!POSICIONES_MACRO[id]) extraIdx += 1;
+
+        const region = inferirRegion(id, zObj);
+        const nombreRegion = (zonasData[region] && zonasData[region].nombre)
+          ? zonasData[region].nombre
+          : (region === "bosque" ? "Bosque Susurrante" : (region === "dunas" ? "Dunas" : region));
+
+        return {
+          id,
+          nombre: zObj.nombre || id,
+          region,
+          nombreRegion,
+          x: pos.x,
+          y: pos.y
+        };
+      })
+      .sort((a, b) => (a.y - b.y) || (a.x - b.x) || a.id.localeCompare(b.id));
+  }
 
   function getState() {
     return window.state || window.__GAME_STATE__ || null;
@@ -132,6 +188,12 @@
       .macro-sector.descubierta .macro-sector-mini span {
         background: rgba(52, 211, 153, 0.55);
       }
+      .macro-sector.region-bosque.descubierta {
+        border-color: rgba(52, 211, 153, 0.55);
+      }
+      .macro-sector.region-dunas.descubierta {
+        border-color: rgba(251, 191, 36, 0.55);
+      }
       .macro-sector-meta {
         font-size: 11px;
         color: #94a3b8;
@@ -186,11 +248,7 @@
     const grid = document.getElementById("mapaNivel3Grid");
     if (!grid) return;
 
-    const extras = Array.from(exploradas)
-      .filter((id) => !MACRO_ZONES.some((m) => m.id === id))
-      .map((id, i) => ({ id, nombre: id, bioma: "zona", x: i % 3, y: 3 + Math.floor(i / 3) }));
-
-    const todas = [...MACRO_ZONES, ...extras].sort((a, b) => (a.y - b.y) || (a.x - b.x));
+    const todas = construirMacroZonas(exploradas);
 
     grid.innerHTML = todas.map((z) => {
       const desc = exploradas.has(z.id);
@@ -198,19 +256,23 @@
       const cls = [
         "macro-sector",
         desc ? "descubierta" : "bloqueada",
-        esActual ? "actual" : ""
+        esActual ? "actual" : "",
+        "region-" + z.region
       ].join(" ");
       const titulo = desc ? z.nombre : "Zona sin explorar";
       const badge = esActual ? "AQUÍ" : (desc ? "20×20" : "🔒");
       const miniCells = Array.from({ length: 8 }, () => "<span></span>").join("");
+      const metaTxt = desc
+        ? (z.region !== z.id ? `Región: ${z.nombreRegion}` : `Bioma: ${z.region}`)
+        : "Bloqueada";
       return `
-        <div class="${cls}" title="${desc ? z.nombre : "Explora esta cuadrícula 20×20 para revelarla"}">
+        <div class="${cls}" title="${desc ? `${z.nombre} (${metaTxt})` : "Explora esta cuadrícula 20×20 para revelarla"}">
           <div class="macro-sector-head">
             <span>${titulo}</span>
             <span class="pill" style="font-size:10px;padding:1px 6px;">${badge}</span>
           </div>
           <div class="macro-sector-mini">${miniCells}</div>
-          <div class="macro-sector-meta">${desc ? ("Bioma: " + z.bioma) : "Bloqueada"}</div>
+          <div class="macro-sector-meta">${metaTxt}</div>
         </div>
       `;
     }).join("");
