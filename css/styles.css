@@ -880,23 +880,84 @@ button.main:hover { background: #fbbf24; }
 }
 
 
-/* Parche final para #summaryEnemyImg: gana al style en línea y mantiene proporción sin pisar cabecera */
-#summaryEnemyImg {
+/* Ajuste final del resumen de combate: más estrecho, más alto y con imagen grande sin solapes */
+#combatSummaryModal .summary-window,
+#combatSummaryModal .modal-card,
+#combatSummaryModal .mercado-window,
+.summary-window {
+  width: min(520px, 92vw) !important;
+  max-width: 520px !important;
+  min-height: min(720px, 90vh) !important;
+  max-height: 92vh !important;
+  margin: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+}
+
+#combatSummaryModal .summary-header,
+.summary-header {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  position: relative !important;
+  z-index: 2 !important;
+}
+
+#combatSummaryModal .summary-enemy-stage,
+#combatSummaryModal .resumen-enemigo-stage,
+.summary-enemy-stage,
+.resumen-enemigo-stage {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 1 1 auto !important;
+  min-height: 300px !important;
+  width: 100% !important;
+  padding: 14px !important;
+  overflow: hidden !important;
+  position: relative !important;
+  z-index: 1 !important;
+}
+
+#summaryEnemyImg,
+#combatSummaryModal img {
   width: auto !important;
   height: auto !important;
-  max-width: min(100%, 440px) !important;
-  max-height: min(50vh, 380px) !important;
   min-width: 220px !important;
+  max-width: min(100%, 440px) !important;
+  max-height: min(46vh, 360px) !important;
   object-fit: contain !important;
   display: block !important;
   margin: 0 auto !important;
   position: relative !important;
   z-index: 1 !important;
 }
+
+#combatSummaryModal .summary-grid,
+#combatSummaryModal .summary-list,
+#combatSummaryModal .modal-footer,
+#combatSummaryModal .acciones {
+  position: relative !important;
+  z-index: 2 !important;
+}
+
 @media (max-width: 680px) {
-  #summaryEnemyImg {
+  #combatSummaryModal .summary-window,
+  #combatSummaryModal .modal-card,
+  #combatSummaryModal .mercado-window,
+  .summary-window {
+    width: min(94vw, 460px) !important;
+    max-width: 460px !important;
+    min-height: min(620px, 88vh) !important;
+  }
+  #summaryEnemyImg,
+  #combatSummaryModal img {
+    min-width: 160px !important;
     max-width: min(100%, 340px) !important;
-    max-height: 290px !important;
-    min-width: 170px !important;
+    max-height: 270px !important;
   }
 }
