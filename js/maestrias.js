@@ -213,8 +213,12 @@ function asegurarMaestriasJugador(yo) {
 
 export function obtenerProgresoExplorador(yo, umbralZonas = 5) {
   const zonas = Array.isArray(yo?.zonasExploradas) ? yo.zonasExploradas : [];
-  const unicas = Array.from(new Set(zonas.map((z) => String(z || "").trim().toLowerCase()).filter(Boolean)));
-  const total = unicas.length;
+  const unicas = new Set(
+    zonas.map((z) => String(z || "").trim().toLowerCase()).filter(Boolean)
+  );
+  // Política acordada: la villa cuenta de base (1/5) al empezar
+  unicas.add("villa");
+  const total = unicas.size;
   const meta = Math.max(1, Number(umbralZonas) || 5);
   return {
     total,
