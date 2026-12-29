@@ -26,6 +26,7 @@ import {
   detenerBuclePresencia,
   esPayloadMasReciente,
   guardarConfigDb,
+  guardarEnemigosMundoDb,
   guardarPartida,
   hashPassSimple,
   iniciarBucleChat,
@@ -66,6 +67,8 @@ import {
   reclamarRecompensaMision
 } from "./quests.js";
 import {
+  actualizarListaEnemigosAdmin,
+  actualizarPreviewEnemigoAdmin,
   adminEditarCoordenadasDirecto,
   adminSaltarACoordenadas,
   aplicarBrochaCasilla,
@@ -449,9 +452,12 @@ function registrarFuncionesGlobales() {
     exportarEdicionesMapa,
     importarJsonMapaANube,
     limpiarEdicionesZonaActual,
+    actualizarListaEnemigosAdmin,
+    actualizarPreviewEnemigoAdmin,
     cargarEnemigoEnEditor,
     guardarEnemigoDesdeAdmin,
     eliminarEnemigoDesdeAdmin,
+    guardarEnemigosMundoDb,
     limpiarCuentasExceptoAdmin,
     moderarCurarFull,
     moderarDarOro,
