@@ -174,7 +174,7 @@ const nombresDefecto = {
     st.id = "mapaNivel3Style";
     st.textContent = `
       #mapaNivel3Modal .mapa-card {
-        width: min(860px, 95vw);
+        width: min(1040px, 96vw);
         max-width: 95vw;
         display: flex;
         flex-direction: column;
@@ -182,7 +182,7 @@ const nombresDefecto = {
       }
       #mapaNivel3Grid {
         display: grid;
-        grid-template-columns: repeat(var(--macro-cols, 8), minmax(76px, 1fr));
+        grid-template-columns: repeat(var(--macro-cols, 8), minmax(118px, 1fr));
         gap: 6px;
         padding: 8px;
         border-radius: 12px;
@@ -193,15 +193,12 @@ const nombresDefecto = {
       }
       .macro-sector {
         aspect-ratio: 1 / 1;
-        min-height: 0;
-        padding: 6px;
-        border-radius: 7px;
+        min-height: 112px;
+        padding: 0;
+        border-radius: 8px;
         border: 1px solid #33486b;
         background: rgba(15, 23, 42, 0.85);
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        gap: 3px;
+        display: block;
         position: relative;
         overflow: hidden;
       }
@@ -221,13 +218,19 @@ const nombresDefecto = {
         box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28);
       }
       .macro-sector-head {
+        position: relative;
+        z-index: 2;
         display: flex;
         justify-content: space-between;
         align-items: flex-start;
-        gap: 3px;
-        font-size: 9.5px;
+        gap: 4px;
+        padding: 5px 6px;
+        font-size: 10px;
         line-height: 1.15;
         font-weight: 700;
+        color: #f8fafc;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+        background: linear-gradient(to bottom, rgba(7, 11, 19, 0.78), rgba(7, 11, 19, 0));
       }
       .macro-sector-head .pill {
         font-size: 8px !important;
@@ -255,17 +258,26 @@ const nombresDefecto = {
         border-color: rgba(251, 191, 36, 0.55);
       }
       .macro-sector-canvas {
+        position: absolute;
+        inset: 0;
         width: 100%;
-        flex: 1 1 auto;
-        min-height: 36px;
-        border-radius: 4px;
+        height: 100%;
+        display: block;
         image-rendering: pixelated;
-        border: 1px solid rgba(148, 163, 184, 0.25);
+        z-index: 1;
       }
       .macro-sector-meta {
-        font-size: 8.5px;
-        line-height: 1.1;
-        color: #94a3b8;
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 2;
+        padding: 4px 6px;
+        font-size: 9px;
+        line-height: 1.15;
+        color: #e2e8f0;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+        background: linear-gradient(to top, rgba(7, 11, 19, 0.85), rgba(7, 11, 19, 0));
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -367,28 +379,43 @@ const nombresDefecto = {
       baseCanvas.height = size * scale;
       const bctx = baseCanvas.getContext("2d");
 
-      // Fondo por bioma
+      // Fondo por bioma con mayor contraste para lectura rápida
       bctx.fillStyle = region === "dunas"
-        ? "#5c4a26"
-        : (region === "villa" ? "#26362b" : "#1b3a2b");
+        ? "#8a682c"
+        : (region === "villa" ? "#2d4a36" : "#194732");
       bctx.fillRect(0, 0, baseCanvas.width, baseCanvas.height);
 
       for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
           const tc = obtenerTipoCasillaSeguro(zonaId, x, y);
           let color = null;
-          if (tc === "river") color = "#1d8fe1";
-          else if (tc === "path") color = "#c8b288";
-          else if (tc === "sand") color = "#b8924a";
-          else if (tc === "tree") color = "#2f7d4b";
-          else if (tc === "stone" || tc === "stone_coal" || tc === "stone_iron") color = "#64748b";
-          else if (tc === "wall") color = "#475569";
-          else if (tc === "cantina") color = "#d97706";
-          else if (tc === "portal") color = "#a855f7";
+          if (tc === "river") color = "#0ea5e9";
+          else if (tc === "path") color = "#e2cfa3";
+          else if (tc === "sand") color = "#d4a84f";
+          else if (tc === "tree") color = "#14532d";
+          else if (tc === "stone" || tc === "stone_coal" || tc === "stone_iron") color = "#94a3b8";
+          else if (tc === "wall") color = "#334155";
+          else if (tc === "cantina") color = "#f59e0b";
+          else if (tc === "portal") color = "#c084fc";
 
           if (color) {
             bctx.fillStyle = color;
             bctx.fillRect(x * scale, y * scale, scale, scale);
+          }
+        }
+      }
+
+      // Contorno sutil para casas/edificios aislados y ríos
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const tc = obtenerTipoCasillaSeguro(zonaId, x, y);
+          if (tc === "cantina") {
+            bctx.strokeStyle = "#fef3c7";
+            bctx.lineWidth = 1;
+            bctx.strokeRect(x * scale + 0.5, y * scale + 0.5, scale - 1, scale - 1);
+          } else if (tc === "river") {
+            bctx.fillStyle = "rgba(224, 242, 254, 0.35)";
+            bctx.fillRect(x * scale + 1, y * scale + 1, scale - 2, 1);
           }
         }
       }
