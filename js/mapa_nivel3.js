@@ -106,7 +106,6 @@
     if (!yo) return [];
     if (!Array.isArray(yo.zonasExploradas)) yo.zonasExploradas = [];
     const set = new Set(yo.zonasExploradas.map((z) => String(z || "").trim().toLowerCase()).filter(Boolean));
-    // Política acordada con maestrias.js: la villa cuenta de base al iniciar
     set.add("villa");
     if (yo.zona) set.add(String(yo.zona).trim().toLowerCase());
     yo.zonasExploradas = Array.from(set);
@@ -364,7 +363,6 @@
       : `Bloqueado · Maestría Explorador (Nivel 0): explora ${UMBRAL_ZONAS_MAPA} zonas 20×20 (${cnt}/${UMBRAL_ZONAS_MAPA})`;
     btn.textContent = desbl ? "Mapa" : `Mapa 🔒 (${cnt}/${UMBRAL_ZONAS_MAPA})`;
 
-    // Sincroniza también cualquier botón/contenedor declarado en el HTML
     document.querySelectorAll("#btnMapaNivel3, #btnMapa, #botonMapaNivel3, #mapaNivel3Btn, #mapaNivel3Wrap, [data-mapa-nivel3], [data-requiere-explorador]").forEach((el) => {
       if (desbl) {
         el.classList.remove("hidden");
