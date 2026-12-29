@@ -254,6 +254,14 @@ const nombresDefecto = {
       .macro-sector.region-dunas.descubierta {
         border-color: rgba(251, 191, 36, 0.55);
       }
+      .macro-sector-canvas {
+        width: 100%;
+        flex: 1 1 auto;
+        min-height: 36px;
+        border-radius: 4px;
+        image-rendering: pixelated;
+        border: 1px solid rgba(148, 163, 184, 0.25);
+      }
       .macro-sector-meta {
         font-size: 8.5px;
         line-height: 1.1;
@@ -298,6 +306,110 @@ const nombresDefecto = {
       document.body.appendChild(modal);
     }
     return modal;
+  }
+
+
+  const _miniCache = new Map();
+
+  function obtenerTipoCasillaSeguro(zonaId, x, y) {
+    if (typeof window.tipoCasilla === "function") {
+      try {
+        return window.tipoCasilla(zonaId, x, y);
+      } catch (_e) {}
+    }
+    const st = getState();
+    const key = `${zonaId}:${x},${y}`;
+    const ed = st && st.EDICIONES_MAPA && st.EDICIONES_MAPA[key];
+    if (ed && ed.tipo) return ed.tipo;
+    const zObj = getZonasData()[zonaId] || {};
+    if (zonaId === "villa") {
+      if (x === 10 && y === 10) return "cantina";
+      if (x === 19 || x === 0 || y === 0 || y === 19) return "portal";
+      if (x === 10 || y === 10) return "path";
+      return "grass";
+    }
+    if (zonaId.includes("duna") || (zObj.region === "dunas")) return "sand";
+    if (zonaId.includes("bosque") || (zObj.region === "bosque")) return (x + y) % 7 === 0 ? "tree" : "grass";
+    return "grass";
+  }
+
+  function firmaEdicionesZona(zonaId) {
+    const st = getState();
+    const edMap = st && st.EDICIONES_MAPA;
+    if (!edMap || typeof edMap !== "object") return "0";
+    let h = 0;
+    const prefix = zonaId + ":";
+    for (const k of Object.keys(edMap)) {
+      if (k.startsWith(prefix)) {
+        const v = edMap[k];
+        h = (h * 31 + (v && v.tipo ? String(v.tipo).charCodeAt(0) : 1)) % 1000003;
+      }
+    }
+    return String(h);
+  }
+
+  function renderizarMiniCanvasZona(canvas, zonaId, region, esActual, yo) {
+    if (!canvas) return;
+    const size = 20;
+    const scale = 4; // 80x80 px internos para nitidez
+    canvas.width = size * scale;
+    canvas.height = size * scale;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const firma = `${region}|${firmaEdicionesZona(zonaId)}`;
+    const cached = _miniCache.get(zonaId);
+    let baseCanvas = cached && cached.firma === firma ? cached.canvas : null;
+
+    if (!baseCanvas) {
+      baseCanvas = document.createElement("canvas");
+      baseCanvas.width = size * scale;
+      baseCanvas.height = size * scale;
+      const bctx = baseCanvas.getContext("2d");
+
+      // Fondo por bioma
+      bctx.fillStyle = region === "dunas"
+        ? "#5c4a26"
+        : (region === "villa" ? "#26362b" : "#1b3a2b");
+      bctx.fillRect(0, 0, baseCanvas.width, baseCanvas.height);
+
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const tc = obtenerTipoCasillaSeguro(zonaId, x, y);
+          let color = null;
+          if (tc === "river") color = "#1d8fe1";
+          else if (tc === "path") color = "#c8b288";
+          else if (tc === "sand") color = "#b8924a";
+          else if (tc === "tree") color = "#2f7d4b";
+          else if (tc === "stone" || tc === "stone_coal" || tc === "stone_iron") color = "#64748b";
+          else if (tc === "wall") color = "#475569";
+          else if (tc === "cantina") color = "#d97706";
+          else if (tc === "portal") color = "#a855f7";
+
+          if (color) {
+            bctx.fillStyle = color;
+            bctx.fillRect(x * scale, y * scale, scale, scale);
+          }
+        }
+      }
+      _miniCache.set(zonaId, { firma, canvas: baseCanvas });
+    }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(baseCanvas, 0, 0);
+
+    // Marcador del jugador si está en esta zona
+    if (esActual && yo && typeof yo.x === "number" && typeof yo.y === "number") {
+      const px = (Number(yo.x) + 0.5) * scale;
+      const py = (Number(yo.y) + 0.5) * scale;
+      ctx.beginPath();
+      ctx.arc(px, py, scale * 1.1, 0, Math.PI * 2);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#0f172a";
+      ctx.stroke();
+    }
   }
 
   function pintarMapaNivel3() {
@@ -353,26 +465,34 @@ const nombresDefecto = {
         ].join(" ");
         const titulo = desc ? escaparHtml(z.nombre) : "Zona sin explorar";
         const badge = esActual ? "AQUÍ" : (desc ? "20×20" : "🔒");
-        const miniCells = Array.from({ length: 8 }, () => "<span></span>").join("");
         const metaTxt = desc
           ? (z.region !== z.id ? `Región: ${escaparHtml(z.nombreRegion)}` : `Bioma: ${escaparHtml(z.region)}`)
           : "Bloqueada";
         const titleAttr = desc
           ? `${escaparHtml(z.nombre)} (${metaTxt})`
           : "Explora esta cuadrícula 20×20 para revelarla";
+        const cuerpoMini = desc
+          ? `<canvas class="macro-sector-canvas" data-zona-mini="${escaparHtml(z.id)}" data-region-mini="${escaparHtml(z.region)}" data-actual-mini="${esActual ? "1" : "0"}"></canvas>`
+          : `<div class="macro-sector-mini"><span></span><span></span><span></span><span></span></div>`;
         celdas.push(`
           <div class="${cls}" style="grid-column:${x - minX + 1};grid-row:${y - minY + 1};" title="${titleAttr}">
             <div class="macro-sector-head">
               <span>${titulo}</span>
               <span class="pill" style="font-size:10px;padding:1px 6px;">${badge}</span>
             </div>
-            <div class="macro-sector-mini">${miniCells}</div>
+            ${cuerpoMini}
             <div class="macro-sector-meta">${metaTxt}</div>
           </div>
         `);
       }
     }
     grid.innerHTML = celdas.join("");
+    grid.querySelectorAll("canvas[data-zona-mini]").forEach((cv) => {
+      const zId = cv.getAttribute("data-zona-mini");
+      const reg = cv.getAttribute("data-region-mini") || "zona";
+      const act = cv.getAttribute("data-actual-mini") === "1";
+      renderizarMiniCanvasZona(cv, zId, reg, act, yo);
+    });
   }
 
   function encontrarContenedorTop() {
