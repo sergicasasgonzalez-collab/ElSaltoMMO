@@ -43,6 +43,7 @@ export function tipoCasilla(zId, x, y) {
     if (ed.tipo === "mena_hierro") return "stone_iron";
     if (ed.tipo === "duna") return "sand";
     if (ed.tipo === "hierba") return "grass";
+    if (ed.tipo === "rio" || ed.tipo === "agua") return "river";
   }
   const z = ZONAS[zId];
   if (!z) return "grass";
@@ -116,6 +117,18 @@ export function puedeMoverDeA(zId, ox, oy, dx, dy) {
       ? "Una roca con veta de carbón"
       : (tipoDestino === "stone_iron" ? "Una roca con veta de hierro" : "Una piedra grande");
     return { ok: false, motivo: etiqueta + " bloquea el paso: rodea este obstáculo natural." };
+  }
+  if (tipoDestino === "river") {
+    const puedeCruzarRio = Boolean(
+      state.esMasterActivo ||
+      (state.yo && (state.yo.puedeCruzarRio || state.yo.caminarSobreAgua))
+    );
+    if (!puedeCruzarRio) {
+      return {
+        ok: false,
+        motivo: "El río es profundo y caudaloso: necesitas un puente o un vado para cruzar."
+      };
+    }
   }
 
   if (tipoDestino === "cantina") {
@@ -569,6 +582,7 @@ export function probabilidadEncuentroCasilla(zId, t) {
   if (t === "tree" || t === "sand") base += 0.05;
   else if (t === "path") base -= 0.06;
   else if (t === "portal") base -= 0.08;
+  else if (t === "river") base = 0.08;
   const conc = (state.yo.atributos && state.yo.atributos.concentracion) ? state.yo.atributos.concentracion : 1;
   const modAlerta = Math.min(0.06, (conc - 1) * 0.001);
   return Math.max(0.10, Math.min(0.35, base + modAlerta));

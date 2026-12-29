@@ -227,7 +227,8 @@ export const IMAGENES_GENERICAS = {
   bosque: "",
   piedra: "",
   duna: "",
-  hierba: ""
+  hierba: "",
+  rio: ""
 };
 
 export const IMAGENES_PUNTUALES_BASE = {
