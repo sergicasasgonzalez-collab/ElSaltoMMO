@@ -1,5 +1,6 @@
 import { state } from "./state.js";
 import { guardarPartida } from "./db.js";
+import { registrarMisionForjaCompletada, registrarForjaMaestria } from "./maestrias.js";
 
 const MISION_FORJA_ID = "forja_iniciacion_nv1";
 
@@ -139,6 +140,11 @@ export function completarMisionInicialForja() {
   forja.desbloqueada = true;
   forja.rango = "Aprendiz de Forja";
   forja.nivel = Math.max(1, Number(forja.nivel) || 1);
+  if (typeof registrarMisionForjaCompletada === "function") {
+    registrarMisionForjaCompletada();
+  } else if (typeof window.registrarMisionForjaCompletada === "function") {
+    window.registrarMisionForjaCompletada();
+  }
   if (typeof window.logMensaje === "function") {
     window.logMensaje("Forja", "¡Misión superada! Te conviertes en <strong>Aprendiz de Forja (Nv. 1)</strong>.");
   }
@@ -170,6 +176,11 @@ export function forjarEspadaBasicaN1() {
   if (!Array.isArray(state.yo.mochila)) state.yo.mochila = [];
   state.yo.mochila.push("Espada básica (Nv. 1)");
   forja.xp = (Number(forja.xp) || 0) + 15;
+  if (typeof registrarForjaMaestria === "function") {
+    registrarForjaMaestria(1, { silencioso: false });
+  } else if (typeof window.registrarForjaMaestria === "function") {
+    window.registrarForjaMaestria(1, { silencioso: false });
+  }
 
   if (msgEl) msgEl.textContent = "¡Has forjado una «Espada básica (Nv. 1)»! (+15 XP de Forja)";
   if (typeof window.logMensaje === "function") {
