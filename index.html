@@ -269,6 +269,7 @@
       </div>
       <div class="row">
         <button id="btnExtraMenuTop" class="mini-btn main" type="button" title="Agrupa pilas iguales en la mochila y abre el inventario" onclick="if (window.agruparTodoMochila) window.agruparTodoMochila(); if (window.toggleDrawerDerecho) window.toggleDrawerDerecho('mochila');">Extra · Agrupar</button>
+        <button id="btnMapaNivel3Top" class="mini-btn" type="button" title="Abrir Mapa (Nivel 3 · Macrocuadrícula 20×20)" onclick="if (window.abrirMapaNivel3) window.abrirMapaNivel3();">Mapa</button>
         <button id="btnMaestriasTop" class="mini-btn" type="button" title="Abre el modal transversal de niveles y maestrías" onclick="if (window.abrirMaestriasModal) window.abrirMaestriasModal();">Maestrías <span id="badgeMaestriasTop" class="pill" style="font-size:10px;padding:1px 6px;">Caza Nv.1</span></button>
         <button id="btnModoMaster" class="hidden" type="button" onclick="toggleModoMaster()">Master: OFF</button>
         <button type="button" onclick="abrirIntro()">Intro</button>
@@ -719,5 +720,7 @@
   <script type="module" src="js/main.js"></script>
   <script src="./js/interiors_manager.js"></script>
   <script src="./js/gathering_manager.js"></script>
+  <script src="./js/maestrias.js"></script>
+  <script src="./js/mapa_nivel3-v2.js"></script>
 </body>
 </html>
