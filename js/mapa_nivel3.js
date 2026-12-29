@@ -754,7 +754,7 @@
     const pad = 16;
     const availH = Math.max(240, stage.clientHeight - pad);
     const availW = Math.max(320, stage.clientWidth - pad);
-    const targetRows = Math.max(4, rows);
+    const targetRows = Math.max(3, rows);
     const byHeight = Math.floor((availH - gap * (targetRows - 1)) / targetRows);
     const byWidth = Math.floor((availW - gap * (cols - 1)) / cols);
     const baseCell = Math.max(82, Math.min(byHeight, byWidth));
@@ -786,22 +786,23 @@
     if (!grid) return;
 
     const todas = construirMacroZonas(exploradas);
-    const minX = Math.min(0, ...todas.map((z) => z.x));
-    const maxX = Math.max(7, ...todas.map((z) => z.x));
-    const minY = Math.min(0, ...todas.map((z) => z.y));
-    const maxY = Math.max(5, ...todas.map((z) => z.y));
-    const cols = maxX - minX + 1;
-    const rows = maxY - minY + 1;
-
-    grid.style.setProperty("--macro-cols", String(cols));
-    ajustarTamanoCeldas(stage, grid, cols, rows);
-
     const porCoord = new Map();
     todas.forEach((z) => {
       if (z.id === "bosque_este" && exploradas.has("claro_del_este")) return;
       if (z.id === "claro_del_este" && exploradas.has("bosque_este") && !exploradas.has("claro_del_este")) return;
       porCoord.set(`${z.x},${z.y}`, z);
     });
+
+    const ocupadas = Array.from(porCoord.keys()).map((k) => k.split(",").map(Number));
+    const minX = Math.min(0, ...ocupadas.map(([x]) => x));
+    const maxX = Math.max(4, ...ocupadas.map(([x]) => x));
+    const minY = Math.min(-1, ...ocupadas.map(([, y]) => y));
+    const maxY = Math.max(1, ...ocupadas.map(([, y]) => y));
+    const cols = maxX - minX + 1;
+    const rows = maxY - minY + 1;
+
+    grid.style.setProperty("--macro-cols", String(cols));
+    ajustarTamanoCeldas(stage, grid, cols, rows);
 
     const celdas = [];
     for (let y = minY; y <= maxY; y += 1) {
