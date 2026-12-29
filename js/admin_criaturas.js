@@ -607,22 +607,31 @@ export function sincronizarCriaturasEnEstado() {
   });
 }
 
-export function resolverDropsCriatura(enemigo) {
-  if (!enemigo || typeof enemigo !== "object") return [];
+export function resolverDropsCriatura(enemigo, opciones = {}) {
+  if (!enemigo || typeof enemigo !== "object") {
+    return { entregados: [], omitidosPorPeso: [] };
+  }
+  const opts = (opciones && typeof opciones === "object") ? opciones : {};
+  const jugador = opts.jugador || (state && state.yo) || null;
+  const aplicarMochila = Boolean(opts.aplicarMochila);
+  const suerte = Math.max(1, Number(opts.suerte ?? jugador?.atributos?.suerte ?? 1) || 1);
+  const bonoSuerte = Math.min(20, (suerte - 1) * 0.15);
+
   const dropsRaw = Array.isArray(enemigo.drops) && enemigo.drops.length
     ? enemigo.drops
     : (Array.isArray(enemigo.dropsPosibles) ? enemigo.dropsPosibles : []);
-  const resultados = [];
+  const entregados = [];
 
   dropsRaw.forEach((raw) => {
     const entry = normalizarDropEntry(raw);
     if (!entry || !entry.item) return;
+    const chanceEfectiva = entry.garantizado ? 100 : Math.min(100, entry.chance + bonoSuerte);
     const tirada = Math.random() * 100;
-    if (entry.garantizado || tirada <= entry.chance) {
+    if (entry.garantizado || tirada <= chanceEfectiva) {
       const cant = entry.min === entry.max
         ? entry.min
         : (entry.min + Math.floor(Math.random() * (entry.max - entry.min + 1)));
-      resultados.push({
+      entregados.push({
         item: entry.item,
         cantidad: Math.max(1, cant),
         garantizado: entry.garantizado
@@ -630,15 +639,27 @@ export function resolverDropsCriatura(enemigo) {
     }
   });
 
-  if (!resultados.length && enemigo.dropGarantizadoOProb) {
-    resultados.push({
+  if (!entregados.length && enemigo.dropGarantizadoOProb) {
+    entregados.push({
       item: String(enemigo.dropGarantizadoOProb),
       cantidad: 1,
       garantizado: false
     });
   }
 
-  return resultados;
+  if (aplicarMochila && jugador) {
+    if (!Array.isArray(jugador.mochila)) jugador.mochila = [];
+    entregados.forEach((d) => {
+      for (let i = 0; i < d.cantidad; i++) {
+        jugador.mochila.push(d.item);
+      }
+    });
+  }
+
+  return {
+    entregados,
+    omitidosPorPeso: []
+  };
 }
 
 if (typeof window !== "undefined") {
