@@ -1380,7 +1380,9 @@ export function moverA(nx, ny) {
         window.logMensaje("Forja", "Estás dentro de la forja. Pulsa «Forjar» cuando quieras usar el yunque.");
       }
     } else if (esCasillaCantinaExacta(yo.zona, yo.x, yo.y) && !esCasillaMercado(yo.zona, yo.x, yo.y)) {
-      abrirPosadaModal();
+      if (typeof window.logMensaje === "function") {
+        window.logMensaje("Posada", "Entras en la cantina. Pulsa «Abrir Posada» en el interior para descansar.");
+      }
     } else if (esCasillaMercado(yo.zona, yo.x, yo.y) && !esCasillaCantinaExacta(yo.zona, yo.x, yo.y)) {
       abrirMercadoModal();
     }
