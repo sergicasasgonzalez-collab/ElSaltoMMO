@@ -10,6 +10,7 @@
     dunas: { x: 1, y: 0, region: "dunas" },
     villa: { x: 1, y: 1, region: "villa" },
     bosque: { x: 2, y: 1, region: "bosque" },
+    bosque_este: { x: 3, y: 1, region: "bosque" },
     claro_del_este: { x: 3, y: 1, region: "bosque" },
     bosque_espeso: { x: 3, y: 2, region: "bosque" }
   };
@@ -317,6 +318,8 @@ const nombresDefecto = {
 
     const porCoord = new Map();
     todas.forEach((z) => {
+      if (z.id === "bosque_este" && exploradas.has("claro_del_este")) return;
+      if (z.id === "claro_del_este" && exploradas.has("bosque_este") && !exploradas.has("claro_del_este")) return;
       porCoord.set(`${z.x},${z.y}`, z);
     });
 
