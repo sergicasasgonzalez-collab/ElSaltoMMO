@@ -113,6 +113,7 @@ export function nombreTipoCasilla(t) {
   if (t === "tree") return "Arboleda";
   if (t === "stone" || t === "stone_coal" || t === "stone_iron") return "Piedra";
   if (t === "sand") return "Duna";
+  if (t === "river") return "Río";
   return "Hierba";
 }
 
@@ -124,6 +125,7 @@ export function claveTipoParaImagen(t) {
   if (t === "tree") return "bosque";
   if (t === "stone" || t === "stone_coal" || t === "stone_iron") return "piedra";
   if (t === "sand") return "duna";
+  if (t === "river") return "rio";
   return "hierba";
 }
 
@@ -1260,15 +1262,20 @@ export function pintarTodo() {
         const otroAqui = !esYo ? otros.find((o) => Number(o.x) === x && Number(o.y) === y) : null;
         let cls = "cell " + tcVisual;
         let sym = "·";
+        let styleAttr = "";
         if (tcVisual === "cantina") sym = esCasillaMercado(yo.zona, x, y) ? "M" : "C";
         else if (tcVisual === "portal") sym = "P";
         else if (tcVisual === "tree") sym = "T";
         else if (tcVisual === "stone") sym = "R";
         else if (tcVisual === "wall") sym = "#";
         else if (tcVisual === "path") sym = "+";
+        else if (tcVisual === "river") {
+          sym = "~";
+          styleAttr = ' style="background:#0e5a8a;color:#bae6fd;border-color:#38bdf8;"';
+        }
         if (esYo) { cls += " me"; sym = "@"; }
         else if (otroAqui) { cls += " other-player"; sym = "J"; }
-        html += '<div class="' + cls + '" title="(' + x + ',' + y + ') ' + nombreTipoCasilla(tcVisual) + '" onclick="irCasilla(' + x + ',' + y + ')">' + sym + '</div>';
+        html += '<div class="' + cls + '"' + styleAttr + ' title="(' + x + ',' + y + ') ' + nombreTipoCasilla(tcVisual) + '" onclick="irCasilla(' + x + ',' + y + ')">' + sym + '</div>';
       }
     }
     grid.innerHTML = html;
