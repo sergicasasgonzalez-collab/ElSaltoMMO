@@ -120,18 +120,7 @@ export function puedeMoverDeA(zId, ox, oy, dx, dy) {
       : (tipoDestino === "stone_iron" ? "Una roca con veta de hierro" : "Una piedra grande");
     return { ok: false, motivo: etiqueta + " bloquea el paso: rodea este obstáculo natural." };
   }
-  if (tipoDestino === "river") {
-    const puedeCruzarRio = Boolean(
-      state.esMasterActivo ||
-      (state.yo && (state.yo.puedeCruzarRio || state.yo.caminarSobreAgua))
-    );
-    if (!puedeCruzarRio) {
-      return {
-        ok: false,
-        motivo: "El río es profundo y caudaloso: necesitas un puente o un vado para cruzar."
-      };
-    }
-  }
+
 
   if (tipoDestino === "cantina") {
     const puertaDest = puertaDeCasa(zId, dx, dy);
@@ -1248,6 +1237,13 @@ export function combateEjecutarItem(idx) {
 
 export function combateIntentarHuir() {
   if (!state.estadoCombate) return;
+  const yo = state.yo;
+  const casillaCombate = state.estadoCombate.casillaTipo || (yo && tipoCasilla(yo.zona, yo.x, yo.y));
+  if (casillaCombate === "river") {
+    escribirLogCombate("La corriente del <strong>río</strong> es terreno difícil: <strong>no puedes huir</strong> en este combate.");
+    turnoEnemigoCombate();
+    return;
+  }
   const agil = (state.yo.atributos && state.yo.atributos.agilidad) ? state.yo.atributos.agilidad : 1;
   const sue = (state.yo.atributos && state.yo.atributos.suerte) ? state.yo.atributos.suerte : 1;
   const en = state.estadoCombate.enemigo;

@@ -220,6 +220,7 @@ function tipoInternoABrocha(t) {
   if (t === "tree") return "bosque";
   if (t === "stone") return "piedra";
   if (t === "sand") return "duna";
+  if (t === "river") return "rio";
   return "hierba";
 }
 
