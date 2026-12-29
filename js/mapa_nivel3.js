@@ -175,16 +175,18 @@
       }
       #mapaNivel3Grid {
         display: grid;
-        grid-template-columns: repeat(3, minmax(140px, 1fr));
-        gap: 12px;
-        padding: 8px;
+        grid-template-columns: repeat(var(--macro-cols, 3), minmax(110px, 1fr));
+        gap: 10px;
+        padding: 10px;
         border-radius: 12px;
         background: rgba(9, 14, 24, 0.92);
         border: 1px solid #2b3f5e;
+        overflow: auto;
       }
       .macro-sector {
-        min-height: 112px;
-        padding: 12px;
+        aspect-ratio: 1 / 1;
+        min-height: 0;
+        padding: 10px;
         border-radius: 10px;
         border: 1px solid #33486b;
         background: rgba(15, 23, 42, 0.85);
@@ -192,6 +194,13 @@
         flex-direction: column;
         justify-content: space-between;
         gap: 6px;
+        position: relative;
+      }
+      .macro-vacio {
+        aspect-ratio: 1 / 1;
+        border-radius: 10px;
+        border: 1px dashed rgba(51, 72, 107, 0.35);
+        background: rgba(7, 11, 19, 0.45);
       }
       .macro-sector.bloqueada {
         opacity: 0.52;
@@ -291,36 +300,58 @@
     if (!grid) return;
 
     const todas = construirMacroZonas(exploradas);
+    const minX = Math.min(0, ...todas.map((z) => z.x));
+    const maxX = Math.max(2, ...todas.map((z) => z.x));
+    const minY = Math.min(0, ...todas.map((z) => z.y));
+    const maxY = Math.max(2, ...todas.map((z) => z.y));
+    const cols = maxX - minX + 1;
+    const rows = maxY - minY + 1;
 
-    grid.innerHTML = todas.map((z) => {
-      const desc = exploradas.has(z.id);
-      const esActual = z.id === zonaActual;
-      const cls = [
-        "macro-sector",
-        desc ? "descubierta" : "bloqueada",
-        esActual ? "actual" : "",
-        "region-" + z.region
-      ].join(" ");
-      const titulo = desc ? escaparHtml(z.nombre) : "Zona sin explorar";
-      const badge = esActual ? "AQUÍ" : (desc ? "20×20" : "🔒");
-      const miniCells = Array.from({ length: 8 }, () => "<span></span>").join("");
-      const metaTxt = desc
-        ? (z.region !== z.id ? `Región: ${escaparHtml(z.nombreRegion)}` : `Bioma: ${escaparHtml(z.region)}`)
-        : "Bloqueada";
-      const titleAttr = desc
-        ? `${escaparHtml(z.nombre)} (${metaTxt})`
-        : "Explora esta cuadrícula 20×20 para revelarla";
-      return `
-        <div class="${cls}" title="${titleAttr}">
-          <div class="macro-sector-head">
-            <span>${titulo}</span>
-            <span class="pill" style="font-size:10px;padding:1px 6px;">${badge}</span>
+    grid.style.setProperty("--macro-cols", String(cols));
+
+    const porCoord = new Map();
+    todas.forEach((z) => {
+      porCoord.set(`${z.x},${z.y}`, z);
+    });
+
+    const celdas = [];
+    for (let y = minY; y <= maxY; y += 1) {
+      for (let x = minX; x <= maxX; x += 1) {
+        const z = porCoord.get(`${x},${y}`);
+        if (!z) {
+          celdas.push(`<div class="macro-vacio" aria-hidden="true"></div>`);
+          continue;
+        }
+        const desc = exploradas.has(z.id);
+        const esActual = z.id === zonaActual;
+        const cls = [
+          "macro-sector",
+          desc ? "descubierta" : "bloqueada",
+          esActual ? "actual" : "",
+          "region-" + z.region
+        ].join(" ");
+        const titulo = desc ? escaparHtml(z.nombre) : "Zona sin explorar";
+        const badge = esActual ? "AQUÍ" : (desc ? "20×20" : "🔒");
+        const miniCells = Array.from({ length: 8 }, () => "<span></span>").join("");
+        const metaTxt = desc
+          ? (z.region !== z.id ? `Región: ${escaparHtml(z.nombreRegion)}` : `Bioma: ${escaparHtml(z.region)}`)
+          : "Bloqueada";
+        const titleAttr = desc
+          ? `${escaparHtml(z.nombre)} (${metaTxt})`
+          : "Explora esta cuadrícula 20×20 para revelarla";
+        celdas.push(`
+          <div class="${cls}" style="grid-column:${x - minX + 1};grid-row:${y - minY + 1};" title="${titleAttr}">
+            <div class="macro-sector-head">
+              <span>${titulo}</span>
+              <span class="pill" style="font-size:10px;padding:1px 6px;">${badge}</span>
+            </div>
+            <div class="macro-sector-mini">${miniCells}</div>
+            <div class="macro-sector-meta">${metaTxt}</div>
           </div>
-          <div class="macro-sector-mini">${miniCells}</div>
-          <div class="macro-sector-meta">${metaTxt}</div>
-        </div>
-      `;
-    }).join("");
+        `);
+      }
+    }
+    grid.innerHTML = celdas.join("");
   }
 
   function encontrarContenedorTop() {
