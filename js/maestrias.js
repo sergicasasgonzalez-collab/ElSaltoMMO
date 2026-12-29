@@ -161,7 +161,7 @@ export const MAESTRIAS_DEF = {
     xpPorNivel: 5,
     imagen: "",
     acento: "#38bdf8",
-    descripcion: "Maestría principal de exploración. Completa 5/5 zonas 20×20 diferentes para desbloquear Explorador y el Mapa (Nivel 3). Futuras secundarias por bioma (Bosque, Dunas...) propagarán en cascada.",
+    descripcion: "Maestría principal de exploración. Completa 5/5 zonas 20×20 diferentes para desbloquear Explorador (Nivel 1) y el Mapa (Nivel 3). Futuras secundarias por bioma (Bosque, Dunas...) propagarán en cascada.",
     fases: [
       { nivel: 1, label: "Mapa (Nv.3)", bonusTxt: "Desbloquea el modal de Mapa (5 zonas 20×20)" },
       { nivel: 2, label: "Fase 2", bonusTxt: "Hitos de cartografía listos para ampliar" }
@@ -576,6 +576,34 @@ export function registrarRecoleccionMaestria(tipo = "general", cantidad = 1) {
   return registrarAccionMaestria("recolector", cantidad);
 }
 
+function notificarDesbloqueoMapaNivel3(yo) {
+  if (typeof window.refrescarBotonMapaNivel3 === "function") {
+    try { window.refrescarBotonMapaNivel3(); } catch (_) {}
+  }
+  // Intentar mostrar posibles botones/controles del mapa nivel 3 si existen en el DOM
+  const candidatos = [
+    "btnMapaNivel3",
+    "btnMapa",
+    "botonMapaNivel3",
+    "mapaNivel3Btn",
+    "mapaNivel3Wrap"
+  ];
+  for (const id of candidatos) {
+    const el = document.getElementById(id);
+    if (el) {
+      el.classList.remove("hidden");
+      el.removeAttribute("disabled");
+    }
+  }
+  document.querySelectorAll("[data-mapa-nivel3], [data-requiere-explorador]").forEach((el) => {
+    el.classList.remove("hidden");
+    el.removeAttribute("disabled");
+  });
+  if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+    window.dispatchEvent(new CustomEvent("elSalto:mapaNivel3Desbloqueado", { detail: { jugador: yo } }));
+  }
+}
+
 export function registrarExploracionZonaMaestria(zonaId, umbralZonas = 5) {
   normalizarFichaJugador();
   const yo = state.yo;
@@ -599,7 +627,8 @@ export function registrarExploracionZonaMaestria(zonaId, umbralZonas = 5) {
     const yaDesbl = Boolean(m.desbloqueadas.explorador) || (Number(m.contadores.explorador) || 0) > 0;
     if (!yaDesbl) {
       m.desbloqueadas.explorador = true;
-      m.contadores.explorador = Math.max(Number(m.contadores.explorador) || 0, MAESTRIAS_DEF.explorador.xpPorNivel || 5);
+      // Nivel 1 exacto al desbloquear (0 pts de XP extra sobre el nivel base 1)
+      m.contadores.explorador = 0;
       mostrarToastMaestria(
         "explorador",
         "Explorador",
@@ -607,7 +636,7 @@ export function registrarExploracionZonaMaestria(zonaId, umbralZonas = 5) {
         "Maestría desbloqueada"
       );
       if (typeof window.logMensaje === "function") {
-        window.logMensaje("Maestría", "¡Desbloqueaste <strong>Explorador</strong> (5/5 zonas 20×20 exploradas)!");
+        window.logMensaje("Maestría", "¡Desbloqueaste <strong>Explorador</strong> (Nv. 1 · 5/5 zonas 20×20 exploradas)!");
       }
       eventos.push({
         clave: "explorador",
@@ -621,9 +650,7 @@ export function registrarExploracionZonaMaestria(zonaId, umbralZonas = 5) {
     if (!yo.mapaNivel3Desbloqueado) {
       yo.mapaNivel3Desbloqueado = true;
       desbloqueadoMapa = true;
-      if (typeof window.refrescarBotonMapaNivel3 === "function") {
-        window.refrescarBotonMapaNivel3();
-      }
+      notificarDesbloqueoMapaNivel3(yo);
     }
   }
 
@@ -783,7 +810,10 @@ export function pintarDetalleMaestriaModal() {
 
   const def = MAESTRIAS_DEF[_maestriaDetalleId];
   const puntos = Math.max(0, Number(cont[def.id]) || 0);
-  const desbl = Boolean(desblMap[def.id]) || puntos > 0;
+  const progExpDet = def.id === "explorador" ? obtenerProgresoExplorador(yo, 5) : null;
+  const desbl = def.id === "explorador"
+    ? (Boolean(progExpDet?.completado) || Boolean(desblMap[def.id]) || puntos > 0)
+    : (Boolean(desblMap[def.id]) || puntos > 0);
   const prog = calcularNivelMaestria(puntos, def.xpPorNivel, desbl);
   const faseAct = obtenerFaseActiva(def, prog.nivel);
   const faseSig = obtenerSiguienteFase(def, prog.nivel);
@@ -802,9 +832,8 @@ export function pintarDetalleMaestriaModal() {
     '</span>';
   }).join("");
 
-  const progExpDet = def.id === "explorador" ? obtenerProgresoExplorador(yo, 5) : null;
   const estadoTxt = progExpDet
-    ? (`Zonas 20×20 exploradas: ${progExpDet.texto}` + (progExpDet.completado ? " · Desbloqueada" : " · Entra en 5 zonas distintas para desbloquear"))
+    ? (`Zonas 20×20 exploradas: ${progExpDet.texto}` + (progExpDet.completado ? " · Desbloqueada (Mapa Nv.3 listo)" : " · Entra en 5 zonas distintas para desbloquear"))
     : (prog.bloqueada
       ? "Sin desbloquear (Nivel 0) · Completa su hito inicial"
       : ("Progreso nivel: " + prog.enNivel + " / " + prog.paso));
@@ -1108,7 +1137,7 @@ export function pintarMaestriasModal() {
     const puntos = Math.max(0, Number(cont[def.id]) || 0);
     const progExp = def.id === "explorador" ? obtenerProgresoExplorador(yo, 5) : null;
     const desbl = def.id === "explorador"
-      ? (Boolean(progExp?.completado) || puntos > 0)
+      ? (Boolean(progExp?.completado) || Boolean(desblMap[def.id]) || puntos > 0)
       : (Boolean(desblMap[def.id]) || puntos > 0);
     const prog = calcularNivelMaestria(puntos, def.xpPorNivel, desbl);
     const clasesFicha = [
