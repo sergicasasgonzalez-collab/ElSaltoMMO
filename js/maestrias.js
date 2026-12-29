@@ -101,9 +101,11 @@ export const MAESTRIAS_DEF = {
     xpPorNivel: 5,
     imagen: "",
     acento: "#fb923c",
-    descripcion: "Se desbloquea al completar la tarea inicial de forja. Base para yunque y fusión.",
+    descripcion: "Cada nivel equivale a 5 productos forjados. Nv.2: Hacha y Pico · Nv.3: Cuchillo de recolector · Nv.4: Fusión en yunque.",
     fases: [
-      { nivel: 5, label: "Fase 1", bonusTxt: "Hitos de yunque listos para ampliar" }
+      { nivel: 2, label: "Herramientas", bonusTxt: "Desbloquea Hacha de leñador y Pico de minería", bonusPct: 5 },
+      { nivel: 3, label: "Recolección", bonusTxt: "Desbloquea Cuchillo de recolector (bono opcional)", bonusPct: 10 },
+      { nivel: 4, label: "Fusión", bonusTxt: "Desbloquea Fusión en yunque (2 iguales -> +1 nivel)", bonusPct: 15 }
     ]
   },
   recolector: {

@@ -62,6 +62,18 @@
   let accionActiva = false;
   let modalCreado = false;
 
+  function tieneCuchilloRecolector(yo) {
+    const lista = [
+      ...slotsEquipo(yo),
+      ...(Array.isArray(yo?.mochila) ? yo.mochila : [])
+    ];
+    return lista.some((item) => {
+      if (!item) return false;
+      const nom = typeof item === "string" ? item : String(item.nombre || item.id || "");
+      return /cuchillo\s+de\s+recolector/i.test(nom);
+    });
+  }
+
   function notificarRecoleccionMaestria(tipo, cantidad = 1) {
     const fn = window.registrarRecoleccionMaestria;
     if (typeof fn === "function") {
@@ -432,7 +444,8 @@
       alCompletar: () => {
         const { yo: yoActual } = obtenerEstado();
         if (!yoActual) return;
-        const unidades = Math.floor(Math.random() * 3) + 1;
+        const bonoCuchillo = tieneCuchilloRecolector(yoActual) ? 1 : 0;
+        const unidades = Math.floor(Math.random() * 3) + 1 + bonoCuchillo;
         anadirRecursoAMochila(yoActual, "Madera", unidades, 2, 1);
         taladosEnMapaActual.add(claveCasilla(yoActual));
         notificarRecoleccionMaestria("tala", 1);
@@ -480,7 +493,8 @@
         const { yo: yoActual } = obtenerEstado();
         if (!yoActual) return;
         const { min, max, item, etiqueta, cooldownMs, pesoKg } = objetivo.cfg;
-        const kg = min + Math.floor(Math.random() * (max - min + 1)); // 1 a 3 kg
+        const bonoCuchillo = tieneCuchilloRecolector(yoActual) ? 1 : 0;
+        const kg = min + Math.floor(Math.random() * (max - min + 1)) + bonoCuchillo; // 1 a 3 kg + bono opcional
         anadirRecursoAMochila(yoActual, item, kg, 3, pesoKg);
         cooldownMenas.set(objetivo.clave, Date.now() + cooldownMs);
         notificarRecoleccionMaestria("mineria", 1);
