@@ -161,7 +161,7 @@ export const MAESTRIAS_DEF = {
     xpPorNivel: 5,
     imagen: "",
     acento: "#38bdf8",
-    descripcion: "Maestría principal de exploración. Explora 5 cuadrículas 20×20 diferentes para desbloquear el Mapa (Nivel 3). Futuras secundarias por bioma (Bosque, Dunas...) propagarán en cascada.",
+    descripcion: "Maestría principal de exploración. Completa 5/5 zonas 20×20 diferentes para desbloquear Explorador y el Mapa (Nivel 3). Futuras secundarias por bioma (Bosque, Dunas...) propagarán en cascada.",
     fases: [
       { nivel: 1, label: "Mapa (Nv.3)", bonusTxt: "Desbloquea el modal de Mapa (5 zonas 20×20)" },
       { nivel: 2, label: "Fase 2", bonusTxt: "Hitos de cartografía listos para ampliar" }
@@ -211,6 +211,20 @@ function asegurarMaestriasJugador(yo) {
   return yo.maestrias;
 }
 
+export function obtenerProgresoExplorador(yo, umbralZonas = 5) {
+  const zonas = Array.isArray(yo?.zonasExploradas) ? yo.zonasExploradas : [];
+  const unicas = Array.from(new Set(zonas.map((z) => String(z || "").trim().toLowerCase()).filter(Boolean)));
+  const total = unicas.length;
+  const meta = Math.max(1, Number(umbralZonas) || 5);
+  return {
+    total,
+    meta,
+    pct: Math.min(100, Math.round((total / meta) * 100)),
+    texto: `${Math.min(total, meta)}/${meta}`,
+    completado: total >= meta
+  };
+}
+
 export function estaMaestriaDesbloqueada(yo, clave, puntosOverride = null) {
   const def = MAESTRIAS_DEF[clave];
   if (!def) return false;
@@ -219,6 +233,10 @@ export function estaMaestriaDesbloqueada(yo, clave, puntosOverride = null) {
     ? Math.max(0, Number(puntosOverride) || 0)
     : Math.max(0, Number(m?.contadores?.[clave]) || 0);
   if (puntos > 0) return true;
+  if (clave === "explorador") {
+    const prog = obtenerProgresoExplorador(yo, 5);
+    return Boolean(m?.desbloqueadas?.[clave]) && prog.completado;
+  }
   return Boolean(m?.desbloqueadas?.[clave]);
 }
 
@@ -571,17 +589,35 @@ export function registrarExploracionZonaMaestria(zonaId, umbralZonas = 5) {
     nuevaZona = true;
   }
 
-  const totalZonas = yo.zonasExploradas.length;
+  const prog = obtenerProgresoExplorador(yo, umbralZonas);
+  const totalZonas = prog.total;
   const m = asegurarMaestriasJugador(yo);
   let eventos = [];
   let desbloqueadoMapa = Boolean(yo.mapaNivel3Desbloqueado);
 
-  if (totalZonas >= umbralZonas) {
+  if (prog.completado) {
     const yaDesbl = Boolean(m.desbloqueadas.explorador) || (Number(m.contadores.explorador) || 0) > 0;
     if (!yaDesbl) {
-      eventos = registrarAccionMaestria("explorador", 1);
+      m.desbloqueadas.explorador = true;
+      m.contadores.explorador = Math.max(Number(m.contadores.explorador) || 0, MAESTRIAS_DEF.explorador.xpPorNivel || 5);
+      mostrarToastMaestria(
+        "explorador",
+        "Explorador",
+        `5/5 zonas 20×20 exploradas · Nivel 1 desbloqueado`,
+        "Maestría desbloqueada"
+      );
+      if (typeof window.logMensaje === "function") {
+        window.logMensaje("Maestría", "¡Desbloqueaste <strong>Explorador</strong> (5/5 zonas 20×20 exploradas)!");
+      }
+      eventos.push({
+        clave: "explorador",
+        nombre: "Explorador",
+        nivelAnterior: 0,
+        nivel: 1,
+        desbloqueoInicial: true,
+        fasesNuevas: []
+      });
     }
-    m.desbloqueadas.explorador = true;
     if (!yo.mapaNivel3Desbloqueado) {
       yo.mapaNivel3Desbloqueado = true;
       desbloqueadoMapa = true;
@@ -769,9 +805,12 @@ export function pintarDetalleMaestriaModal() {
     '</span>';
   }).join("");
 
-  const estadoTxt = prog.bloqueada
-    ? "Sin desbloquear (Nivel 0) · Completa su hito inicial"
-    : ("Progreso nivel: " + prog.enNivel + " / " + prog.paso);
+  const progExpDet = def.id === "explorador" ? obtenerProgresoExplorador(yo, 5) : null;
+  const estadoTxt = progExpDet
+    ? (`Zonas 20×20 exploradas: ${progExpDet.texto}` + (progExpDet.completado ? " · Desbloqueada" : " · Entra en 5 zonas distintas para desbloquear"))
+    : (prog.bloqueada
+      ? "Sin desbloquear (Nivel 0) · Completa su hito inicial"
+      : ("Progreso nivel: " + prog.enNivel + " / " + prog.paso));
 
   const tituloEl = document.getElementById("maestriaDetalleTitulo");
   const subEl = document.getElementById("maestriaDetalleSub");
@@ -1050,7 +1089,10 @@ export function pintarMaestriasModal() {
 
   const renderFila = (def, esHija = false) => {
     const puntos = Math.max(0, Number(cont[def.id]) || 0);
-    const desbl = Boolean(desblMap[def.id]) || puntos > 0;
+    const progExp = def.id === "explorador" ? obtenerProgresoExplorador(yo, 5) : null;
+    const desbl = def.id === "explorador"
+      ? (Boolean(progExp?.completado) || puntos > 0)
+      : (Boolean(desblMap[def.id]) || puntos > 0);
     const prog = calcularNivelMaestria(puntos, def.xpPorNivel, desbl);
     const clasesFicha = [
       "subbox",
@@ -1059,10 +1101,15 @@ export function pintarMaestriasModal() {
       prog.bloqueada ? "bloqueada" : ""
     ].filter(Boolean).join(" ");
 
+    const extraSub = progExp
+      ? `<div class="muted" style="font-size:11px;font-weight:700;color:${progExp.completado ? '#34d399' : '#38bdf8'};">${progExp.texto} zonas</div>`
+      : "";
+
     return `
       <div class="${clasesFicha}" role="button" tabindex="0" data-maestria-id="${escaparAttr(def.id)}" onclick="abrirDetalleMaestriaModal(this.dataset.maestriaId)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirDetalleMaestriaModal(this.dataset.maestriaId);}">
         <div class="maestria-ficha-titulo">${def.nombre}</div>
         ${renderMedallaMaestriaHtml(def, prog.nivel, true)}
+        ${extraSub}
         <div class="maestria-ficha-nivel">Nivel ${prog.nivel}</div>
       </div>
     `;
@@ -1115,6 +1162,10 @@ export function normalizarMaestriasJugador(yoArg) {
   }
   for (const clave of Object.keys(m.desbloqueadas)) {
     m.desbloqueadas[clave] = Boolean(m.desbloqueadas[clave]);
+  }
+  const progExpNorm = obtenerProgresoExplorador(yo, 5);
+  if (!progExpNorm.completado && (Number(m.contadores.explorador) || 0) <= 0) {
+    m.desbloqueadas.explorador = false;
   }
   return m;
 }
