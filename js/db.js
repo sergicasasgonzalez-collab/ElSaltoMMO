@@ -227,16 +227,47 @@ export function guardarEdicionesMapa(forzarAviso) {
     });
 }
 
+function normalizarEnemigoConImagenes(remoto, local) {
+  const r = (remoto && typeof remoto === "object") ? remoto : {};
+  const l = (local && typeof local === "object") ? local : {};
+  const imgCombate = normalizarRutaImg(r.imgCombate || r.img || r.imgFrameA || l.imgCombate || l.img || l.imgFrameA || "");
+  const imgHuir = normalizarRutaImg(r.imgHuir || r.imgFrameB || l.imgHuir || l.imgFrameB || "");
+  const imgVencido = normalizarRutaImg(r.imgVencido || r.imgDerrotado || l.imgVencido || l.imgDerrotado || "");
+  return Object.assign({}, l, r, {
+    img: imgCombate,
+    imgCombate,
+    imgHuir,
+    imgVencido,
+    imgDerrotado: imgVencido
+  });
+}
+
 export function guardarEnemigosMundoDb() {
   const urlEn = rutaMundoEnemigosDb();
   if (!urlEn) return;
+
+  const criaturasArray = Array.isArray(state.CRIATURAS_CUSTOM)
+    ? state.CRIATURAS_CUSTOM.filter(Boolean).map((c) => normalizarEnemigoConImagenes(c, null))
+    : (state.CRIATURAS_CUSTOM && typeof state.CRIATURAS_CUSTOM === "object"
+        ? Object.values(state.CRIATURAS_CUSTOM).filter(Boolean).map((c) => normalizarEnemigoConImagenes(c, null))
+        : []);
+
+  const zonasNorm = {};
+  const srcZonas = (state.ENEMIGOS_POR_ZONA && typeof state.ENEMIGOS_POR_ZONA === "object")
+    ? state.ENEMIGOS_POR_ZONA
+    : {};
+  Object.keys(srcZonas).forEach((zId) => {
+    const arr = Array.isArray(srcZonas[zId]) ? srcZonas[zId] : [];
+    zonasNorm[zId] = arr.map((en) => (en && typeof en === "object" ? normalizarEnemigoConImagenes(en, en) : en));
+  });
+
   fetch(urlEn, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      enemigosPorZona: state.ENEMIGOS_POR_ZONA,
+      enemigosPorZona: zonasNorm,
       dropsAbsorbibles: state.DROPS_ABSORBIBLES,
-      criaturasCustom: state.CRIATURAS_CUSTOM || {},
+      criaturasCustom: criaturasArray,
       criaturasDeleted: state.CRIATURAS_DELETED || {}
     })
   }).catch(() => {});
@@ -292,18 +323,51 @@ export function sincronizarMundoDesdeDb(onDone) {
       .then((dataEn) => {
         if (dataEn && typeof dataEn === "object") {
           if (dataEn.enemigosPorZona && typeof dataEn.enemigosPorZona === "object") {
-            state.ENEMIGOS_POR_ZONA = dataEn.enemigosPorZona;
+            const prevZonas = (state.ENEMIGOS_POR_ZONA && typeof state.ENEMIGOS_POR_ZONA === "object")
+              ? state.ENEMIGOS_POR_ZONA
+              : {};
+            const mergedZonas = Object.assign({}, prevZonas);
+            Object.keys(dataEn.enemigosPorZona).forEach((zId) => {
+              const remArr = Array.isArray(dataEn.enemigosPorZona[zId]) ? dataEn.enemigosPorZona[zId] : [];
+              const locArr = Array.isArray(prevZonas[zId]) ? prevZonas[zId] : [];
+              const locById = new Map(locArr.filter(Boolean).map((e) => [String(e.id), e]));
+              mergedZonas[zId] = remArr.map((enRem) => {
+                if (!enRem || typeof enRem !== "object") return enRem;
+                const enLoc = locById.get(String(enRem.id));
+                return normalizarEnemigoConImagenes(enRem, enLoc);
+              });
+            });
+            state.ENEMIGOS_POR_ZONA = mergedZonas;
           }
           if (dataEn.dropsAbsorbibles && typeof dataEn.dropsAbsorbibles === "object") {
             Object.assign(state.DROPS_ABSORBIBLES, dataEn.dropsAbsorbibles);
           }
-          if (dataEn.criaturasCustom && typeof dataEn.criaturasCustom === "object") {
-            state.CRIATURAS_CUSTOM = Object.assign({}, dataEn.criaturasCustom, state.CRIATURAS_CUSTOM || {});
+          if (dataEn.criaturasCustom) {
+            const remList = Array.isArray(dataEn.criaturasCustom)
+              ? dataEn.criaturasCustom
+              : Object.values(dataEn.criaturasCustom);
+            const locList = Array.isArray(state.CRIATURAS_CUSTOM)
+              ? state.CRIATURAS_CUSTOM
+              : (state.CRIATURAS_CUSTOM && typeof state.CRIATURAS_CUSTOM === "object"
+                  ? Object.values(state.CRIATURAS_CUSTOM)
+                  : []);
+            const byKey = new Map();
+            remList.filter(Boolean).forEach((c) => {
+              const k = String(c.zona || "bosque") + "::" + String(c.id || c.nombre || "");
+              byKey.set(k, normalizarEnemigoConImagenes(c, null));
+            });
+            locList.filter(Boolean).forEach((c) => {
+              const k = String(c.zona || "bosque") + "::" + String(c.id || c.nombre || "");
+              byKey.set(k, normalizarEnemigoConImagenes(c, byKey.get(k)));
+            });
+            state.CRIATURAS_CUSTOM = Array.from(byKey.values());
           }
           if (dataEn.criaturasDeleted && typeof dataEn.criaturasDeleted === "object") {
             state.CRIATURAS_DELETED = Object.assign({}, dataEn.criaturasDeleted, state.CRIATURAS_DELETED || {});
           }
-          if (typeof window !== "undefined" && typeof window.sincronizarCriaturasEnEstado === "function") { try { window.sincronizarCriaturasEnEstado(); } catch (_) {} }
+          if (typeof window !== "undefined" && typeof window.sincronizarCriaturasEnEstado === "function") {
+            try { window.sincronizarCriaturasEnEstado(); } catch (_) {}
+          }
           const screenJuego = document.getElementById("screenJuego");
           if (screenJuego && !screenJuego.classList.contains("hidden") && typeof window.pintarTodo === "function") {
             window.pintarTodo();
