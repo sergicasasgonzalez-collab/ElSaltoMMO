@@ -194,7 +194,7 @@
         z-index: 2;
         display: grid;
         grid-template-columns: repeat(var(--macro-cols, 8), minmax(118px, 1fr));
-        gap: 18px;
+        gap: 9px;
       }
       #mapaNivel3PuentesSvg {
         position: absolute;
@@ -309,15 +309,14 @@
         gap: 6px;
       }
       .mapa-leyenda-linea {
-        width: 18px;
-        height: 3px;
-        border-radius: 999px;
-        background: #c084fc;
+        width: 14px;
+        height: 8px;
+        border-radius: 2px;
+        background: #a855f7;
       }
       .mapa-leyenda-linea.bloqueada {
-        background: rgba(148, 163, 184, 0.45);
-        border-top: 1px dashed #94a3b8;
-        height: 0;
+        background: rgba(148, 163, 184, 0.35);
+        border: 1px dashed #94a3b8;
       }
     `;
     document.head.appendChild(st);
@@ -349,8 +348,8 @@
             <svg id="mapaNivel3PuentesSvg" aria-hidden="true"></svg>
           </div>
           <div class="mapa-leyenda-puentes">
-            <span class="mapa-leyenda-item"><span class="mapa-leyenda-linea"></span> Portal activo entre zonas descubiertas</span>
-            <span class="mapa-leyenda-item"><span class="mapa-leyenda-linea bloqueada"></span> Conexión hacia zona aún sin explorar</span>
+            <span class="mapa-leyenda-item"><span class="mapa-leyenda-linea"></span> Puente de portal entre zonas descubiertas</span>
+            <span class="mapa-leyenda-item"><span class="mapa-leyenda-linea bloqueada"></span> Conexión hacia zona sin explorar</span>
             <span class="muted">Cada recuadro representa una cuadrícula 20×20.</span>
           </div>
         </div>
@@ -524,7 +523,6 @@
       conexiones.push({ from: a, to: b, dir });
     });
 
-    // Detectar portales declarados en ZONAS si existen
     Object.keys(zonasData || {}).forEach((zId) => {
       const z = zonasData[zId];
       if (!z || typeof z !== "object") return;
@@ -620,25 +618,25 @@
 
       const { x1, y1, x2, y2 } = puntoBordeSector(rA, rB, stageRect);
       const activa = exploradasSet.has(c.from) && exploradasSet.has(c.to);
-      const stroke = activa ? "#c084fc" : "rgba(148, 163, 184, 0.42)";
-      const dash = activa ? "" : ` stroke-dasharray="5 4"`;
-      const mx = (x1 + x2) / 2;
-      const my = (y1 + y2) / 2;
-      const pw = Math.abs(x2 - x1) >= Math.abs(y2 - y1) ? Math.max(10, Math.abs(x2 - x1) + 6) : 10;
-      const ph = Math.abs(y2 - y1) > Math.abs(x2 - x1) ? Math.max(10, Math.abs(y2 - y1) + 6) : 10;
+      const fill = activa ? "#a855f7" : "rgba(148, 163, 184, 0.25)";
+      const stroke = activa ? "#d8b4fe" : "rgba(148, 163, 184, 0.55)";
+      const dash = activa ? "" : ` stroke-dasharray="3 2"`;
 
-      parts.push(
-        `<rect x="${(mx - pw / 2).toFixed(1)}" y="${(my - ph / 2).toFixed(1)}" width="${pw.toFixed(1)}" height="${ph.toFixed(1)}" rx="4" fill="rgba(15, 23, 42, 0.92)" stroke="${stroke}" stroke-width="1.5"${dash} />`
-      );
-      parts.push(
-        `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}" stroke-width="3" stroke-linecap="round"${dash} />`
-      );
-      parts.push(
-        `<circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="3.5" fill="${activa ? "#e9d5ff" : "#64748b"}" />`
-      );
-      parts.push(
-        `<circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="3.5" fill="${activa ? "#e9d5ff" : "#64748b"}" />`
-      );
+      const esHorizontal = Math.abs(x2 - x1) >= Math.abs(y2 - y1);
+      const left = Math.min(x1, x2);
+      const top = Math.min(y1, y2);
+      const span = esHorizontal ? Math.max(4, Math.abs(x2 - x1)) : Math.max(4, Math.abs(y2 - y1));
+      const grosor = 8;
+
+      if (esHorizontal) {
+        parts.push(
+          `<rect x="${left.toFixed(1)}" y="${(top - grosor / 2).toFixed(1)}" width="${span.toFixed(1)}" height="${grosor}" rx="2" fill="${fill}" stroke="${stroke}" stroke-width="1"${dash} />`
+        );
+      } else {
+        parts.push(
+          `<rect x="${(left - grosor / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${grosor}" height="${span.toFixed(1)}" rx="2" fill="${fill}" stroke="${stroke}" stroke-width="1"${dash} />`
+        );
+      }
     });
 
     svg.innerHTML = parts.join("");
