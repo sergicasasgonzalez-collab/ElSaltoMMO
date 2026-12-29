@@ -887,12 +887,12 @@ button.main:hover { background: #fbbf24; }
 .summary-window {
   width: min(540px, 96vw) !important;
   max-width: 540px !important;
-  min-height: min(720px, 90vh) !important;
-  max-height: 92vh !important;
+  min-height: auto !important;
+  max-height: 96vh !important;
   margin: auto !important;
   display: flex !important;
   flex-direction: column !important;
-  gap: 12px !important;
+  gap: 10px !important;
 }
 
 #combatSummaryModal .summary-header,
@@ -915,7 +915,7 @@ button.main:hover { background: #fbbf24; }
   align-items: center !important;
   justify-content: center !important;
   flex: 1 1 auto !important;
-  min-height: 300px !important;
+  min-height: 200px !important;
   width: 100% !important;
   padding: 14px !important;
   overflow: hidden !important;
@@ -927,9 +927,9 @@ button.main:hover { background: #fbbf24; }
 #combatSummaryModal img {
   width: auto !important;
   height: auto !important;
-  min-width: 220px !important;
-  max-width: min(100%, 440px) !important;
-  max-height: min(46vh, 360px) !important;
+  min-width: 180px !important;
+  max-width: min(100%, 420px) !important;
+  max-height: min(36vh, 280px) !important;
   object-fit: contain !important;
   display: block !important;
   margin: 0 auto !important;
