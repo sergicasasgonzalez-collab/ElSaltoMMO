@@ -728,7 +728,7 @@ function dispararPulsoAtaqueCombate() {
   if (frames.length >= 2) {
     _combatAnimFrameIdx = (_combatAnimFrameIdx + 1) % frames.length;
     aplicarFrameCombateEnDom(en);
-  aplicarRetratoJugadorEnDom();
+    aplicarRetratoJugadorEnDom();
   }
   const img = document.getElementById("enemyAnimImg");
   if (img && !img.classList.contains("hidden")) {
@@ -1125,3 +1125,360 @@ export function finalizarVictoriaCombate() {
 export function turnoEnemigoCombate() {
   if (!state.estadoCombate) return;
   const yo = state.yo;
+  const en = state.estadoCombate.enemigo;
+  if (en.hp <= 0) {
+    finalizarVictoriaCombate();
+    return;
+  }
+  const bonosEq = calcularBonosEquipo();
+  const elem = en.elemento || "viento";
+  const resTotal = ((yo.resistencias && yo.resistencias[elem]) ? yo.resistencias[elem] : 0) + (bonosEq.resistencias[elem] || 0);
+  const agil = (yo.atributos && yo.atributos.agilidad) ? yo.atributos.agilidad : 1;
+  const conc = (yo.atributos && yo.atributos.concentracion) ? yo.atributos.concentracion : 1;
+
+  const probEsquiva = Math.min(0.45, ((agil - 1) * 0.004) + ((conc - 1) * 0.002));
+  if (Math.random() < probEsquiva) {
+    escribirLogCombate("¡Esquivaste el zarpazo de <strong>" + en.nombre + "</strong>!");
+  } else {
+    const baseDano = yo.estilo === "Explorador" ? Math.max(5, en.ataque - 2) : en.ataque;
+    const reduccionAgil = Math.floor((agil - 1) * 0.25);
+    const reduccionRes = Math.min(Math.floor(baseDano * 0.65), Math.floor(resTotal * 0.12));
+    const dano = Math.max(2, baseDano - reduccionAgil - reduccionRes - bonosEq.reduccionDano);
+    let danoRestante = dano;
+    const escudoActual = obtenerEscudoPosada();
+    if (escudoActual > 0) {
+      const absorbido = Math.min(escudoActual, danoRestante);
+      yo.escudoPosada = escudoActual - absorbido;
+      danoRestante -= absorbido;
+      escribirLogCombate("El <strong>escudo de la posada</strong> absorbe <strong>" + absorbido + "</strong> de daño.");
+    }
+    yo.hp = yo.hp - danoRestante;
+    escribirLogCombate("<strong>" + en.nombre + "</strong> te golpea con " + elem + " por <strong>-" + danoRestante + " HP</strong>.");
+  }
+
+  if (yo.hp <= 0) {
+    const enNombre = en.nombre;
+    const zonaOrigen = state.estadoCombate ? state.estadoCombate.zId : yo.zona;
+    escribirLogCombate("<strong>Has caído en combate</strong> frente a " + enNombre + ". El Elfito viene a cobrarse el rescate...");
+    cerrarVentanaCombate();
+    if (typeof window.abrirDialogoElfitoRespawn === "function") {
+      window.abrirDialogoElfitoRespawn({
+        zonaOrigen,
+        enemigoNombre: enNombre
+      });
+    } else {
+      yo.hp = calcularVidaMaxima();
+      yo.zona = "villa";
+      yo.x = 10;
+      yo.y = 10;
+      const avisoRespawn = "Caíste ante <strong>" + enNombre + "</strong>. El Elfito te devolvió a <strong>Villa Robledal (10, 10)</strong> con " + yo.hp + " HP (Nivel actual: " + yo.nivel + ").";
+      if (typeof window.logMensaje === "function") {
+        window.logMensaje("Elfito", "«¡Te dije que no morías! " + enNombre + " te dejó sin fuerzas, así que vuelves a Villa Robledal, " + yo.nombre + ".»");
+      }
+      if (typeof window.mostrarAvisoSuceso === "function") {
+        window.mostrarAvisoSuceso(avisoRespawn, true);
+      }
+    }
+    return;
+  }
+
+  state.estadoCombate.turno += 1;
+  pintarVentanaCombate();
+}
+
+export function combateAtacarNormal() {
+  if (!state.estadoCombate) return;
+  const yo = state.yo;
+  const fue = (yo.atributos && yo.atributos.fuerza) ? yo.atributos.fuerza : 1;
+  const conc = (yo.atributos && yo.atributos.concentracion) ? yo.atributos.concentracion : 1;
+  const bonusMaestria = obtenerBonusCombateMaestria(yo, state.estadoCombate.enemigo);
+  const danoBase = Math.max(6, 10 + Math.floor((fue - 1) * 1.4) + Math.floor((conc - 1) * 0.5) + Math.floor(Math.random() * 5));
+  const dano = Math.max(1, Math.round(danoBase * bonusMaestria.multiplicador));
+  state.estadoCombate.enemigo.hp -= dano;
+  dispararPulsoAtaqueCombate();
+  escribirLogCombate("Atacas con rapidez a <strong>" + state.estadoCombate.enemigo.nombre + "</strong> e infliges <strong>" + dano + "</strong> de daño.");
+  if (state.estadoCombate.enemigo.hp <= 0) finalizarVictoriaCombate();
+  else turnoEnemigoCombate();
+}
+
+export function combateGolpePesado() {
+  if (!state.estadoCombate) return;
+  const yo = state.yo;
+  const fue = (yo.atributos && yo.atributos.fuerza) ? yo.atributos.fuerza : 1;
+  const conc = (yo.atributos && yo.atributos.concentracion) ? yo.atributos.concentracion : 1;
+  const acierta = Math.random() < Math.min(0.95, 0.72 + ((conc - 1) * 0.002));
+  if (!acierta) {
+    escribirLogCombate("¡Fallaste el <strong>ataque pesado</strong> contra " + state.estadoCombate.enemigo.nombre + "!");
+    turnoEnemigoCombate();
+    return;
+  }
+  const bonusMaestria = obtenerBonusCombateMaestria(yo, state.estadoCombate.enemigo);
+  const danoBase = Math.max(12, Math.round((18 + ((fue - 1) * 2.2)) * (1 + Math.random() * 0.25)));
+  const dano = Math.max(1, Math.round(danoBase * bonusMaestria.multiplicador));
+  state.estadoCombate.enemigo.hp -= dano;
+  dispararPulsoAtaqueCombate();
+  escribirLogCombate("¡Descargas un <strong>ataque pesado</strong> por <strong>" + dano + "</strong> de daño!");
+  if (state.estadoCombate.enemigo.hp <= 0) finalizarVictoriaCombate();
+  else turnoEnemigoCombate();
+}
+
+export function combateUsarMagia() {
+  if (!state.estadoCombate) return;
+  const costePm = 6;
+  if (state.estadoCombate.pm < costePm) {
+    escribirLogCombate("No tienes suficientes PM (" + state.estadoCombate.pm + "/" + costePm + "). Usa un ataque físico, ítem o huye.");
+    return;
+  }
+  state.estadoCombate.pm -= costePm;
+  const sab = (state.yo.atributos && state.yo.atributos.sabiduria) ? state.yo.atributos.sabiduria : 1;
+  const conc = (state.yo.atributos && state.yo.atributos.concentracion) ? state.yo.atributos.concentracion : 1;
+  const bonusMaestria = obtenerBonusCombateMaestria(state.yo, state.estadoCombate.enemigo);
+  const danoMagicoBase = Math.max(14, 16 + Math.floor((sab - 1) * 2.1) + Math.floor((conc - 1) * 0.7));
+  const danoMagico = Math.max(1, Math.round(danoMagicoBase * bonusMaestria.multiplicador));
+  state.estadoCombate.enemigo.hp -= danoMagico;
+  dispararPulsoAtaqueCombate();
+  escribirLogCombate("Lanzas un <strong>hechizo arcano</strong> (-" + costePm + " PM) por <strong>" + danoMagico + "</strong> de daño mágico.");
+  if (state.estadoCombate.enemigo.hp <= 0) finalizarVictoriaCombate();
+  else turnoEnemigoCombate();
+}
+
+export function combateEjecutarItem(idx) {
+  const yo = state.yo;
+  if (!state.estadoCombate || !Array.isArray(yo.mochila) || idx < 0 || idx >= yo.mochila.length) return;
+  const obj = yo.mochila[idx];
+  yo.mochila.splice(idx, 1);
+  toggleSubpanelCombate(null);
+
+  const esCurativo = /jarra|hidromiel|alfombra|pantufla|pocion|venda/i.test(obj);
+  if (esCurativo) {
+    const maxHp = calcularVidaMaxima();
+    const sab = (yo.atributos && yo.atributos.sabiduria) ? yo.atributos.sabiduria : 1;
+    const cura = 24 + Math.floor((sab - 1) * 1.5);
+    yo.hp = Math.min(maxHp, yo.hp + cura);
+    state.estadoCombate.pm = Math.min(state.estadoCombate.maxPm, state.estadoCombate.pm + 8);
+    escribirLogCombate("Usas <strong>«" + obj + "»</strong> y recuperas <strong>+" + cura + " HP</strong> y +8 PM.");
+    turnoEnemigoCombate();
+  } else {
+    const fue = (yo.atributos && yo.atributos.fuerza) ? yo.atributos.fuerza : 1;
+    const sue = (yo.atributos && yo.atributos.suerte) ? yo.atributos.suerte : 1;
+    const danoObj = Math.max(12, 15 + Math.floor((fue - 1) * 1.5) + Math.floor((sue - 1) * 1.2));
+    state.estadoCombate.enemigo.hp -= danoObj;
+    escribirLogCombate("¡Lanzas <strong>«" + obj + "»</strong> a " + state.estadoCombate.enemigo.nombre + " por <strong>" + danoObj + "</strong> de daño!");
+    if (state.estadoCombate.enemigo.hp <= 0) finalizarVictoriaCombate();
+    else turnoEnemigoCombate();
+  }
+}
+
+export function combateIntentarHuir() {
+  if (!state.estadoCombate) return;
+  const yo = state.yo;
+  const casillaCombate = state.estadoCombate.casillaTipo || (yo && tipoCasilla(yo.zona, yo.x, yo.y));
+  if (casillaCombate === "river") {
+    escribirLogCombate("La corriente del <strong>río</strong> es terreno difícil: <strong>no puedes huir</strong> en este combate.");
+    turnoEnemigoCombate();
+    return;
+  }
+  const agil = (state.yo.atributos && state.yo.atributos.agilidad) ? state.yo.atributos.agilidad : 1;
+  const sue = (state.yo.atributos && state.yo.atributos.suerte) ? state.yo.atributos.suerte : 1;
+  const en = state.estadoCombate.enemigo;
+  const factorFuerzaEnemigo = Math.max(0, (en.ataque - 12) * 0.015);
+  const probHuir = Math.max(0.20, Math.min(0.88, 0.58 + ((agil - 1) * 0.005) + ((sue - 1) * 0.002) - factorFuerzaEnemigo));
+  if (Math.random() < probHuir) {
+    if (typeof window.logMensaje === "function") {
+      window.logMensaje("Huida", "Escapaste de <strong>" + en.nombre + "</strong> (" + Math.round(probHuir * 100) + "% prob.).");
+    }
+    cerrarVentanaCombate();
+  } else {
+    escribirLogCombate("¡No lograste huir de <strong>" + en.nombre + "</strong> (" + Math.round(probHuir * 100) + "% prob.)!");
+    turnoEnemigoCombate();
+  }
+}
+
+export function comprobarEncuentroAlMoverse(zId, x, y, t) {
+  const z = ZONAS[zId];
+  if (!z || z.segura) return false;
+  const prob = probabilidadEncuentroCasilla(zId, t);
+  const pct = Math.round(prob * 100);
+  if (Math.random() < prob) {
+    abrirVentanaCombate(zId, t, pct);
+    return true;
+  }
+  return false;
+}
+
+export function moverA(nx, ny) {
+  if (state.transicionPortalEnCurso) return;
+  const yo = state.yo;
+  const estabaEnInterior = Boolean(state.enInteriorCasa);
+  const tipoActual = tipoCasilla(yo.zona, yo.x, yo.y);
+  const stepDx = nx - yo.x;
+  const stepDy = ny - yo.y;
+
+  if (tipoActual === "portal") {
+    const sal = direccionSalidaPortal(yo.zona, yo.x, yo.y);
+    const intentaSalirPorBorde = (nx < 0 || nx > 19 || ny < 0 || ny > 19);
+    const avanzaHaciaArco = sal && ((sal.dx !== 0 && stepDx === sal.dx) || (sal.dy !== 0 && stepDy === sal.dy));
+    if (intentaSalirPorBorde || avanzaHaciaArco) {
+      state.enInteriorCasa = false;
+      atravesarPortalActual(true);
+      return;
+    }
+  }
+
+  const tx = Math.max(0, Math.min(19, nx));
+  const ty = Math.max(0, Math.min(19, ny));
+  const check = puedeMoverDeA(yo.zona, yo.x, yo.y, tx, ty);
+  if (!check.ok) {
+    const infoEl = document.getElementById("lblCasillaInfo");
+    if (infoEl) infoEl.textContent = check.puertaCerrada ? check.motivo : ("Paso bloqueado: " + check.motivo);
+    if (typeof window.logMensaje === "function") {
+      window.logMensaje(check.puertaCerrada ? "Puerta" : "Movimiento", check.motivo);
+    }
+    return;
+  }
+
+  if (estabaEnInterior && (yo.x !== tx || yo.y !== ty)) {
+    state.enInteriorCasa = false;
+    cerrarMercadoModal();
+    cerrarPosadaModal();
+  }
+
+  yo.x = tx;
+  yo.y = ty;
+  registrarEventoMision("mover_casilla", { zona: yo.zona, x: yo.x, y: yo.y });
+  const tLlegada = tipoCasilla(yo.zona, yo.x, yo.y);
+  const infoLlegada = resolverCasilla(yo.zona, yo.x, yo.y);
+
+  if (tLlegada === "portal") {
+    const destInfo = obtenerDestinoPortalActual(yo.zona, yo.x, yo.y);
+    if (typeof window.logMensaje === "function") {
+      window.logMensaje("Portalada", "Entras bajo el arco de " + destInfo.etiqueta + " (" + yo.x + ", " + yo.y + "). Da un paso más hacia la bruma para cruzar.");
+    }
+    if (typeof window.pintarTodo === "function") window.pintarTodo();
+    guardarPartida();
+    return;
+  }
+
+  if (tLlegada === "cantina" && infoLlegada.entrable) {
+    state.enInteriorCasa = true;
+    if (typeof window.entrarInteriorCasa === "function") {
+      window.entrarInteriorCasa();
+    }
+    if (typeof window.pintarTodo === "function") window.pintarTodo();
+    if (typeof window.mostrarNivel === "function") window.mostrarNivel(1);
+    if (typeof window.logMensaje === "function") {
+      window.logMensaje("Interior", "Entras en " + (infoLlegada.titulo || "el interior") + " (" + yo.x + ", " + yo.y + ").");
+    }
+    if (esCasillaForja(yo.zona, yo.x, yo.y)) {
+      if (typeof window.logMensaje === "function") {
+        window.logMensaje("Forja", "Estás dentro de la forja. Pulsa «Forjar» cuando quieras usar el yunque.");
+      }
+    } else if (esCasillaCantinaExacta(yo.zona, yo.x, yo.y) && !esCasillaMercado(yo.zona, yo.x, yo.y)) {
+      abrirPosadaModal();
+    } else if (esCasillaMercado(yo.zona, yo.x, yo.y) && !esCasillaCantinaExacta(yo.zona, yo.x, yo.y)) {
+      abrirMercadoModal();
+    }
+    guardarPartida();
+    return;
+  }
+
+  if (esCasillaMercado(yo.zona, yo.x, yo.y)) {
+    if (typeof window.pintarTodo === "function") window.pintarTodo();
+    guardarPartida();
+    if (typeof window.logMensaje === "function") {
+      window.logMensaje("Mercado", "Llegas a " + obtenerNombreMercadoActual() + " (" + yo.x + ", " + yo.y + "). Pulsa «Entrar al Mercado» para comerciar.");
+    }
+    return;
+  }
+  const huboCombate = comprobarEncuentroAlMoverse(yo.zona, yo.x, yo.y, tLlegada);
+  if (!huboCombate && typeof window.pintarTodo === "function") {
+    window.pintarTodo();
+  }
+  guardarPartida();
+}
+
+export function irCasilla(tx, ty) {
+  if (state.esMasterActivo && state.pintarAlClicActivo && typeof window.aplicarBrochaCasilla === "function") {
+    window.aplicarBrochaCasilla(tx, ty);
+    return;
+  }
+  if (tx === state.yo.x && ty === state.yo.y) {
+    return;
+  }
+  const nx = state.yo.x + (tx > state.yo.x ? 1 : tx < state.yo.x ? -1 : 0);
+  const ny = state.yo.y + (ty > state.yo.y ? 1 : ty < state.yo.y ? -1 : 0);
+  moverA(nx, ny);
+}
+
+export function cambiarZona(zId) {
+  if (!ZONAS[zId]) return;
+  state.enInteriorCasa = false;
+  state.yo.zona = zId;
+  state.yo.x = ZONAS[zId].spawn[0];
+  state.yo.y = ZONAS[zId].spawn[1];
+  if (typeof window.mostrarNivel === "function") window.mostrarNivel(2);
+  if (typeof window.pintarTodo === "function") window.pintarTodo();
+  try { registrarExploracionZonaMaestria(zId, 5); } catch (_) {}
+  if (typeof window.logMensaje === "function") {
+    window.logMensaje("Viaje", "Cruzas hacia " + ZONAS[zId].nombre + " (" + ZONAS[zId].continente + ").");
+  }
+  guardarPartida();
+}
+
+export function accionCasilla() {
+  normalizarFichaJugador();
+  const yo = state.yo;
+  const z = ZONAS[yo.zona];
+  const info = resolverCasilla(yo.zona, yo.x, yo.y);
+  const t = info.tipo;
+  if (t === "portal") {
+    atravesarPortalActual(true);
+    return;
+  }
+  const maxHp = calcularVidaMaxima();
+  if (t === "cantina" || z.segura) {
+    const bonosEq = calcularBonosEquipo();
+    const bonusSab = Math.floor(((yo.atributos.sabiduria || 1) - 1) * 1.5);
+    const curacion = (yo.estilo === "Parroquiano" ? 100 : 85) + bonusSab + bonosEq.extraHpDescanso;
+    yo.hp = Math.min(maxHp, yo.hp + curacion);
+    if (typeof window.pintarTodo === "function") window.pintarTodo();
+    if (typeof window.logMensaje === "function") {
+      window.logMensaje("Descanso", yo.nombre + " descansa en " + z.nombre + " y recupera vida (" + yo.hp + "/" + maxHp + " HP).");
+    }
+  } else {
+    const enemigoBuscado = elegirEnemigoParaZona(yo.zona);
+    const pmMaxBusq = calcularPmMaximos();
+    state.estadoCombate = {
+      zId: yo.zona,
+      casillaTipo: t,
+      probPct: 100,
+      enemigo: enemigoBuscado,
+      pm: pmMaxBusq,
+      maxPm: pmMaxBusq,
+      turno: 1,
+      log: []
+    };
+    const modalB = document.getElementById("combatModal");
+    if (modalB) {
+      if (modalB.parentElement !== document.body) document.body.appendChild(modalB);
+      asegurarEstructuraCombateModal(modalB);
+      modalB.classList.remove("hidden");
+    }
+    const subB = document.getElementById("combatSubpanelItems");
+    if (subB) subB.classList.add("hidden");
+    escribirLogCombate("<strong>¡Exploraste la zona y encontraste a " + enemigoBuscado.nombre + "!</strong> (Elemento: " + enemigoBuscado.elemento + ", PV: " + enemigoBuscado.maxHp + ").");
+    if (typeof window.logMensaje === "function") {
+      window.logMensaje("Explorar", yo.nombre + " explora (" + yo.x + "," + yo.y + ") en " + z.nombre + " y provoca un encuentro con <strong>" + enemigoBuscado.nombre + "</strong>.");
+    }
+    pintarVentanaCombate();
+    iniciarAnimacionCombate(enemigoBuscado);
+  }
+  guardarPartida();
+}
+
+if (typeof window !== "undefined") {
+  window.abrirPosadaModal = abrirPosadaModal;
+  window.cerrarPosadaModal = cerrarPosadaModal;
+  window.elegirOpcionPosada = elegirOpcionPosada;
+  window.accionCasilla = accionCasilla;
+}
