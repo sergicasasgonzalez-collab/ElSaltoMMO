@@ -89,7 +89,7 @@
           ? zonasData[region].nombre
           : (region === "bosque" ? "Bosque Susurrante" : (region === "dunas" ? "Dunas" : region));
 
-const nombresDefecto = {
+        const nombresDefecto = {
           villa: "Villa Robledal",
           dunas: "Dunas del Espejismo",
           bosque: "Bosque Susurrante",
@@ -320,7 +320,6 @@ const nombresDefecto = {
     return modal;
   }
 
-
   const _miniCache = new Map();
 
   function obtenerTipoCasillaSeguro(zonaId, x, y) {
@@ -330,31 +329,51 @@ const nombresDefecto = {
       } catch (_e) {}
     }
     const st = getState();
-    const key = `${zonaId}:${x},${y}`;
-    const ed = st && st.EDICIONES_MAPA && st.EDICIONES_MAPA[key];
-    if (ed && ed.tipo) return ed.tipo;
-    const zObj = getZonasData()[zonaId] || {};
-    if (zonaId === "villa") {
-      if (x === 10 && y === 10) return "cantina";
-      if (x === 19 || x === 0 || y === 0 || y === 19) return "portal";
-      if (x === 10 || y === 10) return "path";
-      return "grass";
+    const ediciones = (st && st.EDICIONES_MAPA) || window.EDICIONES_MAPA || null;
+    const ed = ediciones && ediciones[`${zonaId}:${x},${y}`];
+    if (ed && ed.tipo) {
+      if (ed.tipo === "camino") return "path";
+      if (ed.tipo === "casa" || ed.tipo === "forja" || ed.tipo === "herreria") return "cantina";
+      if (ed.tipo === "muro") return "wall";
+      if (ed.tipo === "portal") return "portal";
+      if (ed.tipo === "bosque") return "tree";
+      if (ed.tipo === "piedra") return "stone";
+      if (ed.tipo === "mena_carbon") return "stone_coal";
+      if (ed.tipo === "mena_hierro") return "stone_iron";
+      if (ed.tipo === "duna") return "sand";
+      if (ed.tipo === "hierba") return "grass";
+      if (ed.tipo === "rio" || ed.tipo === "agua") return "river";
+      return ed.tipo;
     }
-    if (zonaId.includes("duna") || (zObj.region === "dunas")) return "sand";
-    if (zonaId.includes("bosque") || (zObj.region === "bosque")) return (x + y) % 7 === 0 ? "tree" : "grass";
+    const z = getZonasData()[zonaId];
+    if (!z) return "grass";
+    if (z.cantina && z.cantina[0] === x && z.cantina[1] === y) return "cantina";
+    if (z.mercado && z.mercado[0] === x && z.mercado[1] === y) return "cantina";
+    if (z.portal && z.portal[0] === x && z.portal[1] === y) return "portal";
+    if (z.portalNorte && z.portalNorte[0] === x && z.portalNorte[1] === y) return "portal";
+    if (z.portalEste && z.portalEste[0] === x && z.portalEste[1] === y) return "portal";
+    if (z.portalSur && z.portalSur[0] === x && z.portalSur[1] === y) return "portal";
+    if (zonaId === "villa" && x === 11 && y >= 1 && y <= 10) return "path";
+    if (zonaId === "dunas" && x === 11 && y >= 10 && y <= 18) return "path";
+    if (y === 10 && x >= 1 && x <= 18) return "path";
+    if (zonaId === "bosque" && ((x * 5 + y * 3) % 8 === 0)) return "tree";
+    if (zonaId === "dunas") return "sand";
     return "grass";
   }
 
   function firmaEdicionesZona(zonaId) {
     const st = getState();
-    const edMap = st && st.EDICIONES_MAPA;
+    const edMap = (st && st.EDICIONES_MAPA) || window.EDICIONES_MAPA;
     if (!edMap || typeof edMap !== "object") return "0";
     let h = 0;
     const prefix = zonaId + ":";
     for (const k of Object.keys(edMap)) {
       if (k.startsWith(prefix)) {
         const v = edMap[k];
-        h = (h * 31 + (v && v.tipo ? String(v.tipo).charCodeAt(0) : 1)) % 1000003;
+        const sig = `${v && v.tipo ? v.tipo : ""}:${v && v.puerta ? v.puerta : ""}`;
+        for (let i = 0; i < sig.length; i++) {
+          h = (h * 31 + sig.charCodeAt(i)) % 1000003;
+        }
       }
     }
     return String(h);
@@ -405,7 +424,9 @@ const nombresDefecto = {
         }
       }
 
-      // Contorno sutil para casas/edificios aislados y ríos
+      // Contorno sutil para casas/edificios aislados, puerta y ríos
+      const st = getState();
+      const ediciones = (st && st.EDICIONES_MAPA) || window.EDICIONES_MAPA || {};
       for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
           const tc = obtenerTipoCasillaSeguro(zonaId, x, y);
@@ -413,8 +434,15 @@ const nombresDefecto = {
             bctx.strokeStyle = "#fef3c7";
             bctx.lineWidth = 1;
             bctx.strokeRect(x * scale + 0.5, y * scale + 0.5, scale - 1, scale - 1);
+            const ed = ediciones[`${zonaId}:${x},${y}`];
+            const puerta = (ed && ed.puerta) || "sur";
+            bctx.fillStyle = "#38bdf8";
+            if (puerta === "norte") bctx.fillRect(x * scale + 1, y * scale, scale - 2, 1);
+            else if (puerta === "este") bctx.fillRect((x + 1) * scale - 1, y * scale + 1, 1, scale - 2);
+            else if (puerta === "oeste") bctx.fillRect(x * scale, y * scale + 1, 1, scale - 2);
+            else bctx.fillRect(x * scale + 1, (y + 1) * scale - 1, scale - 2, 1);
           } else if (tc === "river") {
-            bctx.fillStyle = "rgba(224, 242, 254, 0.35)";
+            bctx.fillStyle = "rgba(224, 242, 254, 0.38)";
             bctx.fillRect(x * scale + 1, y * scale + 1, scale - 2, 1);
           }
         }
