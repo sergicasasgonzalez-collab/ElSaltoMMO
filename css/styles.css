@@ -612,8 +612,8 @@ button.main:hover { background: #fbbf24; }
 .summary-window {
   width: min(540px, 96vw);
   max-width: 540px;
-  min-height: min(680px, 88vh);
-  max-height: 92vh;
+  min-height: min(700px, 90vh);
+  max-height: 94vh;
   overflow-y: auto;
   background: #141d2c;
   border: 2px solid #38bdf8;
@@ -696,7 +696,7 @@ button.main:hover { background: #fbbf24; }
 @media (max-width: 680px) {
   .summary-window {
     width: min(94vw, 480px);
-    min-height: min(600px, 86vh);
+    min-height: min(620px, 88vh);
     padding: 14px 16px;
   }
   .summary-enemy-stage,
@@ -880,15 +880,15 @@ button.main:hover { background: #fbbf24; }
 }
 
 
-/* Ajuste final del resumen de combate: el doble de ancho (540px), más alto y con imagen grande sin solapes */
+/* Ajuste final del resumen de combate: el doble de ancho (540px), +20px de altura y con imagen grande sin solapes */
 #combatSummaryModal .summary-window,
 #combatSummaryModal .modal-card,
 #combatSummaryModal .mercado-window,
 .summary-window {
   width: min(540px, 96vw) !important;
   max-width: 540px !important;
-  min-height: min(720px, 90vh) !important;
-  max-height: 92vh !important;
+  min-height: min(740px, 92vh) !important;
+  max-height: 94vh !important;
   margin: auto !important;
   display: flex !important;
   flex-direction: column !important;
@@ -915,7 +915,7 @@ button.main:hover { background: #fbbf24; }
   align-items: center !important;
   justify-content: center !important;
   flex: 1 1 auto !important;
-  min-height: 300px !important;
+  min-height: 320px !important;
   width: 100% !important;
   padding: 14px !important;
   overflow: hidden !important;
@@ -952,7 +952,7 @@ button.main:hover { background: #fbbf24; }
   .summary-window {
     width: min(94vw, 480px) !important;
     max-width: 480px !important;
-    min-height: min(620px, 88vh) !important;
+    min-height: min(640px, 90vh) !important;
   }
   #summaryEnemyImg,
   #combatSummaryModal img {
