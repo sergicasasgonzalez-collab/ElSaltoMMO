@@ -62,7 +62,8 @@ function actualizarPreviewImgsCriatura() {
     img.onload = () => {
       img.style.display = "";
     };
-    img.src = ruta;
+    const sep = ruta.includes("?") ? "&" : "?";
+    img.src = /^(https?:\/\/|data:image\/)/i.test(ruta) ? ruta : (ruta + sep + "v=" + Date.now());
   });
 }
 
@@ -109,6 +110,28 @@ function construirCatalogoCriaturas() {
   const lista = [];
   const seenIds = new Set();
 
+  state.CRIATURAS_CUSTOM.forEach((c) => {
+    if (!c || !c.id) return;
+    const zonaKey = String(c.zona || "bosque");
+    const claveUnica = zonaKey + "::" + String(c.id);
+    if (seenIds.has(claveUnica)) return;
+    seenIds.add(claveUnica);
+    const imgCombate = normalizarRutaEnemigo(c.imgCombate || c.img || c.imgFrameA || "");
+    const imgHuir = normalizarRutaEnemigo(c.imgHuir || c.imgFrameB || "");
+    const imgVencido = normalizarRutaEnemigo(c.imgVencido || c.imgDerrotado || "");
+    lista.push({
+      ...c,
+      id: String(c.id),
+      zona: zonaKey,
+      img: imgCombate,
+      imgCombate,
+      imgHuir,
+      imgVencido,
+      drops: Array.isArray(c.drops) ? c.drops.map(normalizarDropEntry).filter(Boolean) : [],
+      esCustom: true
+    });
+  });
+
   obtenerZonasDisponibles().forEach((zId) => {
     const arr = Array.isArray(state.ENEMIGOS_POR_ZONA[zId]) ? state.ENEMIGOS_POR_ZONA[zId] : [];
     arr.forEach((en) => {
@@ -118,16 +141,17 @@ function construirCatalogoCriaturas() {
       const claveUnica = zonaKey + "::" + idStr;
       if (seenIds.has(claveUnica)) return;
       seenIds.add(claveUnica);
+      const customMatch = customMap.get(idStr);
       const drops = Array.isArray(en.drops)
         ? en.drops.map(normalizarDropEntry).filter(Boolean)
         : (Array.isArray(en.dropsPosibles) ? en.dropsPosibles.map(normalizarDropEntry).filter(Boolean) : []);
-      const imgCombate = normalizarRutaEnemigo(en.imgCombate || en.img || en.imgFrameA || "");
-      const imgHuir = normalizarRutaEnemigo(en.imgHuir || en.imgFrameB || "");
-      const imgVencido = normalizarRutaEnemigo(en.imgVencido || en.imgDerrotado || "");
+      const imgCombate = normalizarRutaEnemigo(en.imgCombate || en.img || en.imgFrameA || customMatch?.imgCombate || customMatch?.img || "");
+      const imgHuir = normalizarRutaEnemigo(en.imgHuir || en.imgFrameB || customMatch?.imgHuir || "");
+      const imgVencido = normalizarRutaEnemigo(en.imgVencido || en.imgDerrotado || customMatch?.imgVencido || "");
       lista.push({
         id: idStr,
         nombre: en.nombre || idStr,
-        zona: en.zona || zId,
+        zona: zonaKey,
         elemento: en.elemento || "neutro",
         rangoNivel: en.rangoNivel || "Nv. 1-5",
         hpBase: Number(en.hpBase ?? en.hp ?? 40) || 40,
@@ -141,29 +165,8 @@ function construirCatalogoCriaturas() {
         imgHuir,
         imgVencido,
         drops,
-        esCustom: customMap.has(idStr)
+        esCustom: Boolean(customMatch)
       });
-    });
-  });
-
-  state.CRIATURAS_CUSTOM.forEach((c) => {
-    if (!c || !c.id) return;
-    const zonaKey = String(c.zona || "bosque");
-    const claveUnica = zonaKey + "::" + String(c.id);
-    if (seenIds.has(claveUnica)) return;
-    seenIds.add(claveUnica);
-    const imgCombate = normalizarRutaEnemigo(c.imgCombate || c.img || c.imgFrameA || "");
-    const imgHuir = normalizarRutaEnemigo(c.imgHuir || c.imgFrameB || "");
-    const imgVencido = normalizarRutaEnemigo(c.imgVencido || c.imgDerrotado || "");
-    lista.push({
-      ...c,
-      id: String(c.id),
-      img: imgCombate,
-      imgCombate,
-      imgHuir,
-      imgVencido,
-      drops: Array.isArray(c.drops) ? c.drops.map(normalizarDropEntry).filter(Boolean) : [],
-      esCustom: true
     });
   });
 
@@ -202,6 +205,9 @@ function registrarCriaturaEnZona(criatura) {
     imgCombate,
     imgHuir,
     imgVencido,
+    imgDerrotado: imgVencido,
+    imgFrameA: imgCombate,
+    imgFrameB: imgHuir,
     drops: criatura.drops || [],
     dropsPosibles,
     dropGarantizadoOProb: firstDrop
@@ -289,6 +295,38 @@ function buscarCriaturaEnCatalogo(idCriatura, zonaOpcional) {
   return cat.find((c) => c.id === idCriatura) || null;
 }
 
+function sincronizarCombateActivoConCriatura(criatura) {
+  if (!criatura || typeof window === "undefined") return;
+  const targets = [
+    state?.combate,
+    state?.combateActual,
+    state?.enemigoActivo,
+    window.combateActual,
+    window.enemigoActivo
+  ].filter((obj) => obj && typeof obj === "object");
+
+  targets.forEach((obj) => {
+    const en = obj.enemigo && typeof obj.enemigo === "object" ? obj.enemigo : obj;
+    const mismoId = en.id && String(en.id) === String(criatura.id);
+    const mismoNombre = en.nombre && String(en.nombre).toLowerCase() === String(criatura.nombre).toLowerCase();
+    if (!mismoId && !mismoNombre) return;
+    en.img = criatura.imgCombate || en.img || "";
+    en.imgCombate = criatura.imgCombate || en.imgCombate || "";
+    en.imgHuir = criatura.imgHuir || en.imgHuir || "";
+    en.imgVencido = criatura.imgVencido || en.imgVencido || "";
+    en.imgDerrotado = criatura.imgVencido || en.imgDerrotado || "";
+    en.imgFrameA = criatura.imgCombate || en.imgFrameA || "";
+    en.imgFrameB = criatura.imgHuir || en.imgHuir || "";
+  });
+
+  if (typeof window.actualizarArteCombate === "function") {
+    try { window.actualizarArteCombate(criatura); } catch (_) {}
+  }
+  if (typeof window.pintarCombate === "function") {
+    try { window.pintarCombate(); } catch (_) {}
+  }
+}
+
 export function clonarCriaturaComoPlantilla(idCriatura, zonaOrigen) {
   const base = buscarCriaturaEnCatalogo(idCriatura, zonaOrigen);
   if (!base) return;
@@ -362,9 +400,27 @@ export function guardarCriaturaCatalogoAdmin() {
   const editId = String(document.getElementById("criaturaEditId")?.value || "").trim();
   const id = editId || ("mob_" + nombre.toLowerCase().replace(/[^a-z0-9]+/g, "_") + "_" + Date.now().toString(36).slice(-4));
   const zona = String(document.getElementById("criaturaZona")?.value || "bosque");
-  const imgCombate = normalizarRutaEnemigo(document.getElementById("criaturaImgCombate")?.value || "");
-  const imgHuir = normalizarRutaEnemigo(document.getElementById("criaturaImgHuir")?.value || "");
-  const imgVencido = normalizarRutaEnemigo(document.getElementById("criaturaImgVencido")?.value || "");
+
+  const prevCustom = state.CRIATURAS_CUSTOM.find(
+    (c) => c && String(c.id) === id && String(c.zona || "bosque") === zona
+  ) || null;
+  const prevZonaEntry = Array.isArray(state.ENEMIGOS_POR_ZONA[zona])
+    ? (state.ENEMIGOS_POR_ZONA[zona].find((e) => e && String(e.id) === id) || null)
+    : null;
+
+  const rawCombate = String(document.getElementById("criaturaImgCombate")?.value || "").trim();
+  const rawHuir = String(document.getElementById("criaturaImgHuir")?.value || "").trim();
+  const rawVencido = String(document.getElementById("criaturaImgVencido")?.value || "").trim();
+
+  const imgCombate = rawCombate
+    ? normalizarRutaEnemigo(rawCombate)
+    : normalizarRutaEnemigo(prevCustom?.imgCombate || prevCustom?.img || prevZonaEntry?.imgCombate || prevZonaEntry?.img || "");
+  const imgHuir = rawHuir
+    ? normalizarRutaEnemigo(rawHuir)
+    : normalizarRutaEnemigo(prevCustom?.imgHuir || prevZonaEntry?.imgHuir || "");
+  const imgVencido = rawVencido
+    ? normalizarRutaEnemigo(rawVencido)
+    : normalizarRutaEnemigo(prevCustom?.imgVencido || prevCustom?.imgDerrotado || prevZonaEntry?.imgVencido || prevZonaEntry?.imgDerrotado || "");
 
   const criatura = {
     id,
@@ -382,6 +438,9 @@ export function guardarCriaturaCatalogoAdmin() {
     imgCombate,
     imgHuir,
     imgVencido,
+    imgDerrotado: imgVencido,
+    imgFrameA: imgCombate,
+    imgFrameB: imgHuir,
     drops: leerDropsDesdeDom(),
     esCustom: true
   };
@@ -406,6 +465,7 @@ export function guardarCriaturaCatalogoAdmin() {
   if (typeof window !== "undefined" && typeof window.guardarEnemigosMundoDb === "function") {
     try { window.guardarEnemigosMundoDb(); } catch (_) {}
   }
+  sincronizarCombateActivoConCriatura(criatura);
   sincronizarDatalistImagenesEnemigos();
   actualizarPreviewImgsCriatura();
   renderizarCatalogoCriaturasAdmin();
