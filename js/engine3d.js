@@ -171,6 +171,7 @@ function crearTexturaCasilla(tipo, zId) {
     stone: ["#526075", "#3f4b5e", "#687891"],
     wall: ["#3b485e", "#2a3446", "#4f607d"],
     sand: ["#8f6f34", "#785c29", "#a88440"],
+    river: ["#1d6fa5", "#14537d", "#38bdf8"],
     grass: ["#23422c", "#1b3322", "#2e573a"]
   };
   const pal = colores[tipo] || colores.grass;
@@ -185,9 +186,22 @@ function crearTexturaCasilla(tipo, zId) {
     ctx.fillRect(px, py, 6, 6);
   }
 
-  ctx.strokeStyle = "rgba(226, 232, 240, 0.22)";
-  ctx.lineWidth = 5;
-  ctx.strokeRect(3, 3, 122, 122);
+  if (tipo === "river") {
+    ctx.strokeStyle = "rgba(186, 230, 253, 0.45)";
+    ctx.lineWidth = 3;
+    for (let w = 0; w < 6; w++) {
+      const wy = 18 + w * 18;
+      ctx.beginPath();
+      ctx.moveTo(8, wy);
+      ctx.quadraticCurveTo(38, wy - 6, 64, wy);
+      ctx.quadraticCurveTo(92, wy + 6, 120, wy);
+      ctx.stroke();
+    }
+  } else {
+    ctx.strokeStyle = "rgba(226, 232, 240, 0.22)";
+    ctx.lineWidth = 5;
+    ctx.strokeRect(3, 3, 122, 122);
+  }
 
   const tex = configurarTextura(new THREE.CanvasTexture(canvas), false);
   engine3d.texturasCache[cacheKey] = tex;
@@ -688,12 +702,45 @@ function reconstruirMundo3D(zId) {
       const t = tipoCasilla(zId, x, y);
       if (!tileMatPorTipo[t]) {
         const tex = crearTexturaCasilla(t, zId);
-        tileMatPorTipo[t] = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
+        if (t === "river") {
+          tileMatPorTipo[t] = new THREE.MeshStandardMaterial({
+            map: tex,
+            color: 0x38bdf8,
+            emissive: 0x0c4a6e,
+            emissiveIntensity: 0.35,
+            roughness: 0.18,
+            metalness: 0.35,
+            transparent: true,
+            opacity: 0.92
+          });
+        } else {
+          tileMatPorTipo[t] = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
+        }
         sharedMaterials.push(tileMatPorTipo[t]);
       }
       const tile = new THREE.Mesh(tileGeo, tileMatPorTipo[t]);
-      tile.position.set(x + 0.5, -0.07, y + 0.5);
+      tile.position.set(x + 0.5, t === "river" ? -0.11 : -0.07, y + 0.5);
       engine3d.worldGroup.add(tile);
+
+      if (t === "river") {
+        const waterGeo = new THREE.PlaneGeometry(0.96, 0.96);
+        const waterMat = new THREE.MeshStandardMaterial({
+          color: 0x0ea5e9,
+          emissive: 0x0369a1,
+          emissiveIntensity: 0.25,
+          roughness: 0.12,
+          metalness: 0.45,
+          transparent: true,
+          opacity: 0.58
+        });
+        sharedMaterials.push(waterGeo, waterMat);
+        const waterSurface = new THREE.Mesh(waterGeo, waterMat);
+        waterSurface.rotation.x = -Math.PI / 2;
+        waterSurface.position.set(x + 0.5, -0.032, y + 0.5);
+        waterSurface.userData.isRiverWater = true;
+        waterSurface.userData.phase = (x * 0.7 + y * 1.1);
+        engine3d.worldGroup.add(waterSurface);
+      }
 
       if (t === "path" || esTipoEdificio3D(t, zId, x, y)) {
         const acera = new THREE.Mesh(curbGeo, curbMat);
@@ -1060,13 +1107,23 @@ function arrancarBucleRender3D() {
     engine3d.camera.position.copy(engine3d.camPosActual);
     engine3d.camera.lookAt(engine3d.camLookActual);
 
-    if (engine3d.portalEffectGroup && engine3d.portalEffectGroup.visible && engine3d.clock) {
+    if (engine3d.clock) {
       const t = engine3d.clock.getElapsedTime();
-      if (engine3d.portalMesh) {
-        engine3d.portalMesh.material.opacity = 0.35 + Math.sin(t * 4) * 0.14;
+      if (engine3d.portalEffectGroup && engine3d.portalEffectGroup.visible) {
+        if (engine3d.portalMesh) {
+          engine3d.portalMesh.material.opacity = 0.35 + Math.sin(t * 4) * 0.14;
+        }
+        if (engine3d.portalParticles) {
+          engine3d.portalParticles.rotation.y = t * 1.4;
+        }
       }
-      if (engine3d.portalParticles) {
-        engine3d.portalParticles.rotation.y = t * 1.4;
+      if (engine3d.worldGroup && engine3d.worldGroup.visible) {
+        engine3d.worldGroup.children.forEach((child) => {
+          if (child && child.userData && child.userData.isRiverWater) {
+            const ph = child.userData.phase || 0;
+            child.position.y = -0.032 + Math.sin(t * 2.2 + ph) * 0.012;
+          }
+        });
       }
     }
 
