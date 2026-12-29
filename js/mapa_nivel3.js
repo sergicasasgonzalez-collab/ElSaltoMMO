@@ -174,7 +174,7 @@ const nombresDefecto = {
     st.id = "mapaNivel3Style";
     st.textContent = `
       #mapaNivel3Modal .mapa-card {
-        width: min(820px, 95vw);
+        width: min(860px, 95vw);
         max-width: 95vw;
         display: flex;
         flex-direction: column;
@@ -182,49 +182,57 @@ const nombresDefecto = {
       }
       #mapaNivel3Grid {
         display: grid;
-        grid-template-columns: repeat(var(--macro-cols, 3), minmax(110px, 1fr));
-        gap: 10px;
-        padding: 10px;
+        grid-template-columns: repeat(var(--macro-cols, 8), minmax(76px, 1fr));
+        gap: 6px;
+        padding: 8px;
         border-radius: 12px;
         background: rgba(9, 14, 24, 0.92);
         border: 1px solid #2b3f5e;
         overflow: auto;
+        max-height: 68vh;
       }
       .macro-sector {
         aspect-ratio: 1 / 1;
         min-height: 0;
-        padding: 10px;
-        border-radius: 10px;
+        padding: 6px;
+        border-radius: 7px;
         border: 1px solid #33486b;
         background: rgba(15, 23, 42, 0.85);
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        gap: 6px;
+        gap: 3px;
         position: relative;
+        overflow: hidden;
       }
       .macro-vacio {
         aspect-ratio: 1 / 1;
-        border-radius: 10px;
-        border: 1px dashed rgba(51, 72, 107, 0.35);
-        background: rgba(7, 11, 19, 0.45);
+        border-radius: 7px;
+        border: 1px dashed rgba(51, 72, 107, 0.28);
+        background: rgba(7, 11, 19, 0.4);
       }
       .macro-sector.bloqueada {
-        opacity: 0.52;
+        opacity: 0.48;
         border-style: dashed;
-        background: rgba(15, 23, 42, 0.45);
+        background: rgba(15, 23, 42, 0.42);
       }
       .macro-sector.actual {
         border-color: #38bdf8;
-        box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+        box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28);
       }
       .macro-sector-head {
         display: flex;
         justify-content: space-between;
-        align-items: center;
-        gap: 6px;
-        font-size: 12px;
+        align-items: flex-start;
+        gap: 3px;
+        font-size: 9.5px;
+        line-height: 1.15;
         font-weight: 700;
+      }
+      .macro-sector-head .pill {
+        font-size: 8px !important;
+        padding: 1px 4px !important;
+        flex-shrink: 0;
       }
       .macro-sector-mini {
         display: grid;
@@ -233,8 +241,8 @@ const nombresDefecto = {
         opacity: 0.55;
       }
       .macro-sector-mini span {
-        height: 6px;
-        border-radius: 2px;
+        height: 4px;
+        border-radius: 1px;
         background: rgba(148, 163, 184, 0.35);
       }
       .macro-sector.descubierta .macro-sector-mini span {
@@ -247,8 +255,12 @@ const nombresDefecto = {
         border-color: rgba(251, 191, 36, 0.55);
       }
       .macro-sector-meta {
-        font-size: 11px;
+        font-size: 8.5px;
+        line-height: 1.1;
         color: #94a3b8;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
     `;
     document.head.appendChild(st);
@@ -308,9 +320,9 @@ const nombresDefecto = {
 
     const todas = construirMacroZonas(exploradas);
     const minX = Math.min(0, ...todas.map((z) => z.x));
-    const maxX = Math.max(3, ...todas.map((z) => z.x));
+    const maxX = Math.max(7, ...todas.map((z) => z.x));
     const minY = Math.min(0, ...todas.map((z) => z.y));
-    const maxY = Math.max(2, ...todas.map((z) => z.y));
+    const maxY = Math.max(5, ...todas.map((z) => z.y));
     const cols = maxX - minX + 1;
     const rows = maxY - minY + 1;
 
