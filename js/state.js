@@ -9,7 +9,8 @@ import {
   MIN_STAT,
   NIVEL_MAX,
   PUNTOS_POR_NIVEL,
-  SLOTS_EQUIPO
+  SLOTS_EQUIPO,
+  ZONAS
 } from "./data.js";
 import { obtenerCatalogoEfectivo } from "./admin_catalogo.js";
 import { sincronizarCriaturasEnEstado } from "./admin_criaturas.js";
@@ -373,14 +374,34 @@ export function marcarEnemigoDescubierto(enemyId) {
   }
 }
 
-export function obtenerEnemigosZona(zId) {
-  const lista = state.ENEMIGOS_POR_ZONA[zId];
+function resolverListaEnemigosDirecta(zId) {
+  const mapa = state.ENEMIGOS_POR_ZONA || {};
+  const lista = mapa[zId];
   if (Array.isArray(lista) && lista.length > 0) return lista;
   if (lista && typeof lista === "object") return [lista];
+  return null;
+}
+
+export function obtenerEnemigosZona(zId, visitados = new Set()) {
+  const idStr = String(zId || "").trim();
+  if (!idStr || visitados.has(idStr)) return [];
+  visitados.add(idStr);
+
+  const directa = resolverListaEnemigosDirecta(idStr);
+  if (directa) return directa;
+
+  const zObj = (ZONAS && ZONAS[idStr]) || null;
+  const padreId = zObj && (zObj.heredaEnemigosDe || zObj.region || zObj.padre);
+  if (padreId && String(padreId) !== idStr) {
+    const heredada = obtenerEnemigosZona(String(padreId), visitados);
+    if (Array.isArray(heredada) && heredada.length > 0) return heredada;
+  }
+
+  const esDunas = idStr === "dunas" || (zObj && zObj.region === "dunas");
   return [{
     id: "acechador_generico",
     nombre: "Acechador de la Zona",
-    elemento: zId === "dunas" ? "fuego" : "viento",
+    elemento: esDunas ? "fuego" : "viento",
     hpBase: 36,
     ataqueBase: 14,
     xpBase: 32,

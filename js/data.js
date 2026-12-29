@@ -145,22 +145,7 @@ export const EQUIPO_DROPS_POOL = [
 ];
 
 export const ENEMIGOS_POR_ZONA_BASE = {
-  bosque_este: [
-    {
-      id: "escarabajo_fuego_este",
-      nombre: "Escarabajo de Fuego del Claro",
-      elemento: "fuego",
-      rangoNivel: "Nivel bajo (Nv. 2+)",
-      hpBase: 22,
-      ataqueBase: 9,
-      xpBase: 22,
-      oroBase: 8,
-      probBase: 0.60,
-      dropGarantizadoOProb: "Concha de escarabajo de fuego",
-      dropsPosibles: ["Concha de escarabajo de fuego", "Cinturón de cuero curtido"],
-      svgArte: '<svg viewBox="0 0 48 48" width="40" height="40" xmlns="http://www.w3.org/2000/svg"><rect width="48" height="48" rx="6" fill="#271410"/><ellipse cx="24" cy="27" rx="12" ry="9" fill="#ea580c" stroke="#fde047" stroke-width="2"/><line x1="24" y1="18" x2="24" y2="36" stroke="#7c2d12" stroke-width="2"/><circle cx="19" cy="17" r="2.5" fill="#fef08a"/><circle cx="29" cy="17" r="2.5" fill="#fef08a"/><path d="M14 22l-5-4M34 22l5-4M13 29l-6 2M35 29l6 2" stroke="#fdba74" stroke-width="2" stroke-linecap="round"/></svg>'
-    }
-  ],
+  bosque_este: [],
   bosque: [
     {
       id: "escarabajo_fuego_bajo",
