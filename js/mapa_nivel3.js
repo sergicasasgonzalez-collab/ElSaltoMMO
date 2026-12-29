@@ -174,20 +174,33 @@
     st.id = "mapaNivel3Style";
     st.textContent = `
       #mapaNivel3Modal .mapa-card {
-        width: min(1040px, 96vw);
-        max-width: 95vw;
+        width: 99vw;
+        max-width: 99vw;
+        height: 96vh;
+        max-height: 96vh;
         display: flex;
         flex-direction: column;
-        gap: 12px;
+        gap: 0;
+        padding: 12px 14px;
+        box-sizing: border-box;
+      }
+      #mapaNivel3Modal .modal-header-bar {
+        margin: 0 !important;
+        padding-bottom: 8px !important;
+        border-bottom: 1px solid #2b3f5e;
       }
       #mapaNivel3Stage {
         position: relative;
+        flex: 1 1 auto;
+        min-height: 0;
+        margin-top: 0;
         padding: 8px;
-        border-radius: 12px;
+        border-radius: 0 0 12px 12px;
         background: rgba(9, 14, 24, 0.92);
         border: 1px solid #2b3f5e;
+        border-top: none;
         overflow: auto;
-        max-height: 68vh;
+        max-height: none;
       }
       #mapaNivel3Grid {
         position: relative;
@@ -302,6 +315,7 @@
         align-items: center;
         font-size: 11px;
         color: #cbd5e1;
+        padding-top: 8px;
       }
       .mapa-leyenda-item {
         display: inline-flex;
