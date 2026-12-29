@@ -7,13 +7,11 @@
 
   // Posiciones opcionales en la macrocuadrícula (fuente principal: window.ZONAS)
   const POSICIONES_MACRO = {
-    frontera_norte: { x: 1, y: 0, region: "bosque" },
-    bosque: { x: 0, y: 1, region: "bosque" },
+    dunas: { x: 1, y: 0, region: "dunas" },
     villa: { x: 1, y: 1, region: "villa" },
-    dunas: { x: 2, y: 1, region: "dunas" },
-    bosque_este: { x: 1, y: 2, region: "bosque" },
-    ruinas_sur: { x: 2, y: 2, region: "dunas" },
-    bosque_espeso: { x: 1, y: 3, region: "bosque" }
+    bosque: { x: 2, y: 1, region: "bosque" },
+    claro_del_este: { x: 3, y: 1, region: "bosque" },
+    bosque_espeso: { x: 3, y: 2, region: "bosque" }
   };
 
   function escaparHtml(val) {
@@ -90,9 +88,17 @@
           ? zonasData[region].nombre
           : (region === "bosque" ? "Bosque Susurrante" : (region === "dunas" ? "Dunas" : region));
 
+const nombresDefecto = {
+          villa: "Villa Robledal",
+          dunas: "Dunas del Espejismo",
+          bosque: "Bosque Susurrante",
+          claro_del_este: "Claro del Este",
+          bosque_espeso: "Bosque Espeso"
+        };
+        const nombreFinal = zObj.nombre || nombresDefecto[id] || id;
         return {
           id,
-          nombre: zObj.nombre || id,
+          nombre: nombreFinal,
           region,
           nombreRegion,
           x: pos.x,
@@ -301,7 +307,7 @@
 
     const todas = construirMacroZonas(exploradas);
     const minX = Math.min(0, ...todas.map((z) => z.x));
-    const maxX = Math.max(2, ...todas.map((z) => z.x));
+    const maxX = Math.max(3, ...todas.map((z) => z.x));
     const minY = Math.min(0, ...todas.map((z) => z.y));
     const maxY = Math.max(2, ...todas.map((z) => z.y));
     const cols = maxX - minX + 1;
