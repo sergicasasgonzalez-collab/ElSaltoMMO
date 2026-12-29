@@ -3,6 +3,7 @@
   window.__mapaNivel3Installed = true;
 
   const UMBRAL_ZONAS_MAPA = 5;
+  const META_ZONAS_NV2 = 10;
 
   // Posiciones opcionales en la macrocuadrícula (fuente principal: window.ZONAS)
   const POSICIONES_MACRO = {
@@ -14,6 +15,24 @@
     ruinas_sur: { x: 2, y: 2, region: "dunas" },
     bosque_espeso: { x: 1, y: 3, region: "bosque" }
   };
+
+  function escaparHtml(val) {
+    return String(val ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function getState() {
+    return window.state || window.__GAME_STATE__ || null;
+  }
+
+  function getYo() {
+    const st = getState();
+    return st && st.yo ? st.yo : null;
+  }
 
   function getZonasData() {
     const st = getState();
@@ -33,6 +52,18 @@
     if (id.startsWith("duna") || id.startsWith("ruina")) return "dunas";
     if (id.startsWith("villa")) return "villa";
     return id || "zona";
+  }
+
+  function inferirBiomaMaestria(id, zObj) {
+    const raw = String(
+      (zObj && (zObj.bioma || zObj.region || zObj.padre)) ||
+      (POSICIONES_MACRO[id] && POSICIONES_MACRO[id].region) ||
+      id || ""
+    ).trim().toLowerCase();
+    if (raw.includes("bosque")) return "bosques";
+    if (raw.includes("desierto") || raw.includes("duna") || raw.includes("ruina")) return "desiertos";
+    if (raw.includes("villa") || raw.includes("ciudad") || raw.includes("pueblo")) return "villas";
+    return "";
   }
 
   function construirMacroZonas(exploradasSet) {
@@ -71,19 +102,12 @@
       .sort((a, b) => (a.y - b.y) || (a.x - b.x) || a.id.localeCompare(b.id));
   }
 
-  function getState() {
-    return window.state || window.__GAME_STATE__ || null;
-  }
-
-  function getYo() {
-    const st = getState();
-    return st && st.yo ? st.yo : null;
-  }
-
   function getZonasExploradas(yo) {
     if (!yo) return [];
     if (!Array.isArray(yo.zonasExploradas)) yo.zonasExploradas = [];
     const set = new Set(yo.zonasExploradas.map((z) => String(z || "").trim().toLowerCase()).filter(Boolean));
+    // Política acordada con maestrias.js: la villa cuenta de base al iniciar
+    set.add("villa");
     if (yo.zona) set.add(String(yo.zona).trim().toLowerCase());
     yo.zonasExploradas = Array.from(set);
     return yo.zonasExploradas;
@@ -101,7 +125,9 @@
     return false;
   }
 
-  function registrarZonaActual() {
+  let _guardandoPorZona = false;
+
+  function registrarZonaActual(options = {}) {
     const yo = getYo();
     if (!yo || !yo.zona) return;
     const exploradas = getZonasExploradas(yo);
@@ -111,9 +137,12 @@
       exploradas.push(zonaAct);
     }
 
+    const zonasData = getZonasData();
+    const bioma = inferirBiomaMaestria(zonaAct, zonasData[zonaAct]);
+
     let cambio = exploradas.length !== prevLen;
     if (typeof window.registrarExploracionZonaMaestria === "function") {
-      const res = window.registrarExploracionZonaMaestria(zonaAct, UMBRAL_ZONAS_MAPA);
+      const res = window.registrarExploracionZonaMaestria(zonaAct, UMBRAL_ZONAS_MAPA, bioma);
       if (res && res.desbloqueadoMapa) cambio = true;
     } else if (exploradas.length >= UMBRAL_ZONAS_MAPA && !yo.mapaNivel3Desbloqueado) {
       yo.mapaNivel3Desbloqueado = true;
@@ -121,8 +150,15 @@
     }
 
     refrescarBotonMapaNivel3();
-    if (cambio && typeof window.guardarPartida === "function") {
-      try { window.guardarPartida(); } catch (_) {}
+
+    const permitirGuardado = options.permitirGuardado !== false;
+    if (permitirGuardado && cambio && !_guardandoPorZona && typeof window.guardarPartida === "function") {
+      _guardandoPorZona = true;
+      try {
+        window.guardarPartida();
+      } finally {
+        setTimeout(() => { _guardandoPorZona = false; }, 0);
+      }
     }
   }
 
@@ -231,6 +267,8 @@
         </div>
       `;
       document.body.appendChild(modal);
+    } else if (modal.parentElement !== document.body) {
+      document.body.appendChild(modal);
     }
     return modal;
   }
@@ -243,7 +281,11 @@
 
     const sub = document.getElementById("mapaNivel3Sub");
     if (sub) {
-      sub.textContent = `Zonas 20×20 descubiertas: ${exploradas.size} / ${UMBRAL_ZONAS_MAPA} (para maestría Explorador) · Actual: ${zonaActual || "—"}`;
+      const metaDisplay = exploradas.size >= UMBRAL_ZONAS_MAPA ? META_ZONAS_NV2 : UMBRAL_ZONAS_MAPA;
+      const notaTramo = exploradas.size >= UMBRAL_ZONAS_MAPA
+        ? `Nv.1 activo · ${META_ZONAS_NV2} zonas para Nv.2`
+        : `${UMBRAL_ZONAS_MAPA} zonas para Nv.1`;
+      sub.textContent = `Zonas 20×20 descubiertas: ${exploradas.size} / ${metaDisplay} (${notaTramo}) · Actual: ${zonaActual || "—"}`;
     }
 
     const grid = document.getElementById("mapaNivel3Grid");
@@ -260,14 +302,17 @@
         esActual ? "actual" : "",
         "region-" + z.region
       ].join(" ");
-      const titulo = desc ? z.nombre : "Zona sin explorar";
+      const titulo = desc ? escaparHtml(z.nombre) : "Zona sin explorar";
       const badge = esActual ? "AQUÍ" : (desc ? "20×20" : "🔒");
       const miniCells = Array.from({ length: 8 }, () => "<span></span>").join("");
       const metaTxt = desc
-        ? (z.region !== z.id ? `Región: ${z.nombreRegion}` : `Bioma: ${z.region}`)
+        ? (z.region !== z.id ? `Región: ${escaparHtml(z.nombreRegion)}` : `Bioma: ${escaparHtml(z.region)}`)
         : "Bloqueada";
+      const titleAttr = desc
+        ? `${escaparHtml(z.nombre)} (${metaTxt})`
+        : "Explora esta cuadrícula 20×20 para revelarla";
       return `
-        <div class="${cls}" title="${desc ? `${z.nombre} (${metaTxt})` : "Explora esta cuadrícula 20×20 para revelarla"}">
+        <div class="${cls}" title="${titleAttr}">
           <div class="macro-sector-head">
             <span>${titulo}</span>
             <span class="pill" style="font-size:10px;padding:1px 6px;">${badge}</span>
@@ -279,12 +324,20 @@
     }).join("");
   }
 
-  function refrescarBotonMapaNivel3() {
-    const yo = getYo();
-    const topRow =
+  function encontrarContenedorTop() {
+    return (
       document.querySelector("#screenJuego > .row") ||
       document.querySelector("#screenJuego .row") ||
-      document.getElementById("screenJuego");
+      document.querySelector("header .row") ||
+      document.querySelector(".topbar .row") ||
+      document.getElementById("screenJuego") ||
+      null
+    );
+  }
+
+  function refrescarBotonMapaNivel3() {
+    const yo = getYo();
+    const topRow = encontrarContenedorTop();
     if (!topRow || !yo) return;
 
     let btn = document.getElementById("btnMapaNivel3Top");
@@ -305,10 +358,19 @@
     const desbl = isMapaDesbloqueado(yo);
     const cnt = getZonasExploradas(yo).length;
     btn.disabled = !desbl;
+    btn.classList.remove("hidden");
     btn.title = desbl
       ? "Abrir Mapa (Nivel 3 · Macrocuadrícula 20×20)"
-      : `Bloqueado · Maestría Explorador (Nivel 0): explora 5 zonas 20×20 (${cnt}/${UMBRAL_ZONAS_MAPA})`;
+      : `Bloqueado · Maestría Explorador (Nivel 0): explora ${UMBRAL_ZONAS_MAPA} zonas 20×20 (${cnt}/${UMBRAL_ZONAS_MAPA})`;
     btn.textContent = desbl ? "Mapa" : `Mapa 🔒 (${cnt}/${UMBRAL_ZONAS_MAPA})`;
+
+    // Sincroniza también cualquier botón/contenedor declarado en el HTML
+    document.querySelectorAll("#btnMapaNivel3, #btnMapa, #botonMapaNivel3, #mapaNivel3Btn, #mapaNivel3Wrap, [data-mapa-nivel3], [data-requiere-explorador]").forEach((el) => {
+      if (desbl) {
+        el.classList.remove("hidden");
+        el.removeAttribute("disabled");
+      }
+    });
   }
 
   function abrirMapaNivel3() {
@@ -319,7 +381,7 @@
       if (typeof window.logMensaje === "function") {
         window.logMensaje(
           "Mapa",
-          `Aún bloqueado. Revisa la maestría principal <strong>Explorador</strong> (Nv. 0): explora 5 zonas 20×20 diferentes (${cnt}/${UMBRAL_ZONAS_MAPA}).`
+          `Aún bloqueado. Revisa la maestría principal <strong>Explorador</strong> (Nv. 0): explora ${UMBRAL_ZONAS_MAPA} zonas 20×20 diferentes (${cnt}/${UMBRAL_ZONAS_MAPA}).`
         );
       }
       return;
@@ -340,12 +402,16 @@
       const orig = window.pintarTodo;
       const wrapped = function (...args) {
         const res = orig.apply(this, args);
-        registrarZonaActual();
+        registrarZonaActual({ permitirGuardado: true });
         return res;
       };
       wrapped.__mapaN3Wrapped = true;
       window.pintarTodo = wrapped;
     }
+
+    window.addEventListener("elSalto:mapaNivel3Desbloqueado", () => {
+      refrescarBotonMapaNivel3();
+    });
   }
 
   window.MapaNivel3 = {
@@ -361,7 +427,7 @@
 
   function arrancar() {
     instalarHooks();
-    registrarZonaActual();
+    registrarZonaActual({ permitirGuardado: false });
   }
 
   if (document.readyState === "loading") {
