@@ -180,16 +180,29 @@
         flex-direction: column;
         gap: 12px;
       }
-      #mapaNivel3Grid {
-        display: grid;
-        grid-template-columns: repeat(var(--macro-cols, 8), minmax(118px, 1fr));
-        gap: 6px;
+      #mapaNivel3Stage {
+        position: relative;
         padding: 8px;
         border-radius: 12px;
         background: rgba(9, 14, 24, 0.92);
         border: 1px solid #2b3f5e;
         overflow: auto;
         max-height: 68vh;
+      }
+      #mapaNivel3Grid {
+        position: relative;
+        z-index: 2;
+        display: grid;
+        grid-template-columns: repeat(var(--macro-cols, 8), minmax(118px, 1fr));
+        gap: 18px;
+      }
+      #mapaNivel3PuentesSvg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 3;
       }
       .macro-sector {
         aspect-ratio: 1 / 1;
@@ -205,8 +218,8 @@
       .macro-vacio {
         aspect-ratio: 1 / 1;
         border-radius: 7px;
-        border: 1px dashed rgba(51, 72, 107, 0.28);
-        background: rgba(7, 11, 19, 0.4);
+        border: 1px dashed rgba(51, 72, 107, 0.22);
+        background: rgba(7, 11, 19, 0.32);
       }
       .macro-sector.bloqueada {
         opacity: 0.48;
@@ -215,7 +228,7 @@
       }
       .macro-sector.actual {
         border-color: #38bdf8;
-        box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28);
+        box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
       }
       .macro-sector-head {
         position: relative;
@@ -282,6 +295,30 @@
         overflow: hidden;
         text-overflow: ellipsis;
       }
+      .mapa-leyenda-puentes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+        font-size: 11px;
+        color: #cbd5e1;
+      }
+      .mapa-leyenda-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .mapa-leyenda-linea {
+        width: 18px;
+        height: 3px;
+        border-radius: 999px;
+        background: #c084fc;
+      }
+      .mapa-leyenda-linea.bloqueada {
+        background: rgba(148, 163, 184, 0.45);
+        border-top: 1px dashed #94a3b8;
+        height: 0;
+      }
     `;
     document.head.appendChild(st);
   }
@@ -307,9 +344,14 @@
             </div>
             <button type="button" class="mini-btn" onclick="cerrarMapaNivel3()">Cerrar</button>
           </div>
-          <div id="mapaNivel3Grid"></div>
-          <div class="muted" style="font-size:12px;">
-            Cada recuadro representa una cuadrícula 20×20. Las zonas no visitadas permanecen ocultas hasta que las explores.
+          <div id="mapaNivel3Stage">
+            <div id="mapaNivel3Grid"></div>
+            <svg id="mapaNivel3PuentesSvg" aria-hidden="true"></svg>
+          </div>
+          <div class="mapa-leyenda-puentes">
+            <span class="mapa-leyenda-item"><span class="mapa-leyenda-linea"></span> Portal activo entre zonas descubiertas</span>
+            <span class="mapa-leyenda-item"><span class="mapa-leyenda-linea bloqueada"></span> Conexión hacia zona aún sin explorar</span>
+            <span class="muted">Cada recuadro representa una cuadrícula 20×20.</span>
           </div>
         </div>
       `;
@@ -382,7 +424,7 @@
   function renderizarMiniCanvasZona(canvas, zonaId, region, esActual, yo) {
     if (!canvas) return;
     const size = 20;
-    const scale = 4; // 80x80 px internos para nitidez
+    const scale = 4;
     canvas.width = size * scale;
     canvas.height = size * scale;
     const ctx = canvas.getContext("2d");
@@ -398,7 +440,6 @@
       baseCanvas.height = size * scale;
       const bctx = baseCanvas.getContext("2d");
 
-      // Fondo por bioma con mayor contraste para lectura rápida
       bctx.fillStyle = region === "dunas"
         ? "#8a682c"
         : (region === "villa" ? "#2d4a36" : "#194732");
@@ -424,7 +465,6 @@
         }
       }
 
-      // Contorno sutil para casas/edificios aislados, puerta y ríos
       const st = getState();
       const ediciones = (st && st.EDICIONES_MAPA) || window.EDICIONES_MAPA || {};
       for (let y = 0; y < size; y++) {
@@ -453,7 +493,6 @@
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(baseCanvas, 0, 0);
 
-    // Marcador del jugador si está en esta zona
     if (esActual && yo && typeof yo.x === "number" && typeof yo.y === "number") {
       const px = (Number(yo.x) + 0.5) * scale;
       const py = (Number(yo.y) + 0.5) * scale;
@@ -467,11 +506,150 @@
     }
   }
 
+  function obtenerConexionesPortales(zonasData) {
+    const pares = [
+      ["villa", "dunas", "N"],
+      ["villa", "bosque", "E"],
+      ["bosque", "bosque_este", "E"],
+      ["bosque_este", "bosque_espeso", "S"]
+    ];
+    const vistos = new Set();
+    const conexiones = [];
+
+    pares.forEach(([a, b, dir]) => {
+      if (!zonasData[a] && !zonasData[b]) return;
+      const key = [a, b].sort().join("--");
+      if (vistos.has(key)) return;
+      vistos.add(key);
+      conexiones.push({ from: a, to: b, dir });
+    });
+
+    // Detectar portales declarados en ZONAS si existen
+    Object.keys(zonasData || {}).forEach((zId) => {
+      const z = zonasData[zId];
+      if (!z || typeof z !== "object") return;
+      const candidatos = [
+        [z.portalNorte, "dunas", "N"],
+        [z.portalEste, zId === "bosque" ? "bosque_este" : null, "E"],
+        [z.portalSur, zId === "bosque_este" ? "bosque_espeso" : null, "S"]
+      ];
+      candidatos.forEach(([coord, dest, dir]) => {
+        if (!Array.isArray(coord) || !dest) return;
+        const key = [zId, dest].sort().join("--");
+        if (vistos.has(key)) return;
+        vistos.add(key);
+        conexiones.push({ from: zId, to: dest, dir });
+      });
+    });
+
+    return conexiones;
+  }
+
+  function puntoBordeSector(rectA, rectB, stageRect) {
+    const ax = rectA.left - stageRect.left;
+    const ay = rectA.top - stageRect.top;
+    const aw = rectA.width;
+    const ah = rectA.height;
+    const acx = ax + aw / 2;
+    const acy = ay + ah / 2;
+
+    const bx = rectB.left - stageRect.left;
+    const by = rectB.top - stageRect.top;
+    const bw = rectB.width;
+    const bh = rectB.height;
+    const bcx = bx + bw / 2;
+    const bcy = by + bh / 2;
+
+    const dx = bcx - acx;
+    const dy = bcy - acy;
+
+    let x1 = acx, y1 = acy, x2 = bcx, y2 = bcy;
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      if (dx > 0) {
+        x1 = ax + aw;
+        x2 = bx;
+      } else {
+        x1 = ax;
+        x2 = bx + bw;
+      }
+      const midY = (acy + bcy) / 2;
+      y1 = midY;
+      y2 = midY;
+    } else {
+      if (dy > 0) {
+        y1 = ay + ah;
+        y2 = by;
+      } else {
+        y1 = ay;
+        y2 = by + bh;
+      }
+      const midX = (acx + bcx) / 2;
+      x1 = midX;
+      x2 = midX;
+    }
+    return { x1, y1, x2, y2 };
+  }
+
+  function dibujarPuentesPortales(exploradasSet, zonasData) {
+    const stage = document.getElementById("mapaNivel3Stage");
+    const svg = document.getElementById("mapaNivel3PuentesSvg");
+    const grid = document.getElementById("mapaNivel3Grid");
+    if (!stage || !svg || !grid) return;
+
+    const stageRect = stage.getBoundingClientRect();
+    svg.setAttribute("viewBox", `0 0 ${Math.max(1, stage.scrollWidth)} ${Math.max(1, stage.scrollHeight)}`);
+    svg.style.width = `${stage.scrollWidth}px`;
+    svg.style.height = `${stage.scrollHeight}px`;
+
+    const sectores = new Map();
+    grid.querySelectorAll(".macro-sector[data-zona-id]").forEach((el) => {
+      sectores.set(el.getAttribute("data-zona-id"), el);
+    });
+
+    const conexiones = obtenerConexionesPortales(zonasData);
+    const parts = [];
+
+    conexiones.forEach((c) => {
+      const elA = sectores.get(c.from);
+      const elB = sectores.get(c.to);
+      if (!elA || !elB) return;
+
+      const rA = elA.getBoundingClientRect();
+      const rB = elB.getBoundingClientRect();
+      if (rA.width === 0 || rB.width === 0) return;
+
+      const { x1, y1, x2, y2 } = puntoBordeSector(rA, rB, stageRect);
+      const activa = exploradasSet.has(c.from) && exploradasSet.has(c.to);
+      const stroke = activa ? "#c084fc" : "rgba(148, 163, 184, 0.42)";
+      const dash = activa ? "" : ` stroke-dasharray="5 4"`;
+      const mx = (x1 + x2) / 2;
+      const my = (y1 + y2) / 2;
+      const pw = Math.abs(x2 - x1) >= Math.abs(y2 - y1) ? Math.max(10, Math.abs(x2 - x1) + 6) : 10;
+      const ph = Math.abs(y2 - y1) > Math.abs(x2 - x1) ? Math.max(10, Math.abs(y2 - y1) + 6) : 10;
+
+      parts.push(
+        `<rect x="${(mx - pw / 2).toFixed(1)}" y="${(my - ph / 2).toFixed(1)}" width="${pw.toFixed(1)}" height="${ph.toFixed(1)}" rx="4" fill="rgba(15, 23, 42, 0.92)" stroke="${stroke}" stroke-width="1.5"${dash} />`
+      );
+      parts.push(
+        `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}" stroke-width="3" stroke-linecap="round"${dash} />`
+      );
+      parts.push(
+        `<circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="3.5" fill="${activa ? "#e9d5ff" : "#64748b"}" />`
+      );
+      parts.push(
+        `<circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="3.5" fill="${activa ? "#e9d5ff" : "#64748b"}" />`
+      );
+    });
+
+    svg.innerHTML = parts.join("");
+  }
+
   function pintarMapaNivel3() {
     const yo = getYo();
     if (!yo) return;
     const exploradas = new Set(getZonasExploradas(yo));
     const zonaActual = String(yo.zona || "").trim().toLowerCase();
+    const zonasData = getZonasData();
 
     const sub = document.getElementById("mapaNivel3Sub");
     if (sub) {
@@ -491,7 +669,6 @@
     const minY = Math.min(0, ...todas.map((z) => z.y));
     const maxY = Math.max(5, ...todas.map((z) => z.y));
     const cols = maxX - minX + 1;
-    const rows = maxY - minY + 1;
 
     grid.style.setProperty("--macro-cols", String(cols));
 
@@ -530,7 +707,7 @@
           ? `<canvas class="macro-sector-canvas" data-zona-mini="${escaparHtml(z.id)}" data-region-mini="${escaparHtml(z.region)}" data-actual-mini="${esActual ? "1" : "0"}"></canvas>`
           : `<div class="macro-sector-mini"><span></span><span></span><span></span><span></span></div>`;
         celdas.push(`
-          <div class="${cls}" style="grid-column:${x - minX + 1};grid-row:${y - minY + 1};" title="${titleAttr}">
+          <div class="${cls}" data-zona-id="${escaparHtml(z.id)}" style="grid-column:${x - minX + 1};grid-row:${y - minY + 1};" title="${titleAttr}">
             <div class="macro-sector-head">
               <span>${titulo}</span>
               <span class="pill" style="font-size:10px;padding:1px 6px;">${badge}</span>
@@ -548,6 +725,8 @@
       const act = cv.getAttribute("data-actual-mini") === "1";
       renderizarMiniCanvasZona(cv, zId, reg, act, yo);
     });
+
+    requestAnimationFrame(() => dibujarPuentesPortales(exploradas, zonasData));
   }
 
   function encontrarContenedorTop() {
@@ -636,6 +815,14 @@
 
     window.addEventListener("elSalto:mapaNivel3Desbloqueado", () => {
       refrescarBotonMapaNivel3();
+    });
+
+    window.addEventListener("resize", () => {
+      const modal = document.getElementById("mapaNivel3Modal");
+      if (modal && !modal.classList.contains("hidden")) {
+        const yo = getYo();
+        if (yo) dibujarPuentesPortales(new Set(getZonasExploradas(yo)), getZonasData());
+      }
     });
   }
 
