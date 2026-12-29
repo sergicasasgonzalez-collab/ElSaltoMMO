@@ -796,8 +796,8 @@
     const ocupadas = Array.from(porCoord.keys()).map((k) => k.split(",").map(Number));
     const minX = Math.min(0, ...ocupadas.map(([x]) => x));
     const maxX = Math.max(4, ...ocupadas.map(([x]) => x));
-    const minY = Math.min(-1, ...ocupadas.map(([, y]) => y));
-    const maxY = Math.max(1, ...ocupadas.map(([, y]) => y));
+    const minY = Math.min(0, ...ocupadas.map(([, y]) => y));
+    const maxY = Math.max(2, ...ocupadas.map(([, y]) => y));
     const cols = maxX - minX + 1;
     const rows = maxY - minY + 1;
 
