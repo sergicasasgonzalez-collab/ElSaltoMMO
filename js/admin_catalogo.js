@@ -171,21 +171,62 @@ export async function sincronizarCatalogoConDb(accion = "push", datos = null) {
       const data = await res.json();
       if (data && typeof data === "object") {
         asegurarCatalogoAdminState();
+        if (data.deletedItems && typeof data.deletedItems === "object") {
+          state.CATALOGO_DELETED = { ...state.CATALOGO_DELETED, ...data.deletedItems };
+          Object.keys(data.deletedItems).forEach((k) => {
+            if (data.deletedItems[k] && state.CATALOGO_CUSTOM) {
+              delete state.CATALOGO_CUSTOM[k];
+            }
+          });
+        }
+        if (data.renamedItems && typeof data.renamedItems === "object") {
+          state.CATALOGO_RENAMED = { ...state.CATALOGO_RENAMED, ...data.renamedItems };
+          Object.keys(data.renamedItems).forEach((oldName) => {
+            if (state.CATALOGO_CUSTOM && Object.prototype.hasOwnProperty.call(state.CATALOGO_CUSTOM, oldName)) {
+              delete state.CATALOGO_CUSTOM[oldName];
+            }
+          });
+        }
         if (data.items && typeof data.items === "object") {
-          state.CATALOGO_CUSTOM = { ...data.items, ...state.CATALOGO_CUSTOM };
+          const mergedItems = { ...state.CATALOGO_CUSTOM };
+          Object.keys(data.items).forEach((nombre) => {
+            if (state.CATALOGO_DELETED && state.CATALOGO_DELETED[nombre]) return;
+            const rem = data.items[nombre];
+            const loc = mergedItems[nombre];
+            const remTs = Number((rem && rem.updatedAt) || data.updatedAt || 0);
+            const locTs = Number((loc && loc.updatedAt) || 0);
+            if (!loc || remTs >= locTs) {
+              mergedItems[nombre] = normalizarEntradaCatalogo(nombre, { ...(loc || {}), ...(rem || {}) });
+            }
+          });
+          state.CATALOGO_CUSTOM = mergedItems;
+          if (typeof CATALOGO_OBJETOS === "object" && CATALOGO_OBJETOS) {
+            Object.keys(mergedItems).forEach((nombre) => {
+              CATALOGO_OBJETOS[nombre] = mergedItems[nombre];
+            });
+          }
         }
         if (data.stockPorZona && typeof data.stockPorZona === "object") {
-          state.STOCK_POR_ZONA = { ...data.stockPorZona, ...state.STOCK_POR_ZONA };
+          state.STOCK_POR_ZONA = { ...state.STOCK_POR_ZONA, ...data.stockPorZona };
         }
         persistirCatalogoAdmin();
       }
       return { ok: true };
     }
 
+    const nowTs = Date.now();
+    const itemsConTs = {};
+    Object.keys(state.CATALOGO_CUSTOM || {}).forEach((k) => {
+      const it = state.CATALOGO_CUSTOM[k];
+      if (!it || typeof it !== "object") return;
+      itemsConTs[k] = { ...it, updatedAt: Number(it.updatedAt || nowTs) };
+    });
     const payload = datos || {
-      items: state.CATALOGO_CUSTOM || {},
+      items: itemsConTs,
       stockPorZona: state.STOCK_POR_ZONA || {},
-      updatedAt: Date.now()
+      deletedItems: state.CATALOGO_DELETED || {},
+      renamedItems: state.CATALOGO_RENAMED || {},
+      updatedAt: nowTs
     };
     const res = await fetch(url, {
       method: "PUT",
@@ -751,4 +792,5 @@ if (typeof window !== "undefined") {
   window.guardarItemCatalogoAdmin = guardarItemCatalogoAdmin;
   window.editarItemCatalogoAdmin = editarItemCatalogoAdmin;
   window.eliminarItemCustomAdmin = eliminarItemCustomAdmin;
+  window.sincronizarCatalogoConDb = sincronizarCatalogoConDb;
 }

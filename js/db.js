@@ -14,6 +14,7 @@ import {
   resistenciasPorDefecto,
   state
 } from "./state.js";
+import { sincronizarCatalogoConDb } from "./admin_catalogo.js";
 
 export function normalizarRutaImg(ruta) {
   if (!ruta || typeof ruta !== "string") return "";
@@ -372,6 +373,18 @@ export function sincronizarMundoDesdeDb(onDone) {
           if (screenJuego && !screenJuego.classList.contains("hidden") && typeof window.pintarTodo === "function") {
             window.pintarTodo();
           }
+        }
+      })
+      .catch(() => {});
+  }
+
+  if (typeof sincronizarCatalogoConDb === "function") {
+    sincronizarCatalogoConDb("pull")
+      .then((res) => {
+        if (!res || !res.ok) return;
+        const mercadoModal = document.getElementById("mercadoModal");
+        if (mercadoModal && !mercadoModal.classList.contains("hidden") && typeof window.pintarTienda === "function") {
+          try { window.pintarTienda(); } catch (_) {}
         }
       })
       .catch(() => {});
