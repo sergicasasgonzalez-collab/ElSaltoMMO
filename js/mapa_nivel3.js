@@ -7,15 +7,66 @@
   const ZOOM_NIVELES = [0.65, 0.8, 1, 1.25, 1.55, 1.9];
   const ZOOM_STORAGE_KEY = "elSalto:mapaNivel3Zoom";
 
-  // Posiciones opcionales en la macrocuadrícula (fuente principal: window.ZONAS)
-  const POSICIONES_MACRO = {
-    dunas: { x: 1, y: 0, region: "dunas" },
-    villa: { x: 1, y: 1, region: "villa" },
-    bosque: { x: 2, y: 1, region: "bosque" },
-    bosque_este: { x: 3, y: 1, region: "bosque" },
-    claro_del_este: { x: 3, y: 1, region: "bosque" },
-    bosque_espeso: { x: 3, y: 2, region: "bosque" }
+  // Catálogo canónico de piezas de la macrocuadrícula (sin alias duplicados en el grid)
+  const CATALOGO_MACRO = {
+    dunas: {
+      id: "dunas",
+      nombre: "Dunas del Espejismo",
+      bioma: "desiertos",
+      etiquetaBioma: "Desierto",
+      region: "Dunas del Espejismo",
+      x: 1,
+      y: 0
+    },
+    villa: {
+      id: "villa",
+      nombre: "Villa Robledal",
+      bioma: "villas",
+      etiquetaBioma: "Villa",
+      region: "Villa Robledal",
+      x: 1,
+      y: 1
+    },
+    bosque: {
+      id: "bosque",
+      nombre: "Bosque Susurrante",
+      bioma: "bosques",
+      etiquetaBioma: "Bosque",
+      region: "Bosque Susurrante",
+      x: 2,
+      y: 1
+    },
+    claro_del_este: {
+      id: "claro_del_este",
+      nombre: "Claro del Este",
+      bioma: "bosques",
+      etiquetaBioma: "Bosque",
+      region: "Bosque Susurrante",
+      x: 3,
+      y: 1
+    },
+    bosque_espeso: {
+      id: "bosque_espeso",
+      nombre: "Bosque Espeso",
+      bioma: "bosques",
+      etiquetaBioma: "Bosque",
+      region: "Bosque Susurrante",
+      x: 3,
+      y: 2
+    }
   };
+
+  // Compatibilidad con partidas antiguas que guardaron `bosque_este`
+  const ALIAS_ZONA = {
+    bosque_este: "claro_del_este"
+  };
+
+  const CONEXIONES_MACRO = [
+    ["villa", "dunas"],
+    ["villa", "bosque"],
+    ["bosque", "claro_del_este"],
+    ["claro_del_este", "bosque_espeso"]
+  ];
 
   let _zoomIndex = 2; // 100% por defecto
   try {
@@ -64,6 +115,12 @@
       .replace(/'/g, "&#39;");
   }
 
+  function canonizarZonaId(rawId) {
+    const limp = String(rawId || "").trim().toLowerCase();
+    if (!limp) return "";
+    return ALIAS_ZONA[limp] || limp;
+  }
+
   function getState() {
     return window.state || window.__GAME_STATE__ || null;
   }
@@ -80,71 +137,63 @@
       : ((st && st.ZONAS && typeof st.ZONAS === "object") ? st.ZONAS : {});
   }
 
-  function inferirRegion(id, zObj) {
-    if (zObj && (zObj.region || zObj.padre || zObj.bioma)) {
-      return String(zObj.region || zObj.padre || zObj.bioma).trim().toLowerCase();
-    }
-    if (POSICIONES_MACRO[id] && POSICIONES_MACRO[id].region) {
-      return POSICIONES_MACRO[id].region;
-    }
-    if (id.startsWith("bosque")) return "bosque";
-    if (id.startsWith("duna") || id.startsWith("ruina")) return "dunas";
-    if (id.startsWith("villa")) return "villa";
-    return id || "zona";
-  }
+  function resolverMetaZona(idCanonico, zonasData, extraIdx) {
+    const base = CATALOGO_MACRO[idCanonico] || null;
+    const zObj = zonasData[idCanonico] || zonasData[
+      Object.keys(ALIAS_ZONA).find((k) => ALIAS_ZONA[k] === idCanonico) || ""
+    ] || {};
 
-  function inferirBiomaMaestria(id, zObj) {
-    const raw = String(
-      (zObj && (zObj.bioma || zObj.region || zObj.padre)) ||
-      (POSICIONES_MACRO[id] && POSICIONES_MACRO[id].region) ||
-      id || ""
-    ).trim().toLowerCase();
-    if (raw.includes("bosque")) return "bosques";
-    if (raw.includes("desierto") || raw.includes("duna") || raw.includes("ruina")) return "desiertos";
-    if (raw.includes("villa") || raw.includes("ciudad") || raw.includes("pueblo")) return "villas";
-    return "";
+    const biomaRaw = String(zObj.bioma || base?.bioma || idCanonico || "").trim().toLowerCase();
+    const bioma = biomaRaw.includes("bosque")
+      ? "bosques"
+      : (biomaRaw.includes("desierto") || biomaRaw.includes("duna") || biomaRaw.includes("ruina")
+        ? "desiertos"
+        : (biomaRaw.includes("villa") || biomaRaw.includes("ciudad") || biomaRaw.includes("pueblo")
+          ? "villas"
+          : biomaRaw));
+
+    const etiquetaBioma = base?.etiquetaBioma
+      || (bioma === "bosques" ? "Bosque" : (bioma === "desiertos" ? "Desierto" : (bioma === "villas" ? "Villa" : "Zona")));
+
+    const region = String(zObj.region || base?.region || etiquetaBioma).trim();
+    const nombre = String(zObj.nombre || base?.nombre || idCanonico).trim();
+    const claseRegion = bioma === "bosques" ? "bosque" : (bioma === "desiertos" ? "dunas" : (bioma === "villas" ? "villa" : "zona"));
+
+    const x = base ? base.x : (extraIdx % 3);
+    const y = base ? base.y : (3 + Math.floor(extraIdx / 3));
+
+    return {
+      id: idCanonico,
+      nombre,
+      bioma,
+      etiquetaBioma,
+      region,
+      claseRegion,
+      x,
+      y
+    };
   }
 
   function construirMacroZonas(exploradasSet) {
     const zonasData = getZonasData();
-    const ids = new Set([
-      ...Object.keys(zonasData),
-      ...Object.keys(POSICIONES_MACRO),
-      ...Array.from(exploradasSet || [])
-    ]);
+    const ids = new Set(Object.keys(CATALOGO_MACRO));
+
+    Object.keys(zonasData).forEach((rawId) => {
+      const id = canonizarZonaId(rawId);
+      if (id) ids.add(id);
+    });
+    Array.from(exploradasSet || []).forEach((rawId) => {
+      const id = canonizarZonaId(rawId);
+      if (id) ids.add(id);
+    });
 
     let extraIdx = 0;
     return Array.from(ids)
-      .filter(Boolean)
       .map((id) => {
-        const zObj = zonasData[id] || {};
-        const pos = POSICIONES_MACRO[id] || {
-          x: extraIdx % 3,
-          y: 3 + Math.floor(extraIdx / 3)
-        };
-        if (!POSICIONES_MACRO[id]) extraIdx += 1;
-
-        const region = inferirRegion(id, zObj);
-        const nombreRegion = (zonasData[region] && zonasData[region].nombre)
-          ? zonasData[region].nombre
-          : (region === "bosque" ? "Bosque Susurrante" : (region === "dunas" ? "Dunas" : region));
-
-        const nombresDefecto = {
-          villa: "Villa Robledal",
-          dunas: "Dunas del Espejismo",
-          bosque: "Bosque Susurrante",
-          claro_del_este: "Claro del Este",
-          bosque_espeso: "Bosque Espeso"
-        };
-        const nombreFinal = zObj.nombre || nombresDefecto[id] || id;
-        return {
-          id,
-          nombre: nombreFinal,
-          region,
-          nombreRegion,
-          x: pos.x,
-          y: pos.y
-        };
+        const esExtra = !CATALOGO_MACRO[id];
+        const meta = resolverMetaZona(id, zonasData, extraIdx);
+        if (esExtra) extraIdx += 1;
+        return meta;
       })
       .sort((a, b) => (a.y - b.y) || (a.x - b.x) || a.id.localeCompare(b.id));
   }
@@ -152,9 +201,12 @@
   function getZonasExploradas(yo) {
     if (!yo) return [];
     if (!Array.isArray(yo.zonasExploradas)) yo.zonasExploradas = [];
-    const set = new Set(yo.zonasExploradas.map((z) => String(z || "").trim().toLowerCase()).filter(Boolean));
+    const set = new Set(
+      yo.zonasExploradas.map((z) => canonizarZonaId(z)).filter(Boolean)
+    );
     set.add("villa");
-    if (yo.zona) set.add(String(yo.zona).trim().toLowerCase());
+    const actualCanon = canonizarZonaId(yo.zona);
+    if (actualCanon) set.add(actualCanon);
     yo.zonasExploradas = Array.from(set);
     return yo.zonasExploradas;
   }
@@ -176,19 +228,21 @@
   function registrarZonaActual(options = {}) {
     const yo = getYo();
     if (!yo || !yo.zona) return;
+    const zonaCanon = canonizarZonaId(yo.zona);
+    if (!zonaCanon) return;
+
     const exploradas = getZonasExploradas(yo);
     const prevLen = exploradas.length;
-    const zonaAct = String(yo.zona).trim().toLowerCase();
-    if (!exploradas.includes(zonaAct)) {
-      exploradas.push(zonaAct);
+    if (!exploradas.includes(zonaCanon)) {
+      exploradas.push(zonaCanon);
     }
 
     const zonasData = getZonasData();
-    const bioma = inferirBiomaMaestria(zonaAct, zonasData[zonaAct]);
+    const meta = resolverMetaZona(zonaCanon, zonasData, 0);
 
     let cambio = exploradas.length !== prevLen;
     if (typeof window.registrarExploracionZonaMaestria === "function") {
-      const res = window.registrarExploracionZonaMaestria(zonaAct, UMBRAL_ZONAS_MAPA, bioma);
+      const res = window.registrarExploracionZonaMaestria(zonaCanon, UMBRAL_ZONAS_MAPA, meta.bioma);
       if (res && res.desbloqueadoMapa) cambio = true;
     } else if (exploradas.length >= UMBRAL_ZONAS_MAPA && !yo.mapaNivel3Desbloqueado) {
       yo.mapaNivel3Desbloqueado = true;
@@ -273,6 +327,14 @@
         gap: var(--macro-gap, 9px);
         width: max-content;
         min-width: 100%;
+      }
+      #mapaNivel3RegionesSvg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 1;
       }
       #mapaNivel3PuentesSvg {
         position: absolute;
@@ -444,6 +506,7 @@
             </div>
           </div>
           <div id="mapaNivel3Stage">
+            <svg id="mapaNivel3RegionesSvg" aria-hidden="true"></svg>
             <div id="mapaNivel3Grid"></div>
             <svg id="mapaNivel3PuentesSvg" aria-hidden="true"></svg>
           </div>
@@ -525,7 +588,7 @@
     return String(h);
   }
 
-  function renderizarMiniCanvasZona(canvas, zonaId, region, esActual, yo) {
+  function renderizarMiniCanvasZona(canvas, zonaId, claseRegion, esActual, yo) {
     if (!canvas) return;
     const size = 20;
     const scale = 4;
@@ -534,7 +597,7 @@
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const firma = `${region}|${firmaEdicionesZona(zonaId)}`;
+    const firma = `${claseRegion}|${firmaEdicionesZona(zonaId)}`;
     const cached = _miniCache.get(zonaId);
     let baseCanvas = cached && cached.firma === firma ? cached.canvas : null;
 
@@ -544,9 +607,9 @@
       baseCanvas.height = size * scale;
       const bctx = baseCanvas.getContext("2d");
 
-      bctx.fillStyle = region === "dunas"
+      bctx.fillStyle = claseRegion === "dunas"
         ? "#8a682c"
-        : (region === "villa" ? "#2d4a36" : "#194732");
+        : (claseRegion === "villa" ? "#2d4a36" : "#194732");
       bctx.fillRect(0, 0, baseCanvas.width, baseCanvas.height);
 
       for (let y = 0; y < size; y++) {
@@ -610,44 +673,6 @@
     }
   }
 
-  function obtenerConexionesPortales(zonasData) {
-    const pares = [
-      ["villa", "dunas", "N"],
-      ["villa", "bosque", "E"],
-      ["bosque", "bosque_este", "E"],
-      ["bosque_este", "bosque_espeso", "S"]
-    ];
-    const vistos = new Set();
-    const conexiones = [];
-
-    pares.forEach(([a, b, dir]) => {
-      if (!zonasData[a] && !zonasData[b]) return;
-      const key = [a, b].sort().join("--");
-      if (vistos.has(key)) return;
-      vistos.add(key);
-      conexiones.push({ from: a, to: b, dir });
-    });
-
-    Object.keys(zonasData || {}).forEach((zId) => {
-      const z = zonasData[zId];
-      if (!z || typeof z !== "object") return;
-      const candidatos = [
-        [z.portalNorte, "dunas", "N"],
-        [z.portalEste, zId === "bosque" ? "bosque_este" : null, "E"],
-        [z.portalSur, zId === "bosque_este" ? "bosque_espeso" : null, "S"]
-      ];
-      candidatos.forEach(([coord, dest, dir]) => {
-        if (!Array.isArray(coord) || !dest) return;
-        const key = [zId, dest].sort().join("--");
-        if (vistos.has(key)) return;
-        vistos.add(key);
-        conexiones.push({ from: zId, to: dest, dir });
-      });
-    });
-
-    return conexiones;
-  }
-
   function puntoBordeSector(rectA, rectB, stageRect) {
     const ax = rectA.left - stageRect.left;
     const ay = rectA.top - stageRect.top;
@@ -693,7 +718,90 @@
     return { x1, y1, x2, y2 };
   }
 
-  function dibujarPuentesPortales(exploradasSet, zonasData) {
+  const COLORES_REGION_SVG = {
+    bosque: { stroke: "#34d399", fill: "rgba(52, 211, 153, 0.08)" },
+    dunas: { stroke: "#fbbf24", fill: "rgba(251, 191, 36, 0.08)" },
+    villa: { stroke: "#60a5fa", fill: "rgba(96, 165, 250, 0.08)" },
+    zona: { stroke: "#94a3b8", fill: "rgba(148, 163, 184, 0.06)" }
+  };
+
+  function dibujarContornosRegiones(exploradasSet, porCoord, minX, minY, grid) {
+    const stage = document.getElementById("mapaNivel3Stage");
+    const svg = document.getElementById("mapaNivel3RegionesSvg");
+    if (!stage || !svg || !grid) return;
+
+    svg.setAttribute("viewBox", `0 0 ${Math.max(1, stage.scrollWidth)} ${Math.max(1, stage.scrollHeight)}`);
+    svg.style.width = `${stage.scrollWidth}px`;
+    svg.style.height = `${stage.scrollHeight}px`;
+
+    const gapVal = parseFloat(getComputedStyle(grid).getPropertyValue("--macro-gap")) || 9;
+    const expand = Math.max(3, Math.round(gapVal * 0.55));
+    const stageRect = stage.getBoundingClientRect();
+
+    const grupos = new Map();
+    grid.querySelectorAll(".macro-sector.descubierta[data-zona-id]").forEach((el) => {
+      const zId = el.getAttribute("data-zona-id");
+      const meta = Array.from(porCoord.values()).find((z) => z.id === zId);
+      if (!meta || !exploradasSet.has(zId)) return;
+      const key = meta.region || meta.claseRegion || "zona";
+      if (!grupos.has(key)) {
+        grupos.set(key, {
+          region: key,
+          claseRegion: meta.claseRegion || "zona",
+          coords: new Set(),
+          rects: []
+        });
+      }
+      const g = grupos.get(key);
+      g.coords.add(`${meta.x},${meta.y}`);
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        g.rects.push({
+          x: meta.x,
+          y: meta.y,
+          left: r.left - stageRect.left - expand,
+          top: r.top - stageRect.top - expand,
+          right: r.right - stageRect.left + expand,
+          bottom: r.bottom - stageRect.top + expand
+        });
+      }
+    });
+
+    const parts = [];
+    grupos.forEach((g) => {
+      if (!g.rects.length) return;
+      const estilo = COLORES_REGION_SVG[g.claseRegion] || COLORES_REGION_SVG.zona;
+      const segs = [];
+
+      g.rects.forEach((rect) => {
+        const hasN = g.coords.has(`${rect.x},${rect.y - 1}`);
+        const hasS = g.coords.has(`${rect.x},${rect.y + 1}`);
+        const hasE = g.coords.has(`${rect.x + 1},${rect.y}`);
+        const hasW = g.coords.has(`${rect.x - 1},${rect.y}`);
+
+        // Relleno suave por celda descubierta del grupo
+        parts.push(
+          `<rect x="${rect.left.toFixed(1)}" y="${rect.top.toFixed(1)}" width="${(rect.right - rect.left).toFixed(1)}" height="${(rect.bottom - rect.top).toFixed(1)}" rx="10" fill="${estilo.fill}" stroke="none" />`
+        );
+
+        // Solo bordes exteriores que no lindan con otra descubierta de la misma región
+        if (!hasN) segs.push(`M ${rect.left.toFixed(1)} ${rect.top.toFixed(1)} L ${rect.right.toFixed(1)} ${rect.top.toFixed(1)}`);
+        if (!hasE) segs.push(`M ${rect.right.toFixed(1)} ${rect.top.toFixed(1)} L ${rect.right.toFixed(1)} ${rect.bottom.toFixed(1)}`);
+        if (!hasS) segs.push(`M ${rect.right.toFixed(1)} ${rect.bottom.toFixed(1)} L ${rect.left.toFixed(1)} ${rect.bottom.toFixed(1)}`);
+        if (!hasW) segs.push(`M ${rect.left.toFixed(1)} ${rect.bottom.toFixed(1)} L ${rect.left.toFixed(1)} ${rect.top.toFixed(1)}`);
+      });
+
+      if (segs.length) {
+        parts.push(
+          `<path d="${segs.join(" ")}" fill="none" stroke="${estilo.stroke}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92" />`
+        );
+      }
+    });
+
+    svg.innerHTML = parts.join("");
+  }
+
+  function dibujarPuentesPortales(exploradasSet) {
     const stage = document.getElementById("mapaNivel3Stage");
     const svg = document.getElementById("mapaNivel3PuentesSvg");
     const grid = document.getElementById("mapaNivel3Grid");
@@ -709,13 +817,12 @@
       sectores.set(el.getAttribute("data-zona-id"), el);
     });
 
-    const conexiones = obtenerConexionesPortales(zonasData);
     const parts = [];
     const grosor = Math.max(5, Math.round(8 * getZoomActual()));
 
-    conexiones.forEach((c) => {
-      const elA = sectores.get(c.from);
-      const elB = sectores.get(c.to);
+    CONEXIONES_MACRO.forEach(([from, to]) => {
+      const elA = sectores.get(from);
+      const elB = sectores.get(to);
       if (!elA || !elB) return;
 
       const rA = elA.getBoundingClientRect();
@@ -723,7 +830,7 @@
       if (rA.width === 0 || rB.width === 0) return;
 
       const { x1, y1, x2, y2 } = puntoBordeSector(rA, rB, stageRect);
-      const activa = exploradasSet.has(c.from) && exploradasSet.has(c.to);
+      const activa = exploradasSet.has(from) && exploradasSet.has(to);
       const fill = activa ? "#a855f7" : "rgba(148, 163, 184, 0.25)";
       const stroke = activa ? "#d8b4fe" : "rgba(148, 163, 184, 0.55)";
       const dash = activa ? "" : ` stroke-dasharray="3 2"`;
@@ -769,8 +876,7 @@
     const yo = getYo();
     if (!yo) return;
     const exploradas = new Set(getZonasExploradas(yo));
-    const zonaActual = String(yo.zona || "").trim().toLowerCase();
-    const zonasData = getZonasData();
+    const zonaActual = canonizarZonaId(yo.zona);
 
     const sub = document.getElementById("mapaNivel3Sub");
     if (sub) {
@@ -788,8 +894,6 @@
     const todas = construirMacroZonas(exploradas);
     const porCoord = new Map();
     todas.forEach((z) => {
-      if (z.id === "bosque_este" && exploradas.has("claro_del_este")) return;
-      if (z.id === "claro_del_este" && exploradas.has("bosque_este") && !exploradas.has("claro_del_este")) return;
       porCoord.set(`${z.x},${z.y}`, z);
     });
 
@@ -818,18 +922,16 @@
           "macro-sector",
           desc ? "descubierta" : "bloqueada",
           esActual ? "actual" : "",
-          "region-" + z.region
+          "region-" + z.claseRegion
         ].join(" ");
         const titulo = desc ? escaparHtml(z.nombre) : "Zona sin explorar";
         const badge = esActual ? "AQUÍ" : (desc ? "20×20" : "🔒");
-        const metaTxt = desc
-          ? (z.region !== z.id ? `Región: ${escaparHtml(z.nombreRegion)}` : `Bioma: ${escaparHtml(z.region)}`)
-          : "Bloqueada";
+        const metaTxt = `Bioma: ${escaparHtml(z.etiquetaBioma)} · Región: ${escaparHtml(z.region)}`;
         const titleAttr = desc
           ? `${escaparHtml(z.nombre)} (${metaTxt})`
           : "Explora esta cuadrícula 20×20 para revelarla";
         const cuerpoMini = desc
-          ? `<canvas class="macro-sector-canvas" data-zona-mini="${escaparHtml(z.id)}" data-region-mini="${escaparHtml(z.region)}" data-actual-mini="${esActual ? "1" : "0"}"></canvas>`
+          ? `<canvas class="macro-sector-canvas" data-zona-mini="${escaparHtml(z.id)}" data-region-mini="${escaparHtml(z.claseRegion)}" data-actual-mini="${esActual ? "1" : "0"}"></canvas>`
           : `<div class="macro-sector-mini"><span></span><span></span><span></span><span></span></div>`;
         celdas.push(`
           <div class="${cls}" data-zona-id="${escaparHtml(z.id)}" style="grid-column:${x - minX + 1};grid-row:${y - minY + 1};" title="${titleAttr}">
@@ -851,7 +953,10 @@
       renderizarMiniCanvasZona(cv, zId, reg, act, yo);
     });
 
-    requestAnimationFrame(() => dibujarPuentesPortales(exploradas, zonasData));
+    requestAnimationFrame(() => {
+      dibujarContornosRegiones(exploradas, porCoord, minX, minY, grid);
+      dibujarPuentesPortales(exploradas);
+    });
   }
 
   function encontrarContenedorTop() {
