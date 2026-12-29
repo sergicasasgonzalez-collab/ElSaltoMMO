@@ -11,7 +11,8 @@
     villa: { x: 1, y: 1, region: "villa" },
     dunas: { x: 2, y: 1, region: "dunas" },
     bosque_este: { x: 1, y: 2, region: "bosque" },
-    ruinas_sur: { x: 2, y: 2, region: "dunas" }
+    ruinas_sur: { x: 2, y: 2, region: "dunas" },
+    bosque_espeso: { x: 1, y: 3, region: "bosque" }
   };
 
   function getZonasData() {

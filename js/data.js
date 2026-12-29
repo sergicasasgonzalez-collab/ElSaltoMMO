@@ -70,7 +70,18 @@ export const ZONAS = {
     segura: false,
     spawn: [0, 10],
     portal: [0, 10],
+    portalSur: [10, 19],
     accionTxt: "Explorar el Claro del Este (-HP / +Oro)"
+  },
+  bosque_espeso: {
+    nombre: "Bosque espeso",
+    continente: "Solaria",
+    region: "bosque",
+    heredaEnemigosDe: "bosque",
+    segura: false,
+    spawn: [10, 1],
+    portal: [10, 0],
+    accionTxt: "Explorar el Bosque espeso (-HP / +Oro)"
   },
   dunas: {
     nombre: "Dunas del Espejismo",
@@ -146,6 +157,7 @@ export const EQUIPO_DROPS_POOL = [
 
 export const ENEMIGOS_POR_ZONA_BASE = {
   bosque_este: [],
+  bosque_espeso: [],
   bosque: [
     {
       id: "escarabajo_fuego_bajo",
@@ -231,5 +243,7 @@ export const IMAGENES_PUNTUALES_BASE = {
   "bosque:0,10": { titulo: "Portal de regreso a Villa Robledal", src: "" },
   "bosque:19,10": { titulo: "Sendero Este hacia Claro del Este", src: "" },
   "bosque_este:0,10": { titulo: "Sendero Oeste hacia Bosque Susurrante", src: "" },
+  "bosque_este:10,19": { titulo: "Senda Sur hacia Bosque espeso", src: "" },
+  "bosque_espeso:10,0": { titulo: "Senda Norte hacia Claro del Este", src: "" },
   "dunas:11,19": { titulo: "Portal Sur hacia Villa Robledal", src: "" }
 };
