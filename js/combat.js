@@ -164,7 +164,8 @@ export function direccionSalidaPortal(zId, x, y) {
   return null;
 }
 
-export function rumboEntradaDesdePortal(zId, x, y) {
+export function rumboEntradaDesdePortal(zId, x, y, destinoZona) {
+  if (zId === "bosque_espeso" && y <= 1) return 2; // mirar al sur al entrar desde bosque_este
   if (y === 0) return 2;
   if (x === 19) return 3;
   if (y === 19) return 0;
@@ -278,7 +279,7 @@ export function atravesarPortalActual(conTransicionSuave) {
     yo.zona = dest.destinoZona;
     yo.x = dest.destX;
     yo.y = dest.destY;
-    const nuevoRumbo = rumboEntradaDesdePortal(yo.zona, yo.x, yo.y);
+    const nuevoRumbo = rumboEntradaDesdePortal(yo.zona, yo.x, yo.y, dest.destinoZona);
     if (typeof window.establecerRumboCamara3D === "function") {
       window.establecerRumboCamara3D(nuevoRumbo);
     }
