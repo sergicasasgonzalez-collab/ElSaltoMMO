@@ -887,13 +887,13 @@ function asegurarEstructuraResumenCombate(modal) {
   if (!modal) return;
   if (modal.querySelector("#summaryTitulo") && modal.querySelector("#summaryDropsTxt")) return;
   modal.innerHTML =
-    '<div class="combat-window">' +
-      '<div class="row" style="gap:12px;align-items:center;border-bottom:1px solid #2c3e5e;padding-bottom:10px;margin-bottom:10px;">' +
-        '<div class="summary-enemy-stage" style="width:120px;height:120px;min-height:120px;padding:6px;margin:0;flex-shrink:0;">' +
+    '<div class="summary-window">' +
+      '<div style="display:flex;flex-direction:column;gap:10px;border-bottom:1px solid #2c3e5e;padding-bottom:10px;margin-bottom:10px;">' +
+        '<div class="summary-enemy-stage" style="width:100%;height:260px;min-height:260px;padding:8px;margin:0;">' +
           '<img id="summaryEnemyImg" alt="Enemigo vencido" class="hidden" style="object-fit:contain;opacity:0.95;" />' +
-          '<span id="summaryEnemyFallback" style="font-size:44px;line-height:1;">👾</span>' +
+          '<span id="summaryEnemyFallback" style="font-size:56px;line-height:1;">👾</span>' +
         '</div>' +
-        '<div style="min-width:0;flex:1;">' +
+        '<div style="min-width:0;">' +
           '<h3 id="summaryTitulo" class="accent" style="margin:0 0 4px;">Victoria</h3>' +
           '<div id="summarySubtitulo" class="muted" style="font-size:12px;"></div>' +
         '</div>' +
