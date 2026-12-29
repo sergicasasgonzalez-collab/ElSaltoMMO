@@ -4,7 +4,7 @@ import { state, normalizarFichaJugador } from "./state.js";
 // - `tipoMaestria`: "principal" | "secundaria" | "oficio"
 // - `padre`: propagación de puntos en cascada
 // - `xpPorNivel`: puntos necesarios por nivel
-// - `desbloqueo`: "primera_victoria" | "victoria_enemigo" | "mision_forja" | "primera_recoleccion" | "tala" | "mineria"
+// - `desbloqueo`: "primera_victoria" | "victoria_enemigo" | "mision_forja" | "primera_recoleccion" | "tala" | "mineria" | "exploracion_zonas"
 // - `imagen` / `iconoSrc`: ruta o data-URL de imagen personalizada para la medalla
 // - `fases`: hitos y bonus
 export const MAESTRIAS_DEF = {
@@ -161,10 +161,61 @@ export const MAESTRIAS_DEF = {
     xpPorNivel: 5,
     imagen: "",
     acento: "#38bdf8",
-    descripcion: "Maestría principal de exploración. Completa 5/5 zonas 20×20 diferentes para desbloquear Explorador (Nivel 1) y el Mapa (Nivel 3). Futuras secundarias por bioma (Bosque, Dunas...) propagarán en cascada.",
+    descripcion: "Inicia en Nivel 0. Con 5/5 zonas 20×20 desbloquea Nivel 1 y el Mapa (Nv.3). Al llegar a 10 zonas (5/10 del tramo) sube a Nivel 2.",
     fases: [
-      { nivel: 1, label: "Mapa (Nv.3)", bonusTxt: "Desbloquea el modal de Mapa (5 zonas 20×20)" },
-      { nivel: 2, label: "Fase 2", bonusTxt: "Hitos de cartografía listos para ampliar" }
+      { nivel: 1, label: "Mapa (Nv.3)", bonusTxt: "5/5 zonas · Desbloquea el modal de Mapa" },
+      { nivel: 2, label: "Cartógrafo", bonusTxt: "10 zonas (5/10 tramo) · Nivel 2" }
+    ]
+  },
+  explorador_bosques: {
+    id: "explorador_bosques",
+    nombre: "Explorador de Bosques",
+    rama: "Exploración",
+    tipoMaestria: "secundaria",
+    padre: "explorador",
+    desbloqueo: "exploracion_bosques",
+    xpPorNivel: 5,
+    metaZonas: 5,
+    bioma: "bosques",
+    imagen: "",
+    acento: "#4ade80",
+    descripcion: "Inicia en Nivel 0. Al visitar 5/5 zonas de bosque sube a Nivel 1 y propaga en cascada a Explorador.",
+    fases: [
+      { nivel: 1, label: "Fase 1", bonusTxt: "5/5 zonas de bosque exploradas" }
+    ]
+  },
+  explorador_desiertos: {
+    id: "explorador_desiertos",
+    nombre: "Explorador de Desiertos",
+    rama: "Exploración",
+    tipoMaestria: "secundaria",
+    padre: "explorador",
+    desbloqueo: "exploracion_desiertos",
+    xpPorNivel: 5,
+    metaZonas: 5,
+    bioma: "desiertos",
+    imagen: "",
+    acento: "#facc15",
+    descripcion: "Inicia en Nivel 0. Al visitar 5/5 zonas de dunas sube a Nivel 1 y propaga en cascada a Explorador.",
+    fases: [
+      { nivel: 1, label: "Fase 1", bonusTxt: "5/5 zonas de dunas exploradas" }
+    ]
+  },
+  explorador_villas: {
+    id: "explorador_villas",
+    nombre: "Explorador de Villas",
+    rama: "Exploración",
+    tipoMaestria: "secundaria",
+    padre: "explorador",
+    desbloqueo: "exploracion_villas",
+    xpPorNivel: 3,
+    metaZonas: 3,
+    bioma: "villas",
+    imagen: "",
+    acento: "#60a5fa",
+    descripcion: "Inicia en Nivel 0. Al visitar 3/3 zonas de villas sube a Nivel 1 y propaga en cascada a Explorador.",
+    fases: [
+      { nivel: 1, label: "Fase 1", bonusTxt: "3/3 zonas de villas exploradas" }
     ]
   }
 };
@@ -195,7 +246,7 @@ export function obtenerImagenMaestria(def) {
 function asegurarMaestriasJugador(yo) {
   if (!yo || typeof yo !== "object") return null;
   if (!yo.maestrias || typeof yo.maestrias !== "object") {
-    yo.maestrias = { contadores: {}, imagenes: {}, desbloqueadas: {} };
+    yo.maestrias = { contadores: {}, imagenes: {}, desbloqueadas: {}, zonasBioma: {} };
   }
   if (!yo.maestrias.contadores || typeof yo.maestrias.contadores !== "object") {
     yo.maestrias.contadores = {};
@@ -205,6 +256,9 @@ function asegurarMaestriasJugador(yo) {
   }
   if (!yo.maestrias.desbloqueadas || typeof yo.maestrias.desbloqueadas !== "object") {
     yo.maestrias.desbloqueadas = {};
+  }
+  if (!yo.maestrias.zonasBioma || typeof yo.maestrias.zonasBioma !== "object") {
+    yo.maestrias.zonasBioma = { bosques: [], desiertos: [], villas: [] };
   }
   return yo.maestrias;
 }
@@ -217,13 +271,68 @@ export function obtenerProgresoExplorador(yo, umbralZonas = 5) {
   // Política acordada: la villa cuenta de base (1/5) al empezar
   unicas.add("villa");
   const total = unicas.size;
-  const meta = Math.max(1, Number(umbralZonas) || 5);
+  const metaNv1 = Math.max(1, Number(umbralZonas) || 5); // 5
+  const metaNv2 = metaNv1 * 2; // 10 (tramo 5/10 para subir de Nv.1 a Nv.2)
+
+  let nivel = 0;
+  let pct = 0;
+  let texto = `${Math.min(total, metaNv1)}/${metaNv1}`;
+  let tramoTexto = `Tramo Nv.1: ${Math.min(total, metaNv1)}/${metaNv1}`;
+
+  if (total < metaNv1) {
+    nivel = 0;
+    pct = Math.min(100, Math.round((total / metaNv1) * 100));
+    texto = `${total}/${metaNv1}`;
+    tramoTexto = `Para Nv.1: ${total}/${metaNv1}`;
+  } else if (total < metaNv2) {
+    nivel = 1;
+    const enTramo = total - metaNv1; // 0..5
+    pct = Math.min(100, Math.round((enTramo / metaNv1) * 100));
+    texto = `${enTramo}/${metaNv1} (Nv.2)`;
+    tramoTexto = `Para Nv.2: ${enTramo}/${metaNv1}`;
+  } else {
+    nivel = 2;
+    pct = 100;
+    texto = `${metaNv1}/${metaNv1} (Nv.2)`;
+    tramoTexto = `Nivel 2 alcanzado (${total} zonas)`;
+  }
+
   return {
     total,
+    meta: metaNv1,
+    metaNv1,
+    metaNv2,
+    nivel,
+    pct,
+    texto,
+    tramoTexto,
+    completado: total >= metaNv1,
+    nivel2Alcanzado: total >= metaNv2
+  };
+}
+
+export function obtenerProgresoBiomaExplorador(yo, claveMaestria) {
+  const def = MAESTRIAS_DEF[claveMaestria];
+  const m = asegurarMaestriasJugador(yo);
+  const bioma = def?.bioma || (
+    claveMaestria === "explorador_bosques" ? "bosques"
+      : claveMaestria === "explorador_desiertos" ? "desiertos"
+      : "villas"
+  );
+  const meta = Math.max(1, Number(def?.metaZonas) || (bioma === "villas" ? 3 : 5));
+  const lista = Array.isArray(m?.zonasBioma?.[bioma]) ? m.zonasBioma[bioma] : [];
+  const unicas = new Set(lista.map((z) => String(z || "").trim().toLowerCase()).filter(Boolean));
+  const total = unicas.size;
+  const completado = total >= meta;
+  const nivel = completado ? 1 : 0;
+  return {
+    bioma,
+    total,
     meta,
-    pct: Math.min(100, Math.round((total / meta) * 100)),
+    nivel,
+    pct: completado ? 100 : Math.min(100, Math.round((total / meta) * 100)),
     texto: `${Math.min(total, meta)}/${meta}`,
-    completado: total >= meta
+    completado
   };
 }
 
@@ -236,8 +345,10 @@ export function estaMaestriaDesbloqueada(yo, clave, puntosOverride = null) {
     : Math.max(0, Number(m?.contadores?.[clave]) || 0);
   if (puntos > 0) return true;
   if (clave === "explorador") {
-    const prog = obtenerProgresoExplorador(yo, 5);
-    return Boolean(m?.desbloqueadas?.[clave]) && prog.completado;
+    return obtenerProgresoExplorador(yo, 5).completado;
+  }
+  if (clave === "explorador_bosques" || clave === "explorador_desiertos" || clave === "explorador_villas") {
+    return obtenerProgresoBiomaExplorador(yo, clave).completado;
   }
   return Boolean(m?.desbloqueadas?.[clave]);
 }
@@ -580,7 +691,6 @@ function notificarDesbloqueoMapaNivel3(yo) {
   if (typeof window.refrescarBotonMapaNivel3 === "function") {
     try { window.refrescarBotonMapaNivel3(); } catch (_) {}
   }
-  // Intentar mostrar posibles botones/controles del mapa nivel 3 si existen en el DOM
   const candidatos = [
     "btnMapaNivel3",
     "btnMapa",
@@ -604,7 +714,50 @@ function notificarDesbloqueoMapaNivel3(yo) {
   }
 }
 
-export function registrarExploracionZonaMaestria(zonaId, umbralZonas = 5) {
+export function registrarExploracionBiomaMaestria(bioma, zonaId) {
+  normalizarFichaJugador();
+  const yo = state.yo;
+  if (!yo) return { eventos: [], progreso: null };
+  const m = asegurarMaestriasJugador(yo);
+  const b = String(bioma || "").trim().toLowerCase();
+  const clave = b.includes("bosque") ? "explorador_bosques"
+    : (b.includes("desierto") || b.includes("duna") ? "explorador_desiertos"
+    : (b.includes("villa") || b.includes("ciudad") || b.includes("pueblo") ? "explorador_villas" : null));
+  if (!clave) return { eventos: [], progreso: null };
+
+  const def = MAESTRIAS_DEF[clave];
+  const biomaKey = def.bioma;
+  if (!Array.isArray(m.zonasBioma[biomaKey])) m.zonasBioma[biomaKey] = [];
+  const zId = String(zonaId || `${biomaKey}_${m.zonasBioma[biomaKey].length + 1}`).trim().toLowerCase();
+  if (zId && !m.zonasBioma[biomaKey].includes(zId)) {
+    m.zonasBioma[biomaKey].push(zId);
+  }
+
+  const prog = obtenerProgresoBiomaExplorador(yo, clave);
+  const eventos = [];
+  const yaDesbl = Boolean(m.desbloqueadas[clave]);
+  if (prog.completado && !yaDesbl) {
+    m.desbloqueadas[clave] = true;
+    m.contadores[clave] = 0;
+    mostrarToastMaestria(
+      clave,
+      def.nombre,
+      `${prog.texto} zonas · Nivel 1 desbloqueado`,
+      "Maestría desbloqueada"
+    );
+    if (typeof window.logMensaje === "function") {
+      window.logMensaje("Maestría", "¡Desbloqueaste <strong>" + def.nombre + "</strong> (Nv. 1 · " + prog.texto + ")!");
+    }
+    eventos.push({ clave, nombre: def.nombre, nivelAnterior: 0, nivel: 1, desbloqueoInicial: true, fasesNuevas: [] });
+    if (def.padre) {
+      eventos.push(...sumarMaestriaCascada(yo, def.padre, 1));
+    }
+  }
+  refrescarBadgeMaestrias();
+  return { eventos, progreso: prog };
+}
+
+export function registrarExploracionZonaMaestria(zonaId, umbralZonas = 5, bioma = "") {
   normalizarFichaJugador();
   const yo = state.yo;
   if (!yo) return { desbloqueadoMapa: false, totalZonas: 0, eventos: [] };
@@ -623,35 +776,63 @@ export function registrarExploracionZonaMaestria(zonaId, umbralZonas = 5) {
   let eventos = [];
   let desbloqueadoMapa = Boolean(yo.mapaNivel3Desbloqueado);
 
-  if (prog.completado) {
-    const yaDesbl = Boolean(m.desbloqueadas.explorador) || (Number(m.contadores.explorador) || 0) > 0;
-    if (!yaDesbl) {
-      m.desbloqueadas.explorador = true;
-      // Nivel 1 exacto al desbloquear (0 pts de XP extra sobre el nivel base 1)
-      m.contadores.explorador = 0;
-      mostrarToastMaestria(
-        "explorador",
-        "Explorador",
-        `5/5 zonas 20×20 exploradas · Nivel 1 desbloqueado`,
-        "Maestría desbloqueada"
-      );
-      if (typeof window.logMensaje === "function") {
-        window.logMensaje("Maestría", "¡Desbloqueaste <strong>Explorador</strong> (Nv. 1 · 5/5 zonas 20×20 exploradas)!");
-      }
-      eventos.push({
-        clave: "explorador",
-        nombre: "Explorador",
-        nivelAnterior: 0,
-        nivel: 1,
-        desbloqueoInicial: true,
-        fasesNuevas: []
-      });
+  const nivelPrevio = Number(m._nivelExploradorPrevio || 0);
+
+  if (prog.nivel >= 1 && nivelPrevio < 1) {
+    m.desbloqueadas.explorador = true;
+    m.contadores.explorador = 0;
+    mostrarToastMaestria(
+      "explorador",
+      "Explorador",
+      "5/5 zonas 20×20 exploradas · Nivel 1 desbloqueado",
+      "Maestría desbloqueada"
+    );
+    if (typeof window.logMensaje === "function") {
+      window.logMensaje("Maestría", "¡Desbloqueaste <strong>Explorador</strong> (Nv. 1 · 5/5 zonas 20×20)!");
     }
-    if (!yo.mapaNivel3Desbloqueado) {
-      yo.mapaNivel3Desbloqueado = true;
-      desbloqueadoMapa = true;
-      notificarDesbloqueoMapaNivel3(yo);
+    eventos.push({
+      clave: "explorador",
+      nombre: "Explorador",
+      nivelAnterior: 0,
+      nivel: 1,
+      desbloqueoInicial: true,
+      fasesNuevas: []
+    });
+  }
+
+  if (prog.nivel >= 2 && nivelPrevio < 2) {
+    m.desbloqueadas.explorador = true;
+    m.contadores.explorador = Math.max(Number(m.contadores.explorador) || 0, MAESTRIAS_DEF.explorador.xpPorNivel || 5);
+    mostrarToastMaestria(
+      "explorador",
+      "Explorador",
+      "10 zonas (5/10 tramo) · Nivel 2 alcanzado",
+      "Subida de maestría"
+    );
+    if (typeof window.logMensaje === "function") {
+      window.logMensaje("Maestría", "<strong>Explorador</strong> sube a <strong>Nv. 2</strong> (10 zonas exploradas)!");
     }
+    eventos.push({
+      clave: "explorador",
+      nombre: "Explorador",
+      nivelAnterior: 1,
+      nivel: 2,
+      desbloqueoInicial: false,
+      fasesNuevas: []
+    });
+  }
+
+  m._nivelExploradorPrevio = prog.nivel;
+
+  if (prog.completado && !yo.mapaNivel3Desbloqueado) {
+    yo.mapaNivel3Desbloqueado = true;
+    desbloqueadoMapa = true;
+    notificarDesbloqueoMapaNivel3(yo);
+  }
+
+  if (bioma) {
+    const resBioma = registrarExploracionBiomaMaestria(bioma, id);
+    if (resBioma?.eventos?.length) eventos.push(...resBioma.eventos);
   }
 
   if (nuevaZona) {
@@ -717,6 +898,9 @@ function obtenerGlifoMaestria(id) {
   if (id === "cazador_escarabajo_chispa") return "⚡";
   if (id === "cazador_escorpion_voltio") return "🦂";
   if (id === "explorador") return "🧭";
+  if (id === "explorador_bosques") return "🌲";
+  if (id === "explorador_desiertos") return "🏜";
+  if (id === "explorador_villas") return "🏘";
   return "🏹";
 }
 
@@ -811,12 +995,18 @@ export function pintarDetalleMaestriaModal() {
   const def = MAESTRIAS_DEF[_maestriaDetalleId];
   const puntos = Math.max(0, Number(cont[def.id]) || 0);
   const progExpDet = def.id === "explorador" ? obtenerProgresoExplorador(yo, 5) : null;
-  const desbl = def.id === "explorador"
-    ? (Boolean(progExpDet?.completado) || Boolean(desblMap[def.id]) || puntos > 0)
-    : (Boolean(desblMap[def.id]) || puntos > 0);
-  const prog = calcularNivelMaestria(puntos, def.xpPorNivel, desbl);
-  const faseAct = obtenerFaseActiva(def, prog.nivel);
-  const faseSig = obtenerSiguienteFase(def, prog.nivel);
+  const progBiomaDet = (def.id === "explorador_bosques" || def.id === "explorador_desiertos" || def.id === "explorador_villas")
+    ? obtenerProgresoBiomaExplorador(yo, def.id)
+    : null;
+
+  const desbl = progExpDet
+    ? progExpDet.completado
+    : (progBiomaDet ? progBiomaDet.completado : (Boolean(desblMap[def.id]) || puntos > 0));
+  const progBase = calcularNivelMaestria(puntos, def.xpPorNivel, desbl);
+  const nivelFinal = progExpDet ? Math.max(progExpDet.nivel, progBase.nivel) : (progBiomaDet ? progBiomaDet.nivel : progBase.nivel);
+
+  const faseAct = obtenerFaseActiva(def, nivelFinal);
+  const faseSig = obtenerSiguienteFase(def, nivelFinal);
   const tipoLabel = def.tipoMaestria === "principal"
     ? "Principal"
     : (def.tipoMaestria === "secundaria" ? "Secundaria" : "Oficio");
@@ -825,7 +1015,7 @@ export function pintarDetalleMaestriaModal() {
     : "";
 
   const fasesHtml = (def.fases || []).map((f) => {
-    const desblFase = prog.nivel >= f.nivel;
+    const desblFase = nivelFinal >= f.nivel;
     const color = desblFase ? "#34d399" : "#94a3b8";
     return '<span class="pill" style="font-size:11px;border-color:' + color + ';color:' + color + ';">' +
       f.label + ' (Nv.' + f.nivel + '): ' + f.bonusTxt +
@@ -833,15 +1023,19 @@ export function pintarDetalleMaestriaModal() {
   }).join("");
 
   const estadoTxt = progExpDet
-    ? (`Zonas 20×20 exploradas: ${progExpDet.texto}` + (progExpDet.completado ? " · Desbloqueada (Mapa Nv.3 listo)" : " · Entra en 5 zonas distintas para desbloquear"))
-    : (prog.bloqueada
-      ? "Sin desbloquear (Nivel 0) · Completa su hito inicial"
-      : ("Progreso nivel: " + prog.enNivel + " / " + prog.paso));
+    ? (`Zonas 20×20: ${progExpDet.total} · ${progExpDet.tramoTexto}` + (progExpDet.completado ? " · Mapa Nv.3 desbloqueado" : ""))
+    : (progBiomaDet
+      ? (`Zonas exploradas: ${progBiomaDet.texto}` + (progBiomaDet.completado ? " · Desbloqueada (Nv.1)" : " · Completa para pasar a Nivel 1"))
+      : (progBase.bloqueada
+        ? "Sin desbloquear (Nivel 0) · Completa su hito inicial"
+        : ("Progreso nivel: " + progBase.enNivel + " / " + progBase.paso)));
 
-  const pctDet = progExpDet ? progExpDet.pct : prog.pct;
+  const pctDet = progExpDet ? progExpDet.pct : (progBiomaDet ? progBiomaDet.pct : progBase.pct);
   const colorDet = progExpDet
     ? (progExpDet.completado ? "#34d399" : (def.acento || "#38bdf8"))
-    : (def.acento || "#f59e0b");
+    : (progBiomaDet
+      ? (progBiomaDet.completado ? "#34d399" : (def.acento || "#38bdf8"))
+      : (def.acento || "#f59e0b"));
 
   const tituloEl = document.getElementById("maestriaDetalleTitulo");
   const subEl = document.getElementById("maestriaDetalleSub");
@@ -852,10 +1046,10 @@ export function pintarDetalleMaestriaModal() {
   if (contEl) {
     contEl.innerHTML = `
       <div class="row" style="gap:14px;align-items:center;margin-bottom:12px;">
-        ${renderMedallaMaestriaHtml(def, prog.nivel, false)}
+        ${renderMedallaMaestriaHtml(def, nivelFinal, false)}
         <div style="flex:1;min-width:0;">
           <div class="row" style="justify-content:space-between;align-items:center;gap:8px;">
-            <span class="pill">Nivel ${prog.nivel}</span>
+            <span class="pill">Nivel ${nivelFinal}</span>
             <span class="pill">${puntos} pts</span>
           </div>
           <div class="muted" style="font-size:12px;margin-top:8px;">${def.descripcion}</div>
@@ -983,30 +1177,6 @@ function asegurarModalMaestrias() {
         }
         #maestriasModal .maestria-ficha.bloqueada .maestria-ficha-nivel {
           color: #94a3b8;
-        }
-        #maestriasModal .medalla-wrap.ficha {
-          position: relative;
-          width: 68px;
-          height: 68px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-        }
-        #maestriasModal .medalla-wrap.ficha .medalla-cinta {
-          display: none;
-        }
-        #maestriasModal .medalla-wrap.ficha .medalla-disco {
-          width: 64px;
-          height: 64px;
-          border-width: 2.5px;
-          box-shadow: 0 0 12px var(--medalla-halo, rgba(245,158,11,0.22));
-        }
-        #maestriasModal .medalla-wrap.ficha .medalla-fallback-glyph {
-          font-size: 28px;
-        }
-        #maestriasModal .medalla-wrap.ficha .medalla-nivel {
-          display: none;
         }
         #maestriasModal .medalla-wrap {
           position: relative;
@@ -1136,35 +1306,46 @@ export function pintarMaestriasModal() {
   const renderFila = (def, esHija = false) => {
     const puntos = Math.max(0, Number(cont[def.id]) || 0);
     const progExp = def.id === "explorador" ? obtenerProgresoExplorador(yo, 5) : null;
-    const desbl = def.id === "explorador"
-      ? (Boolean(progExp?.completado) || Boolean(desblMap[def.id]) || puntos > 0)
-      : (Boolean(desblMap[def.id]) || puntos > 0);
-    const prog = calcularNivelMaestria(puntos, def.xpPorNivel, desbl);
+    const progBioma = (def.id === "explorador_bosques" || def.id === "explorador_desiertos" || def.id === "explorador_villas")
+      ? obtenerProgresoBiomaExplorador(yo, def.id)
+      : null;
+
+    const desbl = progExp
+      ? progExp.completado
+      : (progBioma ? progBioma.completado : (Boolean(desblMap[def.id]) || puntos > 0));
+    const progBase = calcularNivelMaestria(puntos, def.xpPorNivel, desbl);
+    const nivelFinal = progExp ? Math.max(progExp.nivel, progBase.nivel) : (progBioma ? progBioma.nivel : progBase.nivel);
+    const bloqueada = nivelFinal <= 0;
+
     const clasesFicha = [
       "subbox",
       "maestria-ficha",
       !esHija && def.tipoMaestria === "principal" ? "es-principal" : "",
-      prog.bloqueada ? "bloqueada" : ""
+      bloqueada ? "bloqueada" : ""
     ].filter(Boolean).join(" ");
 
-    const pctBarra = progExp ? progExp.pct : prog.pct;
+    const pctBarra = progExp ? progExp.pct : (progBioma ? progBioma.pct : progBase.pct);
     const colorBarra = progExp
-      ? (progExp.completado ? "#34d399" : (def.acento || "#38bdf8"))
-      : (def.acento || "#f59e0b");
+      ? (progExp.nivel2Alcanzado ? "#34d399" : (def.acento || "#38bdf8"))
+      : (progBioma
+        ? (progBioma.completado ? "#34d399" : (def.acento || "#38bdf8"))
+        : (def.acento || "#f59e0b"));
 
     const extraSub = progExp
-      ? `<div class="muted" style="font-size:11px;font-weight:700;color:${progExp.completado ? '#34d399' : '#38bdf8'};">${progExp.texto} zonas</div>`
-      : "";
+      ? `<div class="muted" style="font-size:11px;font-weight:700;color:${progExp.completado ? '#34d399' : '#38bdf8'};">${progExp.texto}</div>`
+      : (progBioma
+        ? `<div class="muted" style="font-size:11px;font-weight:700;color:${progBioma.completado ? '#34d399' : '#94a3b8'};">${progBioma.texto} zonas</div>`
+        : "");
 
     return `
       <div class="${clasesFicha}" role="button" tabindex="0" data-maestria-id="${escaparAttr(def.id)}" onclick="abrirDetalleMaestriaModal(this.dataset.maestriaId)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirDetalleMaestriaModal(this.dataset.maestriaId);}">
         <div class="maestria-ficha-titulo">${def.nombre}</div>
-        ${renderMedallaMaestriaHtml(def, prog.nivel, true)}
+        ${renderMedallaMaestriaHtml(def, nivelFinal, true)}
         ${extraSub}
         <div class="maestria-ficha-bar-wrap" style="width:100%;height:6px;border-radius:999px;background:rgba(15,23,42,0.9);border:1px solid rgba(148,163,184,0.25);overflow:hidden;" aria-hidden="true">
           <div class="maestria-ficha-bar-fill" style="width:${pctBarra}%;height:100%;background:${escaparAttr(colorBarra)};border-radius:999px;"></div>
         </div>
-        <div class="maestria-ficha-nivel">Nivel ${prog.nivel}</div>
+        <div class="maestria-ficha-nivel">Nivel ${nivelFinal}</div>
       </div>
     `;
   };
@@ -1218,8 +1399,15 @@ export function normalizarMaestriasJugador(yoArg) {
     m.desbloqueadas[clave] = Boolean(m.desbloqueadas[clave]);
   }
   const progExpNorm = obtenerProgresoExplorador(yo, 5);
+  m._nivelExploradorPrevio = progExpNorm.nivel;
   if (!progExpNorm.completado && (Number(m.contadores.explorador) || 0) <= 0) {
     m.desbloqueadas.explorador = false;
+  }
+  for (const claveBioma of ["explorador_bosques", "explorador_desiertos", "explorador_villas"]) {
+    const pB = obtenerProgresoBiomaExplorador(yo, claveBioma);
+    if (!pB.completado && (Number(m.contadores[claveBioma]) || 0) <= 0) {
+      m.desbloqueadas[claveBioma] = false;
+    }
   }
   return m;
 }
@@ -1240,6 +1428,7 @@ if (typeof window !== "undefined") {
   window.registrarMisionForjaCompletada = registrarMisionForjaCompletada;
   window.registrarRecoleccionMaestria = registrarRecoleccionMaestria;
   window.registrarExploracionZonaMaestria = registrarExploracionZonaMaestria;
+  window.registrarExploracionBiomaMaestria = registrarExploracionBiomaMaestria;
   window.desbloquearMaestria = desbloquearMaestria;
   window.mostrarToastMaestria = mostrarToastMaestria;
   window.obtenerBonusCombateMaestria = obtenerBonusCombateMaestria;
