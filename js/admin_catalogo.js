@@ -1,6 +1,6 @@
 import { CATALOGO_OBJETOS, SLOTS_EQUIPO, TIENDA_STOCK, ZONAS } from "./data.js";
 import { state, normalizarFichaJugador } from "./state.js";
-import { guardarPartida } from "./db.js";
+import { guardarPartida, obtenerTokenAnonimoFirebase } from "./db.js";
 
 const STORAGE_KEY = "elsaltommo_catalogo_admin_v1";
 
@@ -149,6 +149,18 @@ export function persistirCatalogoAdmin() {
 const DB_CATALOGO_PATH = "catalogoAdmin";
 const DB_OVERRIDES_PATH = "catalogoItemOverrides";
 
+async function fetchCatalogoAuth(url, options) {
+  let token = "";
+  try {
+    if (typeof obtenerTokenAnonimoFirebase === "function") {
+      token = await obtenerTokenAnonimoFirebase();
+    }
+  } catch (_) {}
+  const sep = url.includes("?") ? "&" : "?";
+  const urlFinal = token ? `${url}${sep}auth=${encodeURIComponent(token)}` : url;
+  return fetch(urlFinal, options);
+}
+
 function resolverUrlDbCatalogo(subPath) {
   const base =
     (typeof state !== "undefined" && state && (state.dbUrlActiva || state.FIREBASE_DB_URL || state.dbUrl)) ||
@@ -166,7 +178,7 @@ export async function sincronizarCatalogoConDb(accion = "push", datos = null) {
 
   try {
     if (accion === "pull") {
-      const res = await fetch(url);
+      const res = await fetchCatalogoAuth(url);
       if (!res.ok) return { ok: false, status: res.status };
       const data = await res.json();
       if (data && typeof data === "object") {
@@ -228,7 +240,7 @@ export async function sincronizarCatalogoConDb(accion = "push", datos = null) {
       renamedItems: state.CATALOGO_RENAMED || {},
       updatedAt: nowTs
     };
-    const res = await fetch(url, {
+    const res = await fetchCatalogoAuth(url, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
@@ -245,7 +257,7 @@ export async function guardarOverrideItemDb(nombre, overrideData) {
   const url = resolverUrlDbCatalogo(`${DB_OVERRIDES_PATH}/${cleanName}`);
   if (!url || typeof fetch !== "function") return { ok: false, motivo: "sin_db_url" };
   try {
-    const res = await fetch(url, {
+    const res = await fetchCatalogoAuth(url, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...(overrideData || {}), updatedAt: Date.now() })
