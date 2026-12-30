@@ -14,7 +14,84 @@ import {
   resistenciasPorDefecto,
   state
 } from "./state.js";
-import { sincronizarCatalogoConDb } from "./admin_catalogo.js";
+
+const FIREBASE_API_KEY = "AIzaSyCAAnMBgqfY6rB-7RneX2WOCJi15tMzVwI";
+const AUTH_TOKEN_KEY = "elsaltommo_anon_auth_v1";
+let _authTokenCache = null;
+
+async function obtenerTokenAnonimoFirebase() {
+  if (!FIREBASE_API_KEY) return "";
+  const ahora = Date.now();
+
+  if (_authTokenCache && _authTokenCache.token && _authTokenCache.expiraEn > ahora + 60000) {
+    return _authTokenCache.token;
+  }
+
+  try {
+    const raw = localStorage.getItem(AUTH_TOKEN_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      if (saved && saved.token && saved.expiraEn > ahora + 60000) {
+        _authTokenCache = saved;
+        return saved.token;
+      }
+      if (saved && saved.refreshToken) {
+        const resRef = await fetch(
+          `https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(FIREBASE_API_KEY)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(saved.refreshToken)}`
+          }
+        );
+        if (resRef.ok) {
+          const dataRef = await resRef.json();
+          if (dataRef.id_token) {
+            _authTokenCache = {
+              token: dataRef.id_token,
+              refreshToken: dataRef.refresh_token || saved.refreshToken,
+              expiraEn: ahora + (Number(dataRef.expires_in || 3600) * 1000)
+            };
+            localStorage.setItem(AUTH_TOKEN_KEY, JSON.stringify(_authTokenCache));
+            return _authTokenCache.token;
+          }
+        }
+      }
+    }
+  } catch (e) {}
+
+  try {
+    const res = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(FIREBASE_API_KEY)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ returnSecureToken: true })
+      }
+    );
+    if (!res.ok) return "";
+    const data = await res.json();
+    if (!data.idToken) return "";
+    _authTokenCache = {
+      token: data.idToken,
+      refreshToken: data.refreshToken || "",
+      expiraEn: ahora + (Number(data.expiresIn || 3600) * 1000)
+    };
+    try {
+      localStorage.setItem(AUTH_TOKEN_KEY, JSON.stringify(_authTokenCache));
+    } catch (e) {}
+    return _authTokenCache.token;
+  } catch (e) {
+    return "";
+  }
+}
+
+async function fetchDbAuth(url, options) {
+  const token = await obtenerTokenAnonimoFirebase();
+  const sep = url.includes("?") ? "&" : "?";
+  const urlFinal = token ? `${url}${sep}auth=${encodeURIComponent(token)}` : url;
+  return fetch(urlFinal, options);
+}
 
 export function normalizarRutaImg(ruta) {
   if (!ruta || typeof ruta !== "string") return "";
@@ -207,7 +284,7 @@ export function guardarEdicionesMapa(forzarAviso) {
   state._mapaUltSubidaTs = tsSubida;
   if (forzarAviso && msg) msg.textContent = `Subiendo mapa (${kb} KB) a Firebase...`;
 
-  fetch(urlMapa, {
+  fetchDbAuth(urlMapa, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: jsonStr
@@ -228,47 +305,16 @@ export function guardarEdicionesMapa(forzarAviso) {
     });
 }
 
-function normalizarEnemigoConImagenes(remoto, local) {
-  const r = (remoto && typeof remoto === "object") ? remoto : {};
-  const l = (local && typeof local === "object") ? local : {};
-  const imgCombate = normalizarRutaImg(r.imgCombate || r.img || r.imgFrameA || l.imgCombate || l.img || l.imgFrameA || "");
-  const imgHuir = normalizarRutaImg(r.imgHuir || r.imgFrameB || l.imgHuir || l.imgFrameB || "");
-  const imgVencido = normalizarRutaImg(r.imgVencido || r.imgDerrotado || l.imgVencido || l.imgDerrotado || "");
-  return Object.assign({}, l, r, {
-    img: imgCombate,
-    imgCombate,
-    imgHuir,
-    imgVencido,
-    imgDerrotado: imgVencido
-  });
-}
-
 export function guardarEnemigosMundoDb() {
   const urlEn = rutaMundoEnemigosDb();
   if (!urlEn) return;
-
-  const criaturasArray = Array.isArray(state.CRIATURAS_CUSTOM)
-    ? state.CRIATURAS_CUSTOM.filter(Boolean).map((c) => normalizarEnemigoConImagenes(c, null))
-    : (state.CRIATURAS_CUSTOM && typeof state.CRIATURAS_CUSTOM === "object"
-        ? Object.values(state.CRIATURAS_CUSTOM).filter(Boolean).map((c) => normalizarEnemigoConImagenes(c, null))
-        : []);
-
-  const zonasNorm = {};
-  const srcZonas = (state.ENEMIGOS_POR_ZONA && typeof state.ENEMIGOS_POR_ZONA === "object")
-    ? state.ENEMIGOS_POR_ZONA
-    : {};
-  Object.keys(srcZonas).forEach((zId) => {
-    const arr = Array.isArray(srcZonas[zId]) ? srcZonas[zId] : [];
-    zonasNorm[zId] = arr.map((en) => (en && typeof en === "object" ? normalizarEnemigoConImagenes(en, en) : en));
-  });
-
-  fetch(urlEn, {
+  fetchDbAuth(urlEn, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      enemigosPorZona: zonasNorm,
+      enemigosPorZona: state.ENEMIGOS_POR_ZONA,
       dropsAbsorbibles: state.DROPS_ABSORBIBLES,
-      criaturasCustom: criaturasArray,
+      criaturasCustom: state.CRIATURAS_CUSTOM || {},
       criaturasDeleted: state.CRIATURAS_DELETED || {}
     })
   }).catch(() => {});
@@ -280,7 +326,7 @@ export function sincronizarMundoDesdeDb(onDone) {
     if (typeof onDone === "function") onDone();
     return;
   }
-  fetch(urlMapa)
+  fetchDbAuth(urlMapa)
     .then((res) => {
       if (!res.ok) throw new Error("HTTP " + res.status);
       return res.json();
@@ -319,72 +365,27 @@ export function sincronizarMundoDesdeDb(onDone) {
 
   const urlEn = rutaMundoEnemigosDb();
   if (urlEn) {
-    fetch(urlEn)
+    fetchDbAuth(urlEn)
       .then((res) => (res.ok ? res.json() : null))
       .then((dataEn) => {
         if (dataEn && typeof dataEn === "object") {
           if (dataEn.enemigosPorZona && typeof dataEn.enemigosPorZona === "object") {
-            const prevZonas = (state.ENEMIGOS_POR_ZONA && typeof state.ENEMIGOS_POR_ZONA === "object")
-              ? state.ENEMIGOS_POR_ZONA
-              : {};
-            const mergedZonas = Object.assign({}, prevZonas);
-            Object.keys(dataEn.enemigosPorZona).forEach((zId) => {
-              const remArr = Array.isArray(dataEn.enemigosPorZona[zId]) ? dataEn.enemigosPorZona[zId] : [];
-              const locArr = Array.isArray(prevZonas[zId]) ? prevZonas[zId] : [];
-              const locById = new Map(locArr.filter(Boolean).map((e) => [String(e.id), e]));
-              mergedZonas[zId] = remArr.map((enRem) => {
-                if (!enRem || typeof enRem !== "object") return enRem;
-                const enLoc = locById.get(String(enRem.id));
-                return normalizarEnemigoConImagenes(enRem, enLoc);
-              });
-            });
-            state.ENEMIGOS_POR_ZONA = mergedZonas;
+            state.ENEMIGOS_POR_ZONA = dataEn.enemigosPorZona;
           }
           if (dataEn.dropsAbsorbibles && typeof dataEn.dropsAbsorbibles === "object") {
             Object.assign(state.DROPS_ABSORBIBLES, dataEn.dropsAbsorbibles);
           }
-          if (dataEn.criaturasCustom) {
-            const remList = Array.isArray(dataEn.criaturasCustom)
-              ? dataEn.criaturasCustom
-              : Object.values(dataEn.criaturasCustom);
-            const locList = Array.isArray(state.CRIATURAS_CUSTOM)
-              ? state.CRIATURAS_CUSTOM
-              : (state.CRIATURAS_CUSTOM && typeof state.CRIATURAS_CUSTOM === "object"
-                  ? Object.values(state.CRIATURAS_CUSTOM)
-                  : []);
-            const byKey = new Map();
-            remList.filter(Boolean).forEach((c) => {
-              const k = String(c.zona || "bosque") + "::" + String(c.id || c.nombre || "");
-              byKey.set(k, normalizarEnemigoConImagenes(c, null));
-            });
-            locList.filter(Boolean).forEach((c) => {
-              const k = String(c.zona || "bosque") + "::" + String(c.id || c.nombre || "");
-              byKey.set(k, normalizarEnemigoConImagenes(c, byKey.get(k)));
-            });
-            state.CRIATURAS_CUSTOM = Array.from(byKey.values());
+          if (dataEn.criaturasCustom && typeof dataEn.criaturasCustom === "object") {
+            state.CRIATURAS_CUSTOM = Object.assign({}, dataEn.criaturasCustom, state.CRIATURAS_CUSTOM || {});
           }
           if (dataEn.criaturasDeleted && typeof dataEn.criaturasDeleted === "object") {
             state.CRIATURAS_DELETED = Object.assign({}, dataEn.criaturasDeleted, state.CRIATURAS_DELETED || {});
           }
-          if (typeof window !== "undefined" && typeof window.sincronizarCriaturasEnEstado === "function") {
-            try { window.sincronizarCriaturasEnEstado(); } catch (_) {}
-          }
+          if (typeof window !== "undefined" && typeof window.sincronizarCriaturasEnEstado === "function") { try { window.sincronizarCriaturasEnEstado(); } catch (_) {} }
           const screenJuego = document.getElementById("screenJuego");
           if (screenJuego && !screenJuego.classList.contains("hidden") && typeof window.pintarTodo === "function") {
             window.pintarTodo();
           }
-        }
-      })
-      .catch(() => {});
-  }
-
-  if (typeof sincronizarCatalogoConDb === "function") {
-    sincronizarCatalogoConDb("pull")
-      .then((res) => {
-        if (!res || !res.ok) return;
-        const mercadoModal = document.getElementById("mercadoModal");
-        if (mercadoModal && !mercadoModal.classList.contains("hidden") && typeof window.pintarTienda === "function") {
-          try { window.pintarTienda(); } catch (_) {}
         }
       })
       .catch(() => {});
@@ -421,295 +422,4 @@ export function construirPayloadPartida() {
       activas: {},
       completadas: [],
       reclamadas: [],
-      progreso: { killsBosque: 0, comprasMercado: 0, patrullaCruce: false }
-    },
-    maestrias: yo.maestrias && typeof yo.maestrias === "object"
-      ? JSON.parse(JSON.stringify(yo.maestrias))
-      : { contadores: {}, imagenes: {}, desbloqueadas: {} },
-    zonasExploradas: Array.isArray(yo.zonasExploradas) ? yo.zonasExploradas.slice() : [],
-    mapaNivel3Desbloqueado: Boolean(yo.mapaNivel3Desbloqueado),
-    historialCronica: cronica,
-    actualizadoEn: ahoraIso,
-    actualizadoTs: Date.now()
-  };
-}
-
-export function aplicarPayloadPartida(guardada, nombreFallback, estiloFallback) {
-  const yo = state.yo;
-  if (!yo || !guardada || typeof guardada !== "object") return;
-  yo.nombre = guardada.nombre || nombreFallback;
-  yo.estilo = guardada.estilo || estiloFallback;
-  yo.zona = ZONAS[guardada.zona] ? guardada.zona : "villa";
-  yo.x = typeof guardada.x === "number" ? guardada.x : 10;
-  yo.y = typeof guardada.y === "number" ? guardada.y : 10;
-  yo.hp = typeof guardada.hp === "number" ? guardada.hp : 100;
-  yo.oro = typeof guardada.oro === "number" ? guardada.oro : 25;
-  yo.mochila = Array.isArray(guardada.mochila) ? guardada.mochila : ["Tetera de 3 EUR", "Alfombra de 3 EUR", "Pantuflas de hotel"];
-  yo.equipo = Object.assign(equipoPorDefecto(), guardada.equipo && typeof guardada.equipo === "object" ? guardada.equipo : {});
-  yo.atributos = Object.assign(atributosPorDefecto(), guardada.atributos && typeof guardada.atributos === "object" ? guardada.atributos : {});
-  yo.resistencias = Object.assign(resistenciasPorDefecto(), guardada.resistencias && typeof guardada.resistencias === "object" ? guardada.resistencias : {});
-  yo.nivel = typeof guardada.nivel === "number" ? guardada.nivel : 1;
-  yo.xp = typeof guardada.xp === "number" ? guardada.xp : 0;
-  yo.puntosStat = typeof guardada.puntosStat === "number" ? guardada.puntosStat : 0;
-  yo.escudoPosada = Math.max(0, Number(guardada.escudoPosada) || 0);
-  yo.enemigosDescubiertos = Array.isArray(guardada.enemigosDescubiertos) ? guardada.enemigosDescubiertos : [];
-  yo.misiones = guardada.misiones && typeof guardada.misiones === "object"
-    ? JSON.parse(JSON.stringify(guardada.misiones))
-    : {
-        activas: {},
-        completadas: [],
-        reclamadas: [],
-        progreso: { killsBosque: 0, comprasMercado: 0, patrullaCruce: false }
-      };
-  yo.maestrias = guardada.maestrias && typeof guardada.maestrias === "object"
-    ? JSON.parse(JSON.stringify(guardada.maestrias))
-    : { contadores: {}, imagenes: {}, desbloqueadas: {} };
-  yo.zonasExploradas = Array.isArray(guardada.zonasExploradas) ? guardada.zonasExploradas.slice() : [];
-  yo.mapaNivel3Desbloqueado = Boolean(guardada.mapaNivel3Desbloqueado);
-  normalizarFichaJugador();
-  if (typeof window !== "undefined" && typeof window.normalizarMaestriasJugador === "function") {
-    try { window.normalizarMaestriasJugador(yo); } catch (_) {}
-  }
-  state.mensajesCronicaLocal = Array.isArray(guardada.historialCronica) ? guardada.historialCronica.slice(-100) : [];
-  if (typeof window.renderizarChat === "function") window.renderizarChat();
-}
-
-export function esPayloadMasReciente(candidato, actual) {
-  if (!candidato || typeof candidato !== "object") return false;
-  if (!actual || typeof actual !== "object") return true;
-  const tsC = Number(candidato.actualizadoTs || Date.parse(candidato.actualizadoEn || 0) || 0);
-  const tsA = Number(actual.actualizadoTs || Date.parse(actual.actualizadoEn || 0) || 0);
-  if (tsC !== tsA) return tsC > tsA;
-  const nvC = Number(candidato.nivel || 1);
-  const nvA = Number(actual.nivel || 1);
-  if (nvC !== nvA) return nvC > nvA;
-  return Number(candidato.xp || 0) >= Number(actual.xp || 0);
-}
-
-export async function consultarCuentaDb(nombre) {
-  const url = rutaJugadorDb(nombre);
-  if (!url) return { ok: false, data: null, error: "SIN_BD" };
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return { ok: false, data: null, error: "HTTP_" + res.status };
-    const data = await res.json();
-    return { ok: true, data: (data && typeof data === "object") ? data : null, error: null };
-  } catch (err) {
-    return { ok: false, data: null, error: err && err.message ? err.message : "RED" };
-  }
-}
-
-export function sincronizarDesdeDb() {
-  const url = rutaJugadorDb(state.cuentaNombreActual);
-  if (!url || !state.cuentaNombreActual) return;
-  refrescarEstadoDb("Leyendo de BD...");
-  fetch(url)
-    .then((res) => {
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      return res.json();
-    })
-    .then((data) => {
-      if (data && typeof data === "object" && !state.estadoCombate) {
-        const actual = construirPayloadPartida();
-        if (esPayloadMasReciente(data, actual)) {
-          aplicarPayloadPartida(data, state.cuentaNombreActual, state.yo && state.yo.estilo);
-          if (typeof window.pintarTodo === "function") window.pintarTodo();
-          try {
-            if (state.claveCuentaActiva) localStorage.setItem(state.claveCuentaActiva, JSON.stringify(data));
-          } catch (e) {}
-        }
-        refrescarEstadoDb("Sincronizado con BD");
-        if (typeof window.logMensaje === "function") window.logMensaje("BD", "Partida sincronizada con la base de datos.");
-      } else {
-        refrescarEstadoDb("BD lista (sin registro previo)");
-      }
-    })
-    .catch(() => {
-      refrescarEstadoDb("BD sin respuesta (usando local)");
-    });
-}
-
-export function publicarPresenciaPropia() {
-  const url = rutaPresenciaPropiaDb();
-  const screenJuego = document.getElementById("screenJuego");
-  if (!url || !state.yo || !screenJuego || screenJuego.classList.contains("hidden")) return;
-  const yo = state.yo;
-  const payload = {
-    nombre: yo.nombre,
-    estilo: yo.estilo,
-    zona: yo.zona,
-    x: yo.x,
-    y: yo.y,
-    nivel: yo.nivel || 1,
-    hp: yo.hp,
-    online: true,
-    ultimoLatido: Date.now()
-  };
-  fetch(url, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
-  }).catch(() => {});
-}
-
-export function borrarPresenciaPropia() {
-  const url = rutaPresenciaPropiaDb();
-  if (!url) return;
-  fetch(url, { method: "DELETE", keepalive: true }).catch(() => {});
-}
-
-export function refrescarPresenciaOtrosJugadores() {
-  const urlAll = rutaTodaPresenciaDb();
-  const screenJuego = document.getElementById("screenJuego");
-  if (!urlAll || !screenJuego || screenJuego.classList.contains("hidden")) return;
-  fetch(urlAll)
-    .then((res) => (res.ok ? res.json() : null))
-    .then((data) => {
-      const nuevoMapa = {};
-      const miId = idPresenciaPropia();
-      const ahora = Date.now();
-      if (data && typeof data === "object") {
-        Object.keys(data).forEach((k) => {
-          if (k === miId) return;
-          const reg = data[k];
-          if (!reg || typeof reg !== "object" || !reg.online) return;
-          if (typeof reg.ultimoLatido === "number" && (ahora - reg.ultimoLatido) > PRESENCIA_TTL_MS) return;
-          nuevoMapa[k] = reg;
-        });
-      }
-      const antesStr = JSON.stringify(state.otrosJugadoresOnline);
-      const despuesStr = JSON.stringify(nuevoMapa);
-      state.otrosJugadoresOnline = nuevoMapa;
-      if (antesStr !== despuesStr && typeof window.pintarTodo === "function") {
-        window.pintarTodo();
-      }
-    })
-    .catch(() => {});
-}
-
-export function iniciarBuclePresencia() {
-  detenerBuclePresencia();
-  if (!state.dbUrlActiva) return;
-  publicarPresenciaPropia();
-  refrescarPresenciaOtrosJugadores();
-  state.presenciaTimer = setInterval(() => {
-    publicarPresenciaPropia();
-    refrescarPresenciaOtrosJugadores();
-  }, 2500);
-}
-
-export function detenerBuclePresencia() {
-  if (state.presenciaTimer) {
-    clearInterval(state.presenciaTimer);
-    state.presenciaTimer = null;
-  }
-}
-
-export function guardarPartida(forzarAviso) {
-  if (!state.claveCuentaActiva) return;
-  const payload = construirPayloadPartida();
-  if (!payload) return;
-  const jsonStr = JSON.stringify(payload);
-  try {
-    localStorage.setItem(state.claveCuentaActiva, jsonStr);
-  } catch (e) {}
-
-  const urlJugador = rutaJugadorDb(state.cuentaNombreActual);
-  if (urlJugador && state.cuentaNombreActual) {
-    if (forzarAviso) refrescarEstadoDb("Guardando en BD...");
-    fetch(urlJugador, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: jsonStr,
-      keepalive: Boolean(forzarAviso)
-    })
-      .then((res) => {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        refrescarEstadoDb("Guardado en BD");
-      })
-      .catch(() => {
-        refrescarEstadoDb("Guardado local (sin red BD)");
-      });
-    publicarPresenciaPropia();
-  }
-}
-
-export async function limpiarCuentasExceptoAdmin() {
-  const msg = document.getElementById("msgMaster");
-  if (!state.dbUrlActiva) {
-    if (msg) msg.textContent = "No hay BD activa para limpiar.";
-    return;
-  }
-  try {
-    const resCuentas = await fetch(rutaColeccionCuentasDb());
-    if (resCuentas.ok) {
-      const cuentas = await resCuentas.json();
-      if (cuentas && typeof cuentas === "object") {
-        for (const k of Object.keys(cuentas)) {
-          if (normalizarNombreCuenta(k) !== "admin") {
-            await fetch(`${state.dbUrlActiva}/cuentas/${encodeURIComponent(k)}.json`, { method: "DELETE" });
-          }
-        }
-      }
-    }
-    const resLegacy = await fetch(rutaJugadoresLegacyDb());
-    if (resLegacy.ok) {
-      const legacy = await resLegacy.json();
-      if (legacy && typeof legacy === "object") {
-        for (const k of Object.keys(legacy)) {
-          if (!k.toLowerCase().startsWith("admin_")) {
-            await fetch(`${state.dbUrlActiva}/jugadores/${encodeURIComponent(k)}.json`, { method: "DELETE" });
-          }
-        }
-      }
-    }
-    if (msg) msg.textContent = "Limpieza completada: solo se conserva la cuenta admin.";
-  } catch (err) {
-    if (msg) msg.textContent = "Error al limpiar cuentas: " + (err && err.message ? err.message : "red");
-  }
-}
-
-export function sincronizarChatDesdeDb() {
-  const urlChat = rutaChatGlobalDb();
-  const screenJuego = document.getElementById("screenJuego");
-  if (!urlChat || !screenJuego || screenJuego.classList.contains("hidden")) return;
-  fetch(urlChat)
-    .then((res) => (res.ok ? res.json() : null))
-    .then((data) => {
-      const lista = [];
-      if (data && typeof data === "object") {
-        Object.keys(data).forEach((k) => {
-          const m = data[k];
-          if (m && typeof m === "object" && m.texto && m.autor) {
-            m._fbKey = k;
-            lista.push(m);
-          }
-        });
-      }
-      lista.sort((a, b) => (a.ts || 0) - (b.ts || 0));
-      const recortada = lista.length > 150 ? lista.slice(-150) : lista;
-      const snap = JSON.stringify(recortada.map((x) => x.id || x._fbKey));
-      if (snap !== state.ultimoSnapshotChatStr) {
-        state.ultimoSnapshotChatStr = snap;
-        state.mensajesChatNube = recortada;
-        if (typeof window.renderizarChat === "function") window.renderizarChat();
-      }
-    })
-    .catch(() => {});
-}
-
-export function iniciarBucleChat() {
-  detenerBucleChat();
-  if (!state.dbUrlActiva) return;
-  sincronizarChatDesdeDb();
-  state.chatSyncTimer = setInterval(sincronizarChatDesdeDb, 2000);
-}
-
-export function detenerBucleChat() {
-  if (state.chatSyncTimer) {
-    clearInterval(state.chatSyncTimer);
-    state.chatSyncTimer = null;
-  }
-}
-
-export { claveDeCuenta };
+      progreso:
