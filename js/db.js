@@ -422,4 +422,295 @@ export function construirPayloadPartida() {
       activas: {},
       completadas: [],
       reclamadas: [],
-      progreso:
+      progreso: { killsBosque: 0, comprasMercado: 0, patrullaCruce: false }
+    },
+    maestrias: yo.maestrias && typeof yo.maestrias === "object"
+      ? JSON.parse(JSON.stringify(yo.maestrias))
+      : { contadores: {}, imagenes: {}, desbloqueadas: {} },
+    zonasExploradas: Array.isArray(yo.zonasExploradas) ? yo.zonasExploradas.slice() : [],
+    mapaNivel3Desbloqueado: Boolean(yo.mapaNivel3Desbloqueado),
+    historialCronica: cronica,
+    actualizadoEn: ahoraIso,
+    actualizadoTs: Date.now()
+  };
+}
+
+export function aplicarPayloadPartida(guardada, nombreFallback, estiloFallback) {
+  const yo = state.yo;
+  if (!yo || !guardada || typeof guardada !== "object") return;
+  yo.nombre = guardada.nombre || nombreFallback;
+  yo.estilo = guardada.estilo || estiloFallback;
+  yo.zona = ZONAS[guardada.zona] ? guardada.zona : "villa";
+  yo.x = typeof guardada.x === "number" ? guardada.x : 10;
+  yo.y = typeof guardada.y === "number" ? guardada.y : 10;
+  yo.hp = typeof guardada.hp === "number" ? guardada.hp : 100;
+  yo.oro = typeof guardada.oro === "number" ? guardada.oro : 25;
+  yo.mochila = Array.isArray(guardada.mochila) ? guardada.mochila : ["Tetera de 3 EUR", "Alfombra de 3 EUR", "Pantuflas de hotel"];
+  yo.equipo = Object.assign(equipoPorDefecto(), guardada.equipo && typeof guardada.equipo === "object" ? guardada.equipo : {});
+  yo.atributos = Object.assign(atributosPorDefecto(), guardada.atributos && typeof guardada.atributos === "object" ? guardada.atributos : {});
+  yo.resistencias = Object.assign(resistenciasPorDefecto(), guardada.resistencias && typeof guardada.resistencias === "object" ? guardada.resistencias : {});
+  yo.nivel = typeof guardada.nivel === "number" ? guardada.nivel : 1;
+  yo.xp = typeof guardada.xp === "number" ? guardada.xp : 0;
+  yo.puntosStat = typeof guardada.puntosStat === "number" ? guardada.puntosStat : 0;
+  yo.escudoPosada = Math.max(0, Number(guardada.escudoPosada) || 0);
+  yo.enemigosDescubiertos = Array.isArray(guardada.enemigosDescubiertos) ? guardada.enemigosDescubiertos : [];
+  yo.misiones = guardada.misiones && typeof guardada.misiones === "object"
+    ? JSON.parse(JSON.stringify(guardada.misiones))
+    : {
+        activas: {},
+        completadas: [],
+        reclamadas: [],
+        progreso: { killsBosque: 0, comprasMercado: 0, patrullaCruce: false }
+      };
+  yo.maestrias = guardada.maestrias && typeof guardada.maestrias === "object"
+    ? JSON.parse(JSON.stringify(guardada.maestrias))
+    : { contadores: {}, imagenes: {}, desbloqueadas: {} };
+  yo.zonasExploradas = Array.isArray(guardada.zonasExploradas) ? guardada.zonasExploradas.slice() : [];
+  yo.mapaNivel3Desbloqueado = Boolean(guardada.mapaNivel3Desbloqueado);
+  normalizarFichaJugador();
+  if (typeof window !== "undefined" && typeof window.normalizarMaestriasJugador === "function") {
+    try { window.normalizarMaestriasJugador(yo); } catch (_) {}
+  }
+  state.mensajesCronicaLocal = Array.isArray(guardada.historialCronica) ? guardada.historialCronica.slice(-100) : [];
+  if (typeof window.renderizarChat === "function") window.renderizarChat();
+}
+
+export function esPayloadMasReciente(candidato, actual) {
+  if (!candidato || typeof candidato !== "object") return false;
+  if (!actual || typeof actual !== "object") return true;
+  const tsC = Number(candidato.actualizadoTs || Date.parse(candidato.actualizadoEn || 0) || 0);
+  const tsA = Number(actual.actualizadoTs || Date.parse(actual.actualizadoEn || 0) || 0);
+  if (tsC !== tsA) return tsC > tsA;
+  const nvC = Number(candidato.nivel || 1);
+  const nvA = Number(actual.nivel || 1);
+  if (nvC !== nvA) return nvC > nvA;
+  return Number(candidato.xp || 0) >= Number(actual.xp || 0);
+}
+
+export async function consultarCuentaDb(nombre) {
+  const url = rutaJugadorDb(nombre);
+  if (!url) return { ok: false, data: null, error: "SIN_BD" };
+  try {
+    const res = await fetchDbAuth(url);
+    if (!res.ok) return { ok: false, data: null, error: "HTTP_" + res.status };
+    const data = await res.json();
+    return { ok: true, data: (data && typeof data === "object") ? data : null, error: null };
+  } catch (err) {
+    return { ok: false, data: null, error: err && err.message ? err.message : "RED" };
+  }
+}
+
+export function sincronizarDesdeDb() {
+  const url = rutaJugadorDb(state.cuentaNombreActual);
+  if (!url || !state.cuentaNombreActual) return;
+  refrescarEstadoDb("Leyendo de BD...");
+  fetchDbAuth(url)
+    .then((res) => {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    })
+    .then((data) => {
+      if (data && typeof data === "object" && !state.estadoCombate) {
+        const actual = construirPayloadPartida();
+        if (esPayloadMasReciente(data, actual)) {
+          aplicarPayloadPartida(data, state.cuentaNombreActual, state.yo && state.yo.estilo);
+          if (typeof window.pintarTodo === "function") window.pintarTodo();
+          try {
+            if (state.claveCuentaActiva) localStorage.setItem(state.claveCuentaActiva, JSON.stringify(data));
+          } catch (e) {}
+        }
+        refrescarEstadoDb("Sincronizado con BD");
+        if (typeof window.logMensaje === "function") window.logMensaje("BD", "Partida sincronizada con la base de datos.");
+      } else {
+        refrescarEstadoDb("BD lista (sin registro previo)");
+      }
+    })
+    .catch(() => {
+      refrescarEstadoDb("BD sin respuesta (usando local)");
+    });
+}
+
+export function publicarPresenciaPropia() {
+  const url = rutaPresenciaPropiaDb();
+  const screenJuego = document.getElementById("screenJuego");
+  if (!url || !state.yo || !screenJuego || screenJuego.classList.contains("hidden")) return;
+  const yo = state.yo;
+  const payload = {
+    nombre: yo.nombre,
+    estilo: yo.estilo,
+    zona: yo.zona,
+    x: yo.x,
+    y: yo.y,
+    nivel: yo.nivel || 1,
+    hp: yo.hp,
+    online: true,
+    ultimoLatido: Date.now()
+  };
+  fetchDbAuth(url, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  }).catch(() => {});
+}
+
+export function borrarPresenciaPropia() {
+  const url = rutaPresenciaPropiaDb();
+  if (!url) return;
+  fetchDbAuth(url, { method: "DELETE", keepalive: true }).catch(() => {});
+}
+
+export function refrescarPresenciaOtrosJugadores() {
+  const urlAll = rutaTodaPresenciaDb();
+  const screenJuego = document.getElementById("screenJuego");
+  if (!urlAll || !screenJuego || screenJuego.classList.contains("hidden")) return;
+  fetchDbAuth(urlAll)
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      const nuevoMapa = {};
+      const miId = idPresenciaPropia();
+      const ahora = Date.now();
+      if (data && typeof data === "object") {
+        Object.keys(data).forEach((k) => {
+          if (k === miId) return;
+          const reg = data[k];
+          if (!reg || typeof reg !== "object" || !reg.online) return;
+          if (typeof reg.ultimoLatido === "number" && (ahora - reg.ultimoLatido) > PRESENCIA_TTL_MS) return;
+          nuevoMapa[k] = reg;
+        });
+      }
+      const antesStr = JSON.stringify(state.otrosJugadoresOnline);
+      const despuesStr = JSON.stringify(nuevoMapa);
+      state.otrosJugadoresOnline = nuevoMapa;
+      if (antesStr !== despuesStr && typeof window.pintarTodo === "function") {
+        window.pintarTodo();
+      }
+    })
+    .catch(() => {});
+}
+
+export function iniciarBuclePresencia() {
+  detenerBuclePresencia();
+  if (!state.dbUrlActiva) return;
+  publicarPresenciaPropia();
+  refrescarPresenciaOtrosJugadores();
+  state.presenciaTimer = setInterval(() => {
+    publicarPresenciaPropia();
+    refrescarPresenciaOtrosJugadores();
+  }, 2500);
+}
+
+export function detenerBuclePresencia() {
+  if (state.presenciaTimer) {
+    clearInterval(state.presenciaTimer);
+    state.presenciaTimer = null;
+  }
+}
+
+export function guardarPartida(forzarAviso) {
+  if (!state.claveCuentaActiva) return;
+  const payload = construirPayloadPartida();
+  if (!payload) return;
+  const jsonStr = JSON.stringify(payload);
+  try {
+    localStorage.setItem(state.claveCuentaActiva, jsonStr);
+  } catch (e) {}
+
+  const urlJugador = rutaJugadorDb(state.cuentaNombreActual);
+  if (urlJugador && state.cuentaNombreActual) {
+    if (forzarAviso) refrescarEstadoDb("Guardando en BD...");
+    fetchDbAuth(urlJugador, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: jsonStr,
+      keepalive: Boolean(forzarAviso)
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        refrescarEstadoDb("Guardado en BD");
+      })
+      .catch(() => {
+        refrescarEstadoDb("Guardado local (sin red BD)");
+      });
+    publicarPresenciaPropia();
+  }
+}
+
+export async function limpiarCuentasExceptoAdmin() {
+  const msg = document.getElementById("msgMaster");
+  if (!state.dbUrlActiva) {
+    if (msg) msg.textContent = "No hay BD activa para limpiar.";
+    return;
+  }
+  try {
+    const resCuentas = await fetchDbAuth(rutaColeccionCuentasDb());
+    if (resCuentas.ok) {
+      const cuentas = await resCuentas.json();
+      if (cuentas && typeof cuentas === "object") {
+        for (const k of Object.keys(cuentas)) {
+          if (normalizarNombreCuenta(k) !== "admin") {
+            await fetchDbAuth(`${state.dbUrlActiva}/cuentas/${encodeURIComponent(k)}.json`, { method: "DELETE" });
+          }
+        }
+      }
+    }
+    const resLegacy = await fetchDbAuth(rutaJugadoresLegacyDb());
+    if (resLegacy.ok) {
+      const legacy = await resLegacy.json();
+      if (legacy && typeof legacy === "object") {
+        for (const k of Object.keys(legacy)) {
+          if (!k.toLowerCase().startsWith("admin_")) {
+            await fetchDbAuth(`${state.dbUrlActiva}/jugadores/${encodeURIComponent(k)}.json`, { method: "DELETE" });
+          }
+        }
+      }
+    }
+    if (msg) msg.textContent = "Limpieza completada: solo se conserva la cuenta admin.";
+  } catch (err) {
+    if (msg) msg.textContent = "Error al limpiar cuentas: " + (err && err.message ? err.message : "red");
+  }
+}
+
+export function sincronizarChatDesdeDb() {
+  const urlChat = rutaChatGlobalDb();
+  const screenJuego = document.getElementById("screenJuego");
+  if (!urlChat || !screenJuego || screenJuego.classList.contains("hidden")) return;
+  fetchDbAuth(urlChat)
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      const lista = [];
+      if (data && typeof data === "object") {
+        Object.keys(data).forEach((k) => {
+          const m = data[k];
+          if (m && typeof m === "object" && m.texto && m.autor) {
+            m._fbKey = k;
+            lista.push(m);
+          }
+        });
+      }
+      lista.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+      const recortada = lista.length > 150 ? lista.slice(-150) : lista;
+      const snap = JSON.stringify(recortada.map((x) => x.id || x._fbKey));
+      if (snap !== state.ultimoSnapshotChatStr) {
+        state.ultimoSnapshotChatStr = snap;
+        state.mensajesChatNube = recortada;
+        if (typeof window.renderizarChat === "function") window.renderizarChat();
+      }
+    })
+    .catch(() => {});
+}
+
+export function iniciarBucleChat() {
+  detenerBucleChat();
+  if (!state.dbUrlActiva) return;
+  sincronizarChatDesdeDb();
+  state.chatSyncTimer = setInterval(sincronizarChatDesdeDb, 2000);
+}
+
+export function detenerBucleChat() {
+  if (state.chatSyncTimer) {
+    clearInterval(state.chatSyncTimer);
+    state.chatSyncTimer = null;
+  }
+}
+
+export { claveDeCuenta };
