@@ -20,78 +20,124 @@ const FIREBASE_API_KEY = "AIzaSyCAAnMBgqfY6rB-7RneX2WOCJi15tMzVwI";
 const AUTH_TOKEN_KEY = "elsaltommo_anon_auth_v1";
 let _authTokenCache = null;
 
+let _authAvisoMostrado = false;
+let _authPromesaEnCurso = null;
+
+function avisarAuthUnaVez(motivo) {
+  if (_authAvisoMostrado) return;
+  _authAvisoMostrado = true;
+  console.warn("[ElSaltoMMO Auth] Sin pase anónimo:", motivo);
+}
+
 async function obtenerTokenAnonimoFirebase() {
-  if (!FIREBASE_API_KEY) return "";
-  const ahora = Date.now();
-
-  if (_authTokenCache && _authTokenCache.token && _authTokenCache.expiraEn > ahora + 60000) {
-    return _authTokenCache.token;
+  if (!FIREBASE_API_KEY) {
+    avisarAuthUnaVez("FALTA_API_KEY");
+    return "";
   }
+  if (_authPromesaEnCurso) return _authPromesaEnCurso;
 
-  try {
-    const raw = localStorage.getItem(AUTH_TOKEN_KEY);
-    if (raw) {
-      const saved = JSON.parse(raw);
-      if (saved && saved.token && saved.expiraEn > ahora + 60000) {
-        _authTokenCache = saved;
-        return saved.token;
-      }
-      if (saved && saved.refreshToken) {
-        const resRef = await fetch(
-          `https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(FIREBASE_API_KEY)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(saved.refreshToken)}`
-          }
-        );
-        if (resRef.ok) {
-          const dataRef = await resRef.json();
-          if (dataRef.id_token) {
-            _authTokenCache = {
-              token: dataRef.id_token,
-              refreshToken: dataRef.refresh_token || saved.refreshToken,
-              expiraEn: ahora + (Number(dataRef.expires_in || 3600) * 1000)
-            };
-            localStorage.setItem(AUTH_TOKEN_KEY, JSON.stringify(_authTokenCache));
-            return _authTokenCache.token;
+  _authPromesaEnCurso = (async () => {
+    const ahora = Date.now();
+
+    if (_authTokenCache && _authTokenCache.token && _authTokenCache.expiraEn > ahora + 60000) {
+      return _authTokenCache.token;
+    }
+
+    try {
+      const raw = localStorage.getItem(AUTH_TOKEN_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (saved && saved.token && saved.expiraEn > ahora + 60000) {
+          _authTokenCache = saved;
+          return saved.token;
+        }
+        if (saved && saved.refreshToken) {
+          const resRef = await fetch(
+            `https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(FIREBASE_API_KEY)}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(saved.refreshToken)}`
+            }
+          );
+          if (resRef.ok) {
+            const dataRef = await resRef.json();
+            if (dataRef.id_token) {
+              _authTokenCache = {
+                token: dataRef.id_token,
+                refreshToken: dataRef.refresh_token || saved.refreshToken,
+                expiraEn: ahora + (Number(dataRef.expires_in || 3600) * 1000)
+              };
+              localStorage.setItem(AUTH_TOKEN_KEY, JSON.stringify(_authTokenCache));
+              return _authTokenCache.token;
+            }
+          } else {
+            localStorage.removeItem(AUTH_TOKEN_KEY);
+            _authTokenCache = null;
           }
         }
       }
+    } catch (e) {
+      try { localStorage.removeItem(AUTH_TOKEN_KEY); } catch (_) {}
+      _authTokenCache = null;
     }
-  } catch (e) {}
 
-  try {
-    const res = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(FIREBASE_API_KEY)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ returnSecureToken: true })
-      }
-    );
-    if (!res.ok) return "";
-    const data = await res.json();
-    if (!data.idToken) return "";
-    _authTokenCache = {
-      token: data.idToken,
-      refreshToken: data.refreshToken || "",
-      expiraEn: ahora + (Number(data.expiresIn || 3600) * 1000)
-    };
     try {
-      localStorage.setItem(AUTH_TOKEN_KEY, JSON.stringify(_authTokenCache));
-    } catch (e) {}
-    return _authTokenCache.token;
-  } catch (e) {
-    return "";
-  }
+      const res = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(FIREBASE_API_KEY)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ returnSecureToken: true })
+        }
+      );
+      if (!res.ok) {
+        const txt = await res.text().catch(() => "");
+        avisarAuthUnaVez(`SIGNUP_HTTP_${res.status} ${txt.slice(0, 120)}`);
+        return "";
+      }
+      const data = await res.json();
+      if (!data.idToken) {
+        avisarAuthUnaVez("SIGNUP_SIN_IDTOKEN");
+        return "";
+      }
+      _authTokenCache = {
+        token: data.idToken,
+        refreshToken: data.refreshToken || "",
+        expiraEn: ahora + (Number(data.expiresIn || 3600) * 1000)
+      };
+      try {
+        localStorage.setItem(AUTH_TOKEN_KEY, JSON.stringify(_authTokenCache));
+      } catch (e) {}
+      _authAvisoMostrado = false;
+      return _authTokenCache.token;
+    } catch (e) {
+      avisarAuthUnaVez("SIGNUP_RED: " + (e && e.message ? e.message : "error"));
+      return "";
+    }
+  })().finally(() => {
+    _authPromesaEnCurso = null;
+  });
+
+  return _authPromesaEnCurso;
 }
 
 async function fetchDbAuth(url, options) {
-  const token = await obtenerTokenAnonimoFirebase();
+  let token = await obtenerTokenAnonimoFirebase();
   const sep = url.includes("?") ? "&" : "?";
-  const urlFinal = token ? `${url}${sep}auth=${encodeURIComponent(token)}` : url;
-  return fetch(urlFinal, options);
+  let urlFinal = token ? `${url}${sep}auth=${encodeURIComponent(token)}` : url;
+  let res = await fetch(urlFinal, options);
+
+  if (res.status === 401 && token) {
+    _authTokenCache = null;
+    try { localStorage.removeItem(AUTH_TOKEN_KEY); } catch (_) {}
+    token = await obtenerTokenAnonimoFirebase();
+    if (token) {
+      urlFinal = `${url}${sep}auth=${encodeURIComponent(token)}`;
+      res = await fetch(urlFinal, options);
+    }
+  }
+  return res;
 }
 
 export function normalizarRutaImg(ruta) {
