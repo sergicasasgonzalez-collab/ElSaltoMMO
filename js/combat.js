@@ -194,13 +194,14 @@ export function obtenerDestinoPortalActual(zId, x, y) {
     if ((z.portalSur && x === z.portalSur[0] && y === z.portalSur[1]) || y === 19) {
       const destSur = ZONAS.robledal_sur;
       if (destSur) {
-        const pSur = destSur.portalNorte || destSur.spawn || [10, 0];
+        const destX = Math.max(0, Math.min(19, Number(x) || 0));
+        const destY = 0;
         return {
           destinoZona: normalizarIdPieza("robledal_sur"),
-          destX: pSur[0],
-          destY: pSur[1],
+          destX,
+          destY,
           etiqueta: "Lindero Sur hacia Robledal Sur",
-          mensajeLlegada: "Cruzas el lindero sur y entras en Robledal Sur (" + pSur[0] + ", " + pSur[1] + ")."
+          mensajeLlegada: "Cruzas el lindero sur y entras en Robledal Sur (" + destX + ", " + destY + ")."
         };
       }
     }
@@ -214,13 +215,14 @@ export function obtenerDestinoPortalActual(zId, x, y) {
     };
   }
   if (pId === "robledal_sur") {
-    const pVillaSur = (ZONAS.villa && ZONAS.villa.portalSur) || [10, 19];
+    const destX = Math.max(0, Math.min(19, Number(x) || 0));
+    const destY = 19;
     return {
       destinoZona: normalizarIdPieza("villa"),
-      destX: pVillaSur[0],
-      destY: pVillaSur[1],
+      destX,
+      destY,
       etiqueta: "Lindero Norte hacia Villa Robledal",
-      mensajeLlegada: "Subes de vuelta hacia Villa Robledal (" + pVillaSur[0] + ", " + pVillaSur[1] + ")."
+      mensajeLlegada: "Subes de vuelta hacia Villa Robledal (" + destX + ", " + destY + ")."
     };
   }
   if (pId === "bosque") {
