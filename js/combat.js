@@ -191,6 +191,19 @@ export function obtenerDestinoPortalActual(zId, x, y) {
         mensajeLlegada: "Atraviesas el portal y apareces en el portal Sur de Dunas del Espejismo (" + pDunas[0] + ", " + pDunas[1] + ")."
       };
     }
+    if ((z.portalSur && x === z.portalSur[0] && y === z.portalSur[1]) || y === 19) {
+      const destSur = ZONAS.robledal_sur;
+      if (destSur) {
+        const pSur = destSur.portalNorte || destSur.spawn || [10, 0];
+        return {
+          destinoZona: normalizarIdPieza("robledal_sur"),
+          destX: pSur[0],
+          destY: pSur[1],
+          etiqueta: "Lindero Sur hacia Robledal Sur",
+          mensajeLlegada: "Cruzas el lindero sur y entras en Robledal Sur (" + pSur[0] + ", " + pSur[1] + ")."
+        };
+      }
+    }
     const pBosque = ZONAS.bosque.portal;
     return {
       destinoZona: normalizarIdPieza("bosque"),
@@ -198,6 +211,16 @@ export function obtenerDestinoPortalActual(zId, x, y) {
       destY: pBosque[1],
       etiqueta: "Portal Este hacia el Bosque Susurrante",
       mensajeLlegada: "Atraviesas el portal y apareces en el portal Oeste del Bosque Susurrante (" + pBosque[0] + ", " + pBosque[1] + ")."
+    };
+  }
+  if (pId === "robledal_sur") {
+    const pVillaSur = (ZONAS.villa && ZONAS.villa.portalSur) || [10, 19];
+    return {
+      destinoZona: normalizarIdPieza("villa"),
+      destX: pVillaSur[0],
+      destY: pVillaSur[1],
+      etiqueta: "Lindero Norte hacia Villa Robledal",
+      mensajeLlegada: "Subes de vuelta hacia Villa Robledal (" + pVillaSur[0] + ", " + pVillaSur[1] + ")."
     };
   }
   if (pId === "bosque") {
