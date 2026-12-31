@@ -75,6 +75,7 @@ export const PIEZAS_20X20 = {
     cantina: [12, 8],
     mercado: [11, 8],
     portal: [19, 10],
+    portalEste: [19, 10],
     portalNorte: [11, 0]
   },
   bosque: {
@@ -83,6 +84,7 @@ export const PIEZAS_20X20 = {
     macro: { x: 2, y: 1 },
     spawn: [1, 10],
     portal: [0, 10],
+    portalOeste: [0, 10],
     portalEste: [19, 10]
   },
   claro_del_este: {
@@ -91,6 +93,7 @@ export const PIEZAS_20X20 = {
     macro: { x: 3, y: 1 },
     spawn: [0, 10],
     portal: [0, 10],
+    portalOeste: [0, 10],
     portalSur: [10, 19]
   },
   bosque_espeso: {
@@ -98,7 +101,8 @@ export const PIEZAS_20X20 = {
     nombre: "Bosque espeso",
     macro: { x: 3, y: 2 },
     spawn: [10, 1],
-    portal: [10, 0]
+    portal: [10, 0],
+    portalNorte: [10, 0]
   },
   dunas: {
     zona: "dunas",

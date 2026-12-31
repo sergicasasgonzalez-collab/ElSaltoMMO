@@ -202,10 +202,10 @@ export function obtenerDestinoPortalActual(zId, x, y) {
   }
   if (pId === "bosque") {
     if (z.portalEste && x === z.portalEste[0] && y === z.portalEste[1]) {
-      const destEste = ZONAS.bosque_este || {};
+      const destEste = ZONAS.claro_del_este || {};
       const pEste = Array.isArray(destEste.spawn) ? destEste.spawn : [0, 10];
       return {
-        destinoZona: normalizarIdPieza("bosque_este"),
+        destinoZona: normalizarIdPieza("claro_del_este"),
         destX: pEste[0],
         destY: pEste[1],
         etiqueta: "Sendero Este hacia Claro del Este",
@@ -221,7 +221,7 @@ export function obtenerDestinoPortalActual(zId, x, y) {
       mensajeLlegada: "Atraviesas el portal y apareces en el portal Este de Villa Robledal (" + pVillaEste[0] + ", " + pVillaEste[1] + ")."
     };
   }
-  if (pId === "bosque_este") {
+  if (pId === "claro_del_este") {
     if (z.portalSur && x === z.portalSur[0] && y === z.portalSur[1] && ZONAS.bosque_espeso) {
       const destEspeso = ZONAS.bosque_espeso;
       const pEspeso = Array.isArray(destEspeso.spawn) ? destEspeso.spawn : [10, 1];
@@ -243,11 +243,11 @@ export function obtenerDestinoPortalActual(zId, x, y) {
     };
   }
   if (pId === "bosque_espeso") {
-    const pEsteSur = (ZONAS.bosque_este && ZONAS.bosque_este.portalSur) || [10, 19];
+    const pEsteSur = (ZONAS.claro_del_este && ZONAS.claro_del_este.portalSur) || [10, 19];
     const destX = pEsteSur[0];
     const destY = Math.max(0, pEsteSur[1] - 1);
     return {
-      destinoZona: normalizarIdPieza("bosque_este"),
+      destinoZona: normalizarIdPieza("claro_del_este"),
       destX,
       destY,
       etiqueta: "Senda Norte hacia Claro del Este",
@@ -1282,6 +1282,115 @@ export function comprobarEncuentroAlMoverse(zId, x, y, t) {
   return false;
 }
 
+
+const CONEXIONES_CONTIGUAS = [
+  { a: "villa", b: "dunas", bordeA: "norte", bordeB: "sur" },
+  { a: "villa", b: "bosque", bordeA: "este", bordeB: "oeste" },
+  { a: "bosque", b: "claro_del_este", bordeA: "este", bordeB: "oeste" },
+  { a: "claro_del_este", b: "bosque_espeso", bordeA: "sur", bordeB: "norte" }
+];
+
+function resolverTransicionContigua(zId, nx, ny) {
+  const pId = normalizarIdPieza(zId);
+  let bordeSalida = null;
+  if (ny < 0) bordeSalida = "norte";
+  else if (ny > 19) bordeSalida = "sur";
+  else if (nx > 19) bordeSalida = "este";
+  else if (nx < 0) bordeSalida = "oeste";
+  if (!bordeSalida) return null;
+
+  for (const c of CONEXIONES_CONTIGUAS) {
+    let destinoZona = null;
+    let bordeDestino = null;
+    if (c.a === pId && c.bordeA === bordeSalida) {
+      destinoZona = c.b;
+      bordeDestino = c.bordeB;
+    } else if (c.b === pId && c.bordeB === bordeSalida) {
+      destinoZona = c.a;
+      bordeDestino = c.bordeA;
+    }
+    if (!destinoZona || !ZONAS[destinoZona]) continue;
+
+    let destX = Math.max(0, Math.min(19, nx));
+    let destY = Math.max(0, Math.min(19, ny));
+    let rumbo = 0;
+
+    if (bordeDestino === "sur") {
+      destY = 19;
+      rumbo = 0; // mirando al norte hacia el interior
+    } else if (bordeDestino === "norte") {
+      destY = 0;
+      rumbo = 2; // mirando al sur hacia el interior
+    } else if (bordeDestino === "oeste") {
+      destX = 0;
+      rumbo = 1; // mirando al este hacia el interior
+    } else if (bordeDestino === "este") {
+      destX = 19;
+      rumbo = 3; // mirando al oeste hacia el interior
+    }
+
+    const nombreDest = ZONAS[destinoZona]?.nombre || destinoZona;
+    return {
+      destinoZona: normalizarIdPieza(destinoZona),
+      destX,
+      destY,
+      rumbo,
+      etiqueta: `Lindero ${bordeSalida} hacia ${nombreDest}`,
+      mensajeLlegada: `Cruzas el lindero ${bordeSalida} y entras en ${nombreDest} (${destX}, ${destY}).`
+    };
+  }
+  return null;
+}
+
+function atravesarBordeContiguo(transicion, conTransicionSuave = true) {
+  if (!transicion || !ZONAS[transicion.destinoZona]) return false;
+  const yo = state.yo;
+
+  const ejecutarCruce = () => {
+    state.enInteriorCasa = false;
+    yo.zona = normalizarIdPieza(transicion.destinoZona);
+    yo.x = transicion.destX;
+    yo.y = transicion.destY;
+    if (typeof window.establecerRumboCamara3D === "function" && typeof transicion.rumbo === "number") {
+      window.establecerRumboCamara3D(transicion.rumbo);
+    }
+    if (typeof window.mostrarNivel === "function") window.mostrarNivel(2);
+    const tLlegada = tipoCasilla(yo.zona, yo.x, yo.y);
+    const huboCombate = comprobarEncuentroAlMoverse(yo.zona, yo.x, yo.y, tLlegada);
+    if (!huboCombate && typeof window.pintarTodo === "function") window.pintarTodo();
+    try { registrarExploracionZonaMaestria(yo.zona, 5); } catch (_) {}
+    if (typeof window.logMensaje === "function") window.logMensaje("Viaje", transicion.mensajeLlegada);
+    guardarPartida();
+  };
+
+  if (!conTransicionSuave) {
+    ejecutarCruce();
+    return true;
+  }
+
+  const fadeEl = document.getElementById("vista3dFadeNiebla");
+  const gridEl = document.getElementById("grid20");
+  state.transicionPortalEnCurso = true;
+  if (fadeEl) fadeEl.style.opacity = "1";
+  if (gridEl) {
+    gridEl.style.transition = "opacity 0.3s ease";
+    gridEl.style.opacity = "0.25";
+  }
+
+  setTimeout(() => {
+    ejecutarCruce();
+    requestAnimationFrame(() => {
+      if (fadeEl) fadeEl.style.opacity = "0";
+      if (gridEl) gridEl.style.opacity = "1";
+      setTimeout(() => {
+        state.transicionPortalEnCurso = false;
+      }, 300);
+    });
+  }, 300);
+
+  return true;
+}
+
 export function moverA(nx, ny) {
   if (state.transicionPortalEnCurso) return;
   const yo = state.yo;
@@ -1299,6 +1408,21 @@ export function moverA(nx, ny) {
       atravesarPortalActual(true);
       return;
     }
+  }
+
+  const transContigua = resolverTransicionContigua(yo.zona, nx, ny);
+  if (transContigua) {
+    const checkBorde = puedeMoverDeA(yo.zona, yo.x, yo.y, yo.x, yo.y);
+    if (!checkBorde.ok) {
+      if (typeof window.logMensaje === "function") {
+        window.logMensaje("Movimiento", checkBorde.motivo);
+      }
+      return;
+    }
+    cerrarMercadoModal();
+    if (typeof window.cerrarPosadaModal === "function") window.cerrarPosadaModal();
+    atravesarBordeContiguo(transContigua, true);
+    return;
   }
 
   const tx = Math.max(0, Math.min(19, nx));
