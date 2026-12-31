@@ -76,7 +76,15 @@ export const PIEZAS_20X20 = {
     mercado: [11, 8],
     portal: [19, 10],
     portalEste: [19, 10],
-    portalNorte: [11, 0]
+    portalNorte: [11, 0],
+    portalSur: [10, 19]
+  },
+  robledal_sur: {
+    zona: "villa",
+    nombre: "Robledal Sur",
+    macro: { x: 1, y: 2 },
+    spawn: [10, 1],
+    portalNorte: [10, 0]
   },
   bosque: {
     zona: "bosque",
@@ -197,6 +205,7 @@ export const EQUIPO_DROPS_POOL = [
 ];
 
 export const ENEMIGOS_POR_ZONA_BASE = {
+  robledal_sur: [],
   claro_del_este: [],
   bosque_espeso: [],
   bosque: [
@@ -281,6 +290,8 @@ export const IMAGENES_PUNTUALES_BASE = {
   "casa001":     { titulo: "Casa001 · Cantina con acera", src: "img/casa001.jpg" },
   "villa:19,10": { titulo: "Portal Este hacia el Bosque", src: "" },
   "villa:11,0":  { titulo: "Portal Norte hacia Dunas del Espejismo", src: "" },
+  "villa:10,19": { titulo: "Lindero Sur hacia Robledal Sur", src: "" },
+  "robledal_sur:10,0": { titulo: "Lindero Norte hacia Villa Robledal", src: "" },
   "bosque:0,10": { titulo: "Portal de regreso a Villa Robledal", src: "" },
   "bosque:19,10": { titulo: "Sendero Este hacia Claro del Este", src: "" },
   "claro_del_este:0,10": { titulo: "Sendero Oeste hacia Bosque Susurrante", src: "" },
