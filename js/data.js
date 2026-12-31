@@ -66,10 +66,6 @@ export const ZONAS_BASE = {
   }
 };
 
-export const ALIAS_PIEZAS = {
-  claro_del_este: "bosque_este"
-};
-
 export const PIEZAS_20X20 = {
   villa: {
     zona: "villa",
@@ -89,7 +85,7 @@ export const PIEZAS_20X20 = {
     portal: [0, 10],
     portalEste: [19, 10]
   },
-  bosque_este: {
+  claro_del_este: {
     zona: "bosque",
     nombre: "Claro del Este",
     macro: { x: 3, y: 1 },
@@ -114,8 +110,7 @@ export const PIEZAS_20X20 = {
 };
 
 export function normalizarIdPieza(piezaId) {
-  const limpio = String(piezaId || "").trim().toLowerCase();
-  return ALIAS_PIEZAS[limpio] || limpio || "villa";
+  return String(piezaId || "").trim().toLowerCase() || "villa";
 }
 
 export function resolverPieza(piezaId) {
@@ -198,7 +193,7 @@ export const EQUIPO_DROPS_POOL = [
 ];
 
 export const ENEMIGOS_POR_ZONA_BASE = {
-  bosque_este: [],
+  claro_del_este: [],
   bosque_espeso: [],
   bosque: [
     {
@@ -284,8 +279,8 @@ export const IMAGENES_PUNTUALES_BASE = {
   "villa:11,0":  { titulo: "Portal Norte hacia Dunas del Espejismo", src: "" },
   "bosque:0,10": { titulo: "Portal de regreso a Villa Robledal", src: "" },
   "bosque:19,10": { titulo: "Sendero Este hacia Claro del Este", src: "" },
-  "bosque_este:0,10": { titulo: "Sendero Oeste hacia Bosque Susurrante", src: "" },
-  "bosque_este:10,19": { titulo: "Senda Sur hacia Bosque espeso", src: "" },
+  "claro_del_este:0,10": { titulo: "Sendero Oeste hacia Bosque Susurrante", src: "" },
+  "claro_del_este:10,19": { titulo: "Senda Sur hacia Bosque espeso", src: "" },
   "bosque_espeso:10,0": { titulo: "Senda Norte hacia Claro del Este", src: "" },
   "dunas:11,19": { titulo: "Portal Sur hacia Villa Robledal", src: "" }
 };
