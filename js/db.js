@@ -29,7 +29,7 @@ function avisarAuthUnaVez(motivo) {
   console.warn("[ElSaltoMMO Auth] Sin pase anónimo:", motivo);
 }
 
-async function obtenerTokenAnonimoFirebase() {
+export async function obtenerTokenAnonimoFirebase() {
   if (!FIREBASE_API_KEY) {
     avisarAuthUnaVez("FALTA_API_KEY");
     return "";
