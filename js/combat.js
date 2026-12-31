@@ -1286,6 +1286,7 @@ export function comprobarEncuentroAlMoverse(zId, x, y, t) {
 const CONEXIONES_CONTIGUAS = [
   { a: "villa", b: "dunas", bordeA: "norte", bordeB: "sur" },
   { a: "villa", b: "bosque", bordeA: "este", bordeB: "oeste" },
+  { a: "villa", b: "robledal_sur", bordeA: "sur", bordeB: "norte" },
   { a: "bosque", b: "claro_del_este", bordeA: "este", bordeB: "oeste" },
   { a: "claro_del_este", b: "bosque_espeso", bordeA: "sur", bordeB: "norte" }
 ];
