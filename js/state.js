@@ -10,7 +10,8 @@ import {
   NIVEL_MAX,
   PUNTOS_POR_NIVEL,
   SLOTS_EQUIPO,
-  ZONAS
+  ZONAS,
+  normalizarIdPieza
 } from "./data.js";
 import { obtenerCatalogoEfectivo } from "./admin_catalogo.js";
 import { sincronizarCriaturasEnEstado } from "./admin_criaturas.js";
@@ -314,8 +315,9 @@ export function xpNecesariaParaNivel(nivelActual) {
 }
 
 export function calcularXpEnemigo(zId) {
+  const pId = typeof normalizarIdPieza === "function" ? normalizarIdPieza(zId) : String(zId || "");
   const nv = Math.max(1, Math.min(NIVEL_MAX, state.yo.nivel || 1));
-  const baseZona = zId === "dunas" ? 45 : 30;
+  const baseZona = pId === "dunas" ? 45 : 30;
   const escalaNivel = Math.floor(nv * 8);
   const bonusSab = Math.floor(((state.yo.atributos && state.yo.atributos.sabiduria) || 1) * 0.25);
   return baseZona + escalaNivel + bonusSab;
@@ -352,10 +354,13 @@ export function ganarXpYSubirNiveles(xpGanada) {
 }
 
 export function obtenerOtrosEnZona(zId) {
+  const pId = typeof normalizarIdPieza === "function" ? normalizarIdPieza(zId) : String(zId || "");
   const lista = [];
   Object.keys(state.otrosJugadoresOnline).forEach((k) => {
     const j = state.otrosJugadoresOnline[k];
-    if (j && j.zona === zId) lista.push(j);
+    if (!j) return;
+    const jZona = typeof normalizarIdPieza === "function" ? normalizarIdPieza(j.zona) : String(j.zona || "");
+    if (j.zona === zId || (pId && jZona === pId)) lista.push(j);
   });
   return lista;
 }
@@ -378,23 +383,32 @@ function resolverListaEnemigosDirecta(zId) {
   const mapa = state.ENEMIGOS_POR_ZONA || {};
   const lista = mapa[zId];
   if (Array.isArray(lista) && lista.length > 0) return lista;
-  if (lista && typeof lista === "object") return [lista];
+  if (lista && typeof lista === "object" && !Array.isArray(lista)) return [lista];
   return null;
 }
 
 export function obtenerEnemigosZona(zId, visitados = new Set()) {
-  const idStr = String(zId || "").trim();
+  const rawStr = String(zId || "").trim();
+  const idStr = typeof normalizarIdPieza === "function" ? normalizarIdPieza(rawStr) : rawStr.toLowerCase();
   if (!idStr || visitados.has(idStr)) return [];
   visitados.add(idStr);
 
-  const directa = resolverListaEnemigosDirecta(idStr);
+  const directa = resolverListaEnemigosDirecta(idStr) || (rawStr !== idStr ? resolverListaEnemigosDirecta(rawStr) : null);
   if (directa) return directa;
 
-  const zObj = (ZONAS && ZONAS[idStr]) || null;
-  const padreId = zObj && (zObj.heredaEnemigosDe || zObj.region || zObj.padre);
-  if (padreId && String(padreId) !== idStr) {
-    const heredada = obtenerEnemigosZona(String(padreId), visitados);
-    if (Array.isArray(heredada) && heredada.length > 0) return heredada;
+  const zObj = (ZONAS && (ZONAS[idStr] || ZONAS[rawStr])) || null;
+  const padreId = zObj && (zObj.heredaEnemigosDe || zObj.zonaBase || zObj.region || zObj.padre);
+  if (padreId) {
+    const padreNorm = typeof normalizarIdPieza === "function" ? normalizarIdPieza(padreId) : String(padreId).trim().toLowerCase();
+    if (padreNorm && padreNorm !== idStr) {
+      const heredada = obtenerEnemigosZona(padreNorm, visitados);
+      if (Array.isArray(heredada) && heredada.length > 0) return heredada;
+    }
+  }
+
+  if (idStr.includes("bosque")) {
+    const bosquePool = resolverListaEnemigosDirecta("bosque");
+    if (bosquePool) return bosquePool;
   }
 
   const esDunas = idStr === "dunas" || (zObj && zObj.region === "dunas");
