@@ -27,6 +27,15 @@
       x: 1,
       y: 1
     },
+    robledal_sur: {
+      id: "robledal_sur",
+      nombre: "Robledal Sur",
+      bioma: "villas",
+      etiquetaBioma: "Villa",
+      region: "Villa Robledal",
+      x: 1,
+      y: 2
+    },
     bosque: {
       id: "bosque",
       nombre: "Bosque Susurrante",
@@ -59,6 +68,7 @@
   const CONEXIONES_MACRO = [
     ["villa", "dunas"],
     ["villa", "bosque"],
+    ["villa", "robledal_sur"],
     ["bosque", "claro_del_este"],
     ["claro_del_este", "bosque_espeso"]
   ];
