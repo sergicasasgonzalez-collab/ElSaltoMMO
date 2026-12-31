@@ -2,7 +2,8 @@ import {
   CATALOGO_OBJETOS,
   EQUIPO_DROPS_POOL,
   RELIQUIAS,
-  ZONAS
+  ZONAS,
+  normalizarIdPieza
 } from "./data.js";
 import {
   calcularBonosEquipo,
@@ -32,7 +33,8 @@ import {
 } from "./maestrias.js";
 
 export function tipoCasilla(zId, x, y) {
-  const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[zId + ":" + x + "," + y];
+  const pId = normalizarIdPieza(zId);
+  const ed = state.EDICIONES_MAPA && (state.EDICIONES_MAPA[pId + ":" + x + "," + y] || state.EDICIONES_MAPA[zId + ":" + x + "," + y]);
   if (ed && ed.tipo) {
     if (ed.tipo === "camino") return "path";
     if (ed.tipo === "casa" || ed.tipo === "forja" || ed.tipo === "herreria") return "cantina";
@@ -46,19 +48,20 @@ export function tipoCasilla(zId, x, y) {
     if (ed.tipo === "hierba") return "grass";
     if (ed.tipo === "rio" || ed.tipo === "agua") return "river";
   }
-  const z = ZONAS[zId];
+  const z = ZONAS[pId];
   if (!z) return "grass";
+  const zonaBase = z.zonaBase || pId;
   if (z.cantina && z.cantina[0] === x && z.cantina[1] === y) return "cantina";
   if (z.mercado && z.mercado[0] === x && z.mercado[1] === y) return "cantina";
   if (z.portal && z.portal[0] === x && z.portal[1] === y) return "portal";
   if (z.portalNorte && z.portalNorte[0] === x && z.portalNorte[1] === y) return "portal";
   if (z.portalEste && z.portalEste[0] === x && z.portalEste[1] === y) return "portal";
   if (z.portalSur && z.portalSur[0] === x && z.portalSur[1] === y) return "portal";
-  if (zId === "villa" && x === 11 && y >= 1 && y <= 10) return "path";
-  if (zId === "dunas" && x === 11 && y >= 10 && y <= 18) return "path";
+  if (pId === "villa" && x === 11 && y >= 1 && y <= 10) return "path";
+  if (pId === "dunas" && x === 11 && y >= 10 && y <= 18) return "path";
   if (y === 10 && x >= 1 && x <= 18) return "path";
-  if (zId === "bosque" && ((x * 5 + y * 3) % 8 === 0)) return "tree";
-  if (zId === "dunas") return "sand";
+  if (zonaBase === "bosque" && ((x * 5 + y * 3) % 8 === 0)) return "tree";
+  if (zonaBase === "dunas") return "sand";
   return "grass";
 }
 
@@ -145,7 +148,7 @@ export function puedeMoverDeA(zId, ox, oy, dx, dy) {
 }
 
 export function direccionSalidaPortal(zId, x, y) {
-  const z = ZONAS[zId];
+  const z = ZONAS[normalizarIdPieza(zId)];
   if (y === 0 || (z && z.portalNorte && z.portalNorte[0] === x && z.portalNorte[1] === y && y <= 1)) return { dx: 0, dy: -1, borde: "norte" };
   if (y === 19 || (z && z.portalSur && z.portalSur[0] === x && z.portalSur[1] === y)) return { dx: 0, dy: 1, borde: "sur" };
   if (x === 19 || (z && z.portal && z.portal[0] === x && z.portal[1] === y && x >= 18)) return { dx: 1, dy: 0, borde: "este" };
@@ -154,7 +157,8 @@ export function direccionSalidaPortal(zId, x, y) {
 }
 
 export function rumboEntradaDesdePortal(zId, x, y, destinoZona) {
-  if (zId === "bosque_espeso" && y <= 1) return 2;
+  const pId = normalizarIdPieza(zId);
+  if (pId === "bosque_espeso" && y <= 1) return 2;
   if (y === 0) return 2;
   if (x === 19) return 3;
   if (y === 19) return 0;
@@ -163,12 +167,13 @@ export function rumboEntradaDesdePortal(zId, x, y, destinoZona) {
 }
 
 export function obtenerDestinoPortalActual(zId, x, y) {
-  const z = ZONAS[zId] || ZONAS.villa;
-  if (zId === "villa") {
+  const pId = normalizarIdPieza(zId);
+  const z = ZONAS[pId] || ZONAS.villa;
+  if (pId === "villa") {
     if (z.portalNorte && x === z.portalNorte[0] && y === z.portalNorte[1]) {
       const pDunas = ZONAS.dunas.portal;
       return {
-        destinoZona: "dunas",
+        destinoZona: normalizarIdPieza("dunas"),
         destX: pDunas[0],
         destY: pDunas[1],
         etiqueta: "Portal Norte hacia Dunas del Espejismo",
@@ -177,19 +182,19 @@ export function obtenerDestinoPortalActual(zId, x, y) {
     }
     const pBosque = ZONAS.bosque.portal;
     return {
-      destinoZona: "bosque",
+      destinoZona: normalizarIdPieza("bosque"),
       destX: pBosque[0],
       destY: pBosque[1],
       etiqueta: "Portal Este hacia el Bosque Susurrante",
       mensajeLlegada: "Atraviesas el portal y apareces en el portal Oeste del Bosque Susurrante (" + pBosque[0] + ", " + pBosque[1] + ")."
     };
   }
-  if (zId === "bosque") {
+  if (pId === "bosque") {
     if (z.portalEste && x === z.portalEste[0] && y === z.portalEste[1]) {
       const destEste = ZONAS.bosque_este || {};
       const pEste = Array.isArray(destEste.spawn) ? destEste.spawn : [0, 10];
       return {
-        destinoZona: "bosque_este",
+        destinoZona: normalizarIdPieza("bosque_este"),
         destX: pEste[0],
         destY: pEste[1],
         etiqueta: "Sendero Este hacia Claro del Este",
@@ -198,19 +203,19 @@ export function obtenerDestinoPortalActual(zId, x, y) {
     }
     const pVillaEste = ZONAS.villa.portal;
     return {
-      destinoZona: "villa",
+      destinoZona: normalizarIdPieza("villa"),
       destX: pVillaEste[0],
       destY: pVillaEste[1],
       etiqueta: "Portal de regreso hacia Villa Robledal",
       mensajeLlegada: "Atraviesas el portal y apareces en el portal Este de Villa Robledal (" + pVillaEste[0] + ", " + pVillaEste[1] + ")."
     };
   }
-  if (zId === "bosque_este") {
+  if (pId === "bosque_este") {
     if (z.portalSur && x === z.portalSur[0] && y === z.portalSur[1] && ZONAS.bosque_espeso) {
       const destEspeso = ZONAS.bosque_espeso;
       const pEspeso = Array.isArray(destEspeso.spawn) ? destEspeso.spawn : [10, 1];
       return {
-        destinoZona: "bosque_espeso",
+        destinoZona: normalizarIdPieza("bosque_espeso"),
         destX: pEspeso[0],
         destY: pEspeso[1],
         etiqueta: "Senda Sur hacia Bosque espeso",
@@ -219,29 +224,29 @@ export function obtenerDestinoPortalActual(zId, x, y) {
     }
     const pBosque = (ZONAS.bosque && ZONAS.bosque.portalEste) || [19, 10];
     return {
-      destinoZona: "bosque",
+      destinoZona: normalizarIdPieza("bosque"),
       destX: pBosque[0],
       destY: pBosque[1],
       etiqueta: "Sendero Oeste hacia Bosque Susurrante",
       mensajeLlegada: "Cruzas de vuelta hacia el Bosque Susurrante (" + pBosque[0] + ", " + pBosque[1] + ")."
     };
   }
-  if (zId === "bosque_espeso") {
+  if (pId === "bosque_espeso") {
     const pEsteSur = (ZONAS.bosque_este && ZONAS.bosque_este.portalSur) || [10, 19];
     const destX = pEsteSur[0];
     const destY = Math.max(0, pEsteSur[1] - 1);
     return {
-      destinoZona: "bosque_este",
+      destinoZona: normalizarIdPieza("bosque_este"),
       destX,
       destY,
       etiqueta: "Senda Norte hacia Claro del Este",
       mensajeLlegada: "Subes de vuelta hacia Claro del Este (" + destX + ", " + destY + ")."
     };
   }
-  if (zId === "dunas") {
+  if (pId === "dunas") {
     const pVillaNorte = ZONAS.villa.portalNorte;
     return {
-      destinoZona: "villa",
+      destinoZona: normalizarIdPieza("villa"),
       destX: pVillaNorte[0],
       destY: pVillaNorte[1],
       etiqueta: "Portal Sur de regreso hacia Villa Robledal",
@@ -249,7 +254,7 @@ export function obtenerDestinoPortalActual(zId, x, y) {
     };
   }
   return {
-    destinoZona: "villa",
+    destinoZona: normalizarIdPieza("villa"),
     destX: z.spawn[0],
     destY: z.spawn[1],
     etiqueta: "Portal hacia Villa Robledal",
@@ -265,7 +270,7 @@ export function atravesarPortalActual(conTransicionSuave) {
   if (!ZONAS[dest.destinoZona]) return false;
 
   const ejecutarCruce = () => {
-    yo.zona = dest.destinoZona;
+    yo.zona = normalizarIdPieza(dest.destinoZona);
     yo.x = dest.destX;
     yo.y = dest.destY;
     const nuevoRumbo = rumboEntradaDesdePortal(yo.zona, yo.x, yo.y, dest.destinoZona);
@@ -374,7 +379,7 @@ export function esCasillaForja(zId, x, y) {
 export function esCasillaCantinaExacta(zId, x, y) {
   const nx = Number(x);
   const ny = Number(y);
-  const z = ZONAS[zId];
+  const z = ZONAS[normalizarIdPieza(zId)];
   if (z && Array.isArray(z.cantina) && Number(z.cantina[0]) === nx && Number(z.cantina[1]) === ny) {
     return true;
   }
@@ -408,7 +413,7 @@ export function esCasillaTablonExacta(zId, x, y) {
 export function esCasillaMercado(zId, x, y) {
   const nx = Number(x);
   const ny = Number(y);
-  const z = ZONAS[zId];
+  const z = ZONAS[normalizarIdPieza(zId)];
   if (z && Array.isArray(z.mercado) && Number(z.mercado[0]) === nx && Number(z.mercado[1]) === ny) return true;
   const coordKey = zId + ":" + nx + "," + ny;
   const ed = state.EDICIONES_MAPA && state.EDICIONES_MAPA[coordKey];
@@ -584,7 +589,7 @@ export function elegirEnemigoParaZona(zId) {
 }
 
 export function probabilidadEncuentroCasilla(zId, t) {
-  const z = ZONAS[zId];
+  const z = ZONAS[normalizarIdPieza(zId)];
   if (!z || z.segura) return 0;
   let base = 0.20;
   if (t === "tree" || t === "sand") base += 0.05;
@@ -1301,7 +1306,7 @@ export function combateIntentarHuir() {
 }
 
 export function comprobarEncuentroAlMoverse(zId, x, y, t) {
-  const z = ZONAS[zId];
+  const z = ZONAS[normalizarIdPieza(zId)];
   if (!z || z.segura) return false;
   const prob = probabilidadEncuentroCasilla(zId, t);
   const pct = Math.round(prob * 100);
@@ -1419,16 +1424,17 @@ export function irCasilla(tx, ty) {
 }
 
 export function cambiarZona(zId) {
-  if (!ZONAS[zId]) return;
+  const pId = normalizarIdPieza(zId);
+  if (!ZONAS[pId]) return;
   state.enInteriorCasa = false;
-  state.yo.zona = zId;
-  state.yo.x = ZONAS[zId].spawn[0];
-  state.yo.y = ZONAS[zId].spawn[1];
+  state.yo.zona = pId;
+  state.yo.x = ZONAS[pId].spawn[0];
+  state.yo.y = ZONAS[pId].spawn[1];
   if (typeof window.mostrarNivel === "function") window.mostrarNivel(2);
   if (typeof window.pintarTodo === "function") window.pintarTodo();
-  try { registrarExploracionZonaMaestria(zId, 5); } catch (_) {}
+  try { registrarExploracionZonaMaestria(pId, 5); } catch (_) {}
   if (typeof window.logMensaje === "function") {
-    window.logMensaje("Viaje", "Cruzas hacia " + ZONAS[zId].nombre + " (" + ZONAS[zId].continente + ").");
+    window.logMensaje("Viaje", "Cruzas hacia " + ZONAS[pId].nombre + " (" + ZONAS[pId].continente + ").");
   }
   guardarPartida();
 }
@@ -1436,7 +1442,7 @@ export function cambiarZona(zId) {
 export function accionCasilla() {
   normalizarFichaJugador();
   const yo = state.yo;
-  const z = ZONAS[yo.zona];
+  const z = ZONAS[normalizarIdPieza(yo.zona)];
   const info = resolverCasilla(yo.zona, yo.x, yo.y);
   const t = info.tipo;
   if (t === "portal") {

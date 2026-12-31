@@ -39,17 +39,13 @@ export const HISTORIA = [
   }
 ];
 
-export const ZONAS = {
+export const ZONAS_BASE = {
   villa: {
     nombre: "Villa Robledal",
     continente: "Solaria",
     region: "villa",
     segura: true,
-    spawn: [10, 10],
-    cantina: [12, 8],
-    mercado: [11, 8],
-    portal: [19, 10],
-    portalNorte: [11, 0],
+    terrenoBase: "grass",
     accionTxt: "Beber y descansar en la Villa"
   },
   bosque: {
@@ -57,42 +53,88 @@ export const ZONAS = {
     continente: "Solaria",
     region: "bosque",
     segura: false,
-    spawn: [1, 10],
-    portal: [0, 10],
-    portalEste: [19, 10],
+    terrenoBase: "grass",
     accionTxt: "Explorar el Bosque (-HP / +Oro)"
-  },
-  bosque_este: {
-    nombre: "Claro del Este",
-    continente: "Solaria",
-    region: "bosque",
-    heredaEnemigosDe: "bosque",
-    segura: false,
-    spawn: [0, 10],
-    portal: [0, 10],
-    portalSur: [10, 19],
-    accionTxt: "Explorar el Claro del Este (-HP / +Oro)"
-  },
-  bosque_espeso: {
-    nombre: "Bosque espeso",
-    continente: "Solaria",
-    region: "bosque",
-    heredaEnemigosDe: "bosque",
-    segura: false,
-    spawn: [10, 1],
-    portal: [10, 0],
-    accionTxt: "Explorar el Bosque espeso (-HP / +Oro)"
   },
   dunas: {
     nombre: "Dunas del Espejismo",
     continente: "Levante",
     region: "dunas",
     segura: false,
-    spawn: [11, 18],
-    portal: [11, 19],
+    terrenoBase: "sand",
     accionTxt: "Buscar ruinas en las Dunas (-HP / +Oro)"
   }
 };
+
+export const ALIAS_PIEZAS = {
+  claro_del_este: "bosque_este"
+};
+
+export const PIEZAS_20X20 = {
+  villa: {
+    zona: "villa",
+    nombre: "Villa Robledal",
+    macro: { x: 1, y: 1 },
+    spawn: [10, 10],
+    cantina: [12, 8],
+    mercado: [11, 8],
+    portal: [19, 10],
+    portalNorte: [11, 0]
+  },
+  bosque: {
+    zona: "bosque",
+    nombre: "Bosque Susurrante",
+    macro: { x: 2, y: 1 },
+    spawn: [1, 10],
+    portal: [0, 10],
+    portalEste: [19, 10]
+  },
+  bosque_este: {
+    zona: "bosque",
+    nombre: "Claro del Este",
+    macro: { x: 3, y: 1 },
+    spawn: [0, 10],
+    portal: [0, 10],
+    portalSur: [10, 19]
+  },
+  bosque_espeso: {
+    zona: "bosque",
+    nombre: "Bosque espeso",
+    macro: { x: 3, y: 2 },
+    spawn: [10, 1],
+    portal: [10, 0]
+  },
+  dunas: {
+    zona: "dunas",
+    nombre: "Dunas del Espejismo",
+    macro: { x: 1, y: 0 },
+    spawn: [11, 18],
+    portal: [11, 19]
+  }
+};
+
+export function normalizarIdPieza(piezaId) {
+  const limpio = String(piezaId || "").trim().toLowerCase();
+  return ALIAS_PIEZAS[limpio] || limpio || "villa";
+}
+
+export function resolverPieza(piezaId) {
+  const id = normalizarIdPieza(piezaId);
+  const pieza = PIEZAS_20X20[id] || PIEZAS_20X20.villa;
+  const zonaKey = pieza.zona || "villa";
+  const base = ZONAS_BASE[zonaKey] || ZONAS_BASE.villa;
+  return {
+    id,
+    ...base,
+    ...pieza,
+    zonaBase: zonaKey,
+    heredaEnemigosDe: pieza.heredaEnemigosDe || (zonaKey !== id ? zonaKey : undefined)
+  };
+}
+
+export const ZONAS = Object.fromEntries(
+  Object.keys(PIEZAS_20X20).map((id) => [id, resolverPieza(id)])
+);
 
 export const RELIQUIAS = [
   "Tetera de 3 EUR",
