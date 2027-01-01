@@ -1,6 +1,6 @@
 import { CATALOGO_OBJETOS, SLOTS_EQUIPO, TIENDA_STOCK, ZONAS } from "./data.js";
 import { state, normalizarFichaJugador } from "./state.js";
-import { guardarPartida, obtenerTokenAnonimoFirebase } from "./db.js";
+import { guardarPartida } from "./db.js";
 
 const STORAGE_KEY = "elsaltommo_catalogo_admin_v1";
 
@@ -152,8 +152,16 @@ const DB_OVERRIDES_PATH = "catalogoItemOverrides";
 async function fetchCatalogoAuth(url, options) {
   let token = "";
   try {
-    if (typeof obtenerTokenAnonimoFirebase === "function") {
-      token = await obtenerTokenAnonimoFirebase();
+    const fn =
+      (typeof window !== "undefined" && typeof window.obtenerTokenAnonimoFirebase === "function" && window.obtenerTokenAnonimoFirebase) ||
+      (typeof state !== "undefined" && state && typeof state.obtenerTokenAnonimoFirebase === "function" && state.obtenerTokenAnonimoFirebase) ||
+      null;
+    if (fn) {
+      token = String((await fn()) || "").trim();
+    } else if (typeof state !== "undefined" && state && typeof state.firebaseIdToken === "string") {
+      token = state.firebaseIdToken.trim();
+    } else if (typeof window !== "undefined" && typeof window.__FIREBASE_ID_TOKEN__ === "string") {
+      token = window.__FIREBASE_ID_TOKEN__.trim();
     }
   } catch (_) {}
   const sep = url.includes("?") ? "&" : "?";
