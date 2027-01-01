@@ -16,6 +16,130 @@ import {
 } from "./state.js";
 import { sincronizarCatalogoConDb } from "./admin_catalogo.js";
 
+const FIREBASE_API_KEY = "AIzaSyCAAnMBgqfY6rB-7RneX2WOCJi15tMzVwI";
+const AUTH_TOKEN_KEY = "elsaltommo_anon_auth_v1";
+let _authTokenCache = null;
+
+let _authAvisoMostrado = false;
+let _authPromesaEnCurso = null;
+
+function avisarAuthUnaVez(motivo) {
+  if (_authAvisoMostrado) return;
+  _authAvisoMostrado = true;
+  console.warn("[ElSaltoMMO Auth] Sin pase anónimo:", motivo);
+}
+
+export async function obtenerTokenAnonimoFirebase() {
+  if (!FIREBASE_API_KEY) {
+    avisarAuthUnaVez("FALTA_API_KEY");
+    return "";
+  }
+  if (_authPromesaEnCurso) return _authPromesaEnCurso;
+
+  _authPromesaEnCurso = (async () => {
+    const ahora = Date.now();
+
+    if (_authTokenCache && _authTokenCache.token && _authTokenCache.expiraEn > ahora + 60000) {
+      return _authTokenCache.token;
+    }
+
+    try {
+      const raw = localStorage.getItem(AUTH_TOKEN_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (saved && saved.token && saved.expiraEn > ahora + 60000) {
+          _authTokenCache = saved;
+          return saved.token;
+        }
+        if (saved && saved.refreshToken) {
+          const resRef = await fetch(
+            `https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(FIREBASE_API_KEY)}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(saved.refreshToken)}`
+            }
+          );
+          if (resRef.ok) {
+            const dataRef = await resRef.json();
+            if (dataRef.id_token) {
+              _authTokenCache = {
+                token: dataRef.id_token,
+                refreshToken: dataRef.refresh_token || saved.refreshToken,
+                expiraEn: ahora + (Number(dataRef.expires_in || 3600) * 1000)
+              };
+              localStorage.setItem(AUTH_TOKEN_KEY, JSON.stringify(_authTokenCache));
+              return _authTokenCache.token;
+            }
+          } else {
+            localStorage.removeItem(AUTH_TOKEN_KEY);
+            _authTokenCache = null;
+          }
+        }
+      }
+    } catch (e) {
+      try { localStorage.removeItem(AUTH_TOKEN_KEY); } catch (_) {}
+      _authTokenCache = null;
+    }
+
+    try {
+      const res = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(FIREBASE_API_KEY)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ returnSecureToken: true })
+        }
+      );
+      if (!res.ok) {
+        const txt = await res.text().catch(() => "");
+        avisarAuthUnaVez(`SIGNUP_HTTP_${res.status} ${txt.slice(0, 120)}`);
+        return "";
+      }
+      const data = await res.json();
+      if (!data.idToken) {
+        avisarAuthUnaVez("SIGNUP_SIN_IDTOKEN");
+        return "";
+      }
+      _authTokenCache = {
+        token: data.idToken,
+        refreshToken: data.refreshToken || "",
+        expiraEn: ahora + (Number(data.expiresIn || 3600) * 1000)
+      };
+      try {
+        localStorage.setItem(AUTH_TOKEN_KEY, JSON.stringify(_authTokenCache));
+      } catch (e) {}
+      _authAvisoMostrado = false;
+      return _authTokenCache.token;
+    } catch (e) {
+      avisarAuthUnaVez("SIGNUP_RED: " + (e && e.message ? e.message : "error"));
+      return "";
+    }
+  })().finally(() => {
+    _authPromesaEnCurso = null;
+  });
+
+  return _authPromesaEnCurso;
+}
+
+async function fetchDbAuth(url, options) {
+  let token = await obtenerTokenAnonimoFirebase();
+  const sep = url.includes("?") ? "&" : "?";
+  let urlFinal = token ? `${url}${sep}auth=${encodeURIComponent(token)}` : url;
+  let res = await fetch(urlFinal, options);
+
+  if (res.status === 401 && token) {
+    _authTokenCache = null;
+    try { localStorage.removeItem(AUTH_TOKEN_KEY); } catch (_) {}
+    token = await obtenerTokenAnonimoFirebase();
+    if (token) {
+      urlFinal = `${url}${sep}auth=${encodeURIComponent(token)}`;
+      res = await fetch(urlFinal, options);
+    }
+  }
+  return res;
+}
+
 export function normalizarRutaImg(ruta) {
   if (!ruta || typeof ruta !== "string") return "";
   const limpia = ruta.trim();
@@ -207,7 +331,7 @@ export function guardarEdicionesMapa(forzarAviso) {
   state._mapaUltSubidaTs = tsSubida;
   if (forzarAviso && msg) msg.textContent = `Subiendo mapa (${kb} KB) a Firebase...`;
 
-  fetch(urlMapa, {
+  fetchDbAuth(urlMapa, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: jsonStr
@@ -271,7 +395,7 @@ export function guardarEnemigosMundoDb() {
     zonasNorm[zId] = arr.map((en) => (en && typeof en === "object" ? normalizarEnemigoConImagenes(en, en) : en));
   });
 
-  fetch(urlEn, {
+  fetchDbAuth(urlEn, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -289,7 +413,7 @@ export function sincronizarMundoDesdeDb(onDone) {
     if (typeof onDone === "function") onDone();
     return;
   }
-  fetch(urlMapa)
+  fetchDbAuth(urlMapa)
     .then((res) => {
       if (!res.ok) throw new Error("HTTP " + res.status);
       return res.json();
@@ -328,7 +452,7 @@ export function sincronizarMundoDesdeDb(onDone) {
 
   const urlEn = rutaMundoEnemigosDb();
   if (urlEn) {
-    fetch(urlEn)
+    fetchDbAuth(urlEn)
       .then((res) => (res.ok ? res.json() : null))
       .then((dataEn) => {
         if (dataEn && typeof dataEn === "object") {
@@ -499,7 +623,7 @@ export async function consultarCuentaDb(nombre) {
   const url = rutaJugadorDb(nombre);
   if (!url) return { ok: false, data: null, error: "SIN_BD" };
   try {
-    const res = await fetch(url);
+    const res = await fetchDbAuth(url);
     if (!res.ok) return { ok: false, data: null, error: "HTTP_" + res.status };
     const data = await res.json();
     return { ok: true, data: (data && typeof data === "object") ? data : null, error: null };
@@ -512,7 +636,7 @@ export function sincronizarDesdeDb() {
   const url = rutaJugadorDb(state.cuentaNombreActual);
   if (!url || !state.cuentaNombreActual) return;
   refrescarEstadoDb("Leyendo de BD...");
-  fetch(url)
+  fetchDbAuth(url)
     .then((res) => {
       if (!res.ok) throw new Error("HTTP " + res.status);
       return res.json();
@@ -554,7 +678,7 @@ export function publicarPresenciaPropia() {
     online: true,
     ultimoLatido: Date.now()
   };
-  fetch(url, {
+  fetchDbAuth(url, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
@@ -564,14 +688,14 @@ export function publicarPresenciaPropia() {
 export function borrarPresenciaPropia() {
   const url = rutaPresenciaPropiaDb();
   if (!url) return;
-  fetch(url, { method: "DELETE", keepalive: true }).catch(() => {});
+  fetchDbAuth(url, { method: "DELETE", keepalive: true }).catch(() => {});
 }
 
 export function refrescarPresenciaOtrosJugadores() {
   const urlAll = rutaTodaPresenciaDb();
   const screenJuego = document.getElementById("screenJuego");
   if (!urlAll || !screenJuego || screenJuego.classList.contains("hidden")) return;
-  fetch(urlAll)
+  fetchDbAuth(urlAll)
     .then((res) => (res.ok ? res.json() : null))
     .then((data) => {
       const nuevoMapa = {};
@@ -626,7 +750,7 @@ export function guardarPartida(forzarAviso) {
   const urlJugador = rutaJugadorDb(state.cuentaNombreActual);
   if (urlJugador && state.cuentaNombreActual) {
     if (forzarAviso) refrescarEstadoDb("Guardando en BD...");
-    fetch(urlJugador, {
+    fetchDbAuth(urlJugador, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: jsonStr,
@@ -650,24 +774,24 @@ export async function limpiarCuentasExceptoAdmin() {
     return;
   }
   try {
-    const resCuentas = await fetch(rutaColeccionCuentasDb());
+    const resCuentas = await fetchDbAuth(rutaColeccionCuentasDb());
     if (resCuentas.ok) {
       const cuentas = await resCuentas.json();
       if (cuentas && typeof cuentas === "object") {
         for (const k of Object.keys(cuentas)) {
           if (normalizarNombreCuenta(k) !== "admin") {
-            await fetch(`${state.dbUrlActiva}/cuentas/${encodeURIComponent(k)}.json`, { method: "DELETE" });
+            await fetchDbAuth(`${state.dbUrlActiva}/cuentas/${encodeURIComponent(k)}.json`, { method: "DELETE" });
           }
         }
       }
     }
-    const resLegacy = await fetch(rutaJugadoresLegacyDb());
+    const resLegacy = await fetchDbAuth(rutaJugadoresLegacyDb());
     if (resLegacy.ok) {
       const legacy = await resLegacy.json();
       if (legacy && typeof legacy === "object") {
         for (const k of Object.keys(legacy)) {
           if (!k.toLowerCase().startsWith("admin_")) {
-            await fetch(`${state.dbUrlActiva}/jugadores/${encodeURIComponent(k)}.json`, { method: "DELETE" });
+            await fetchDbAuth(`${state.dbUrlActiva}/jugadores/${encodeURIComponent(k)}.json`, { method: "DELETE" });
           }
         }
       }
@@ -682,7 +806,7 @@ export function sincronizarChatDesdeDb() {
   const urlChat = rutaChatGlobalDb();
   const screenJuego = document.getElementById("screenJuego");
   if (!urlChat || !screenJuego || screenJuego.classList.contains("hidden")) return;
-  fetch(urlChat)
+  fetchDbAuth(urlChat)
     .then((res) => (res.ok ? res.json() : null))
     .then((data) => {
       const lista = [];
@@ -722,3 +846,5 @@ export function detenerBucleChat() {
 }
 
 export { claveDeCuenta };
+
+if (typeof window !== "undefined") { window.obtenerTokenAnonimoFirebase = obtenerTokenAnonimoFirebase; }

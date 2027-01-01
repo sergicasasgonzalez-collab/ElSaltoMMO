@@ -1,6 +1,6 @@
 import { CATALOGO_OBJETOS, SLOTS_EQUIPO, TIENDA_STOCK, ZONAS } from "./data.js";
 import { state, normalizarFichaJugador } from "./state.js";
-import { guardarPartida } from "./db.js";
+import { guardarPartida, obtenerTokenAnonimoFirebase } from "./db.js";
 
 const STORAGE_KEY = "elsaltommo_catalogo_admin_v1";
 
@@ -24,7 +24,6 @@ export function normalizarTipoItem(tipoRaw, slotRaw = "") {
   if (s === "trofeo" || s === "misc" || s === "ninguno") return "trofeo";
   return "equipo";
 }
-
 
 function normalizarZonas(zonas) {
   if (Array.isArray(zonas)) {
@@ -98,7 +97,6 @@ export function asegurarCatalogoAdminState() {
         state.CATALOGO_RENAMED = { ...parsed.renamedItems, ...state.CATALOGO_RENAMED };
       }
     }
-    // Migración única de claves antiguas de ui.js si existieran
     const legacyOv = localStorage.getItem("elsaltommo_item_overrides_v1");
     const legacyCu = localStorage.getItem("elsaltommo_item_custom_v1");
     if (legacyCu) {
@@ -152,16 +150,8 @@ const DB_OVERRIDES_PATH = "catalogoItemOverrides";
 async function fetchCatalogoAuth(url, options) {
   let token = "";
   try {
-    const fn =
-      (typeof window !== "undefined" && typeof window.obtenerTokenAnonimoFirebase === "function" && window.obtenerTokenAnonimoFirebase) ||
-      (typeof state !== "undefined" && state && typeof state.obtenerTokenAnonimoFirebase === "function" && state.obtenerTokenAnonimoFirebase) ||
-      null;
-    if (fn) {
-      token = String((await fn()) || "").trim();
-    } else if (typeof state !== "undefined" && state && typeof state.firebaseIdToken === "string") {
-      token = state.firebaseIdToken.trim();
-    } else if (typeof window !== "undefined" && typeof window.__FIREBASE_ID_TOKEN__ === "string") {
-      token = window.__FIREBASE_ID_TOKEN__.trim();
+    if (typeof obtenerTokenAnonimoFirebase === "function") {
+      token = String((await obtenerTokenAnonimoFirebase()) || "").trim();
     }
   } catch (_) {}
   const sep = url.includes("?") ? "&" : "?";
@@ -305,7 +295,6 @@ export function obtenerStockMercadoZona(zId = "villa") {
   const catalogo = obtenerCatalogoEfectivo();
   const lista = [];
 
-  // Stock base compatible con TIENDA_STOCK
   (TIENDA_STOCK || []).forEach((entry) => {
     const meta = catalogo[entry.nombre] || normalizarEntradaCatalogo(entry.nombre, entry);
     const zonasPermitidas = meta.zonas || ["todas"];
@@ -320,7 +309,6 @@ export function obtenerStockMercadoZona(zId = "villa") {
     }
   });
 
-  // Items añadidos/editados por Admin para mercado
   Object.keys(state.CATALOGO_CUSTOM || {}).forEach((nombre) => {
     const meta = catalogo[nombre];
     if (!meta || meta.enMercado === false) return;
@@ -338,7 +326,6 @@ export function obtenerStockMercadoZona(zId = "villa") {
     else lista.push(itemObj);
   });
 
-  // Stock explícito por zona si el Admin lo configuró
   const extraZona = state.STOCK_POR_ZONA[zonaKey];
   if (Array.isArray(extraZona)) {
     extraZona.forEach((entry) => {
@@ -374,7 +361,6 @@ export function calcularPesoMaxMochila(jugador = state.yo) {
   const fue = Number((yo.atributos && yo.atributos.fuerza) || 1);
   return 25 + Math.max(0, (fue - 1) * 2.5);
 }
-
 
 const MATERIALES_APILABLES_DEFECTO = new Set([
   "madera", "hierro", "piedra", "planta", "plantas", "mineral", "fibra", "resina", "carbon", "carbón", "cobre", "barro", "arcilla"
@@ -570,7 +556,6 @@ export function editarItemCatalogoAdmin(nombreOriginal, payload = {}) {
     CATALOGO_OBJETOS[nuevoNombre] = entrada;
   }
 
-  // Sincronizar equipo equipado si cambió el nombre
   const yoEq = state && state.yo && state.yo.equipo;
   if (yoEq && typeof yoEq === "object" && orig !== nuevoNombre) {
     Object.keys(yoEq).forEach((slotKey) => {
@@ -578,7 +563,6 @@ export function editarItemCatalogoAdmin(nombreOriginal, payload = {}) {
     });
   }
 
-  // Sincronizar entradas en mochila si cambió el nombre o peso
   const yo = state && state.yo;
   if (yo && Array.isArray(yo.mochila)) {
     yo.mochila.forEach((entry, idx) => {
