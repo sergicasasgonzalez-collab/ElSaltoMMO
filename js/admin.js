@@ -40,6 +40,13 @@ function escapeHtmlAdmin(str) {
     .replace(/"/g, "&quot;");
 }
 
+function normalizarMomentoDiaAdmin(raw) {
+  const v = String(raw || "siempre").trim().toLowerCase();
+  if (v === "dia" || v === "día" || v === "day") return "dia";
+  if (v === "noche" || v === "night") return "noche";
+  return "siempre";
+}
+
 function setMsgAdmin(texto) {
   const msg = document.getElementById("msgMaster");
   if (msg) msg.textContent = texto;
@@ -684,6 +691,7 @@ export function cargarEnemigoEnEditor() {
   if (idSel === "__nuevo__") {
     actualizarListaEnemigosAdmin();
     setValorInput("inpEnemigoNombre", "");
+    setValorInput("selEnemigoHorario", "siempre");
     setValorInput("inpEnemigoHp", "16");
     setValorInput("inpEnemigoAtq", "6");
     setValorInput("inpEnemigoXp", "14");
@@ -702,6 +710,7 @@ export function cargarEnemigoEnEditor() {
   if (!en) return;
   setValorInput("inpEnemigoNombre", en.nombre || "");
   setValorInput("selEnemigoElemento", en.elemento || "fuego");
+  setValorInput("selEnemigoHorario", normalizarMomentoDiaAdmin(en.momentoDia || en.horario));
   setValorInput("inpEnemigoHp", String(en.hpBase || 16));
   setValorInput("inpEnemigoAtq", String(en.ataqueBase || 6));
   setValorInput("inpEnemigoXp", String(en.xpBase || 14));
@@ -722,6 +731,7 @@ export function guardarEnemigoDesdeAdmin() {
   const idSel = (document.getElementById("selEnemigoExistente") || {}).value || "__nuevo__";
   const nombre = ((document.getElementById("inpEnemigoNombre") || {}).value || "").trim();
   const elemento = (document.getElementById("selEnemigoElemento") || {}).value || "fuego";
+  const momentoDia = normalizarMomentoDiaAdmin((document.getElementById("selEnemigoHorario") || {}).value || "siempre");
   const hpBase = Math.max(1, parseInt((document.getElementById("inpEnemigoHp") || {}).value, 10) || 16);
   const ataqueBase = Math.max(1, parseInt((document.getElementById("inpEnemigoAtq") || {}).value, 10) || 6);
   const xpBase = Math.max(0, parseInt((document.getElementById("inpEnemigoXp") || {}).value, 10) || 14);
@@ -745,6 +755,7 @@ export function guardarEnemigoDesdeAdmin() {
   const objEn = {
     id: idFinal,
     nombre,
+    momentoDia,
     elemento,
     rangoNivel: "Editado por Admin",
     hpBase,
@@ -772,6 +783,7 @@ export function guardarEnemigoDesdeAdmin() {
     if (idxCustom >= 0) {
       state.CRIATURAS_CUSTOM[idxCustom] = Object.assign({}, state.CRIATURAS_CUSTOM[idxCustom], {
         zona: zId,
+        momentoDia,
         elemento,
         hpBase,
         atkBase: ataqueBase,
