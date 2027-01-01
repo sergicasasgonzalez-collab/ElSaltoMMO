@@ -868,6 +868,16 @@ function asegurarEstructuraResumenCombate(modal) {
     '</div>';
 }
 
+function obtenerAgilidadEfectivaJugador() {
+  const base = Math.max(1, Number(state.yo?.atributos?.agilidad) || 1);
+  let bonusEq = 0;
+  try {
+    const bonos = calcularBonosEquipo();
+    bonusEq = Number(bonos?.atributos?.agilidad) || 0;
+  } catch (_) {}
+  return Math.max(1, base + bonusEq);
+}
+
 export function abrirVentanaCombate(zId, t, probPct) {
   normalizarFichaJugador();
   _resolviendoTurnoCombate = false;
@@ -892,9 +902,9 @@ export function abrirVentanaCombate(zId, t, probPct) {
   }
   const sub = document.getElementById("combatSubpanelItems");
   if (sub) sub.classList.add("hidden");
-  const yoAgi = Math.max(1, Number(state.yo?.atributos?.agilidad) || 1);
+  const yoAgi = obtenerAgilidadEfectivaJugador();
   const enAgi = Math.max(1, Number(enemigo.agilidad ?? enemigo.agiBase) || 10);
-  const enemigoPrimero = enAgi > yoAgi;
+  const enemigoPrimero = enAgi >= yoAgi;
 
   escribirLogCombate(
     "<strong>¡Apareció un " + enemigo.nombre + "!</strong> (Elem: " + enemigo.elemento +
@@ -907,10 +917,10 @@ export function abrirVentanaCombate(zId, t, probPct) {
   iniciarAnimacionCombate(enemigo);
 
   if (enemigoPrimero) {
-    escribirLogCombate("<strong>¡" + enemigo.nombre + " es más rápido</strong> y se adelanta para golpear primero!");
+    escribirLogCombate("<strong>¡" + enemigo.nombre + " toma la iniciativa</strong> (AGI " + enAgi + " ≥ " + yoAgi + ") y golpea primero!");
     turnoEnemigoCombate();
   } else {
-    escribirLogCombate("<strong>Llevas la iniciativa</strong> (AGI " + yoAgi + " ≥ " + enAgi + "). Elige cómo actuar.");
+    escribirLogCombate("<strong>Llevas la iniciativa</strong> (AGI " + yoAgi + " > " + enAgi + "). Elige cómo actuar.");
   }
 }
 
@@ -1619,6 +1629,14 @@ export function accionCasilla() {
     }
     pintarVentanaCombate();
     iniciarAnimacionCombate(enemigoBuscado);
+    const yoAgiB = obtenerAgilidadEfectivaJugador();
+    const enAgiB = Math.max(1, Number(enemigoBuscado.agilidad ?? enemigoBuscado.agiBase) || 10);
+    if (enAgiB >= yoAgiB) {
+      escribirLogCombate("<strong>¡" + enemigoBuscado.nombre + " toma la iniciativa</strong> (AGI " + enAgiB + " ≥ " + yoAgiB + ") y golpea primero!");
+      turnoEnemigoCombate();
+    } else {
+      escribirLogCombate("<strong>Llevas la iniciativa</strong> (AGI " + yoAgiB + " > " + enAgiB + "). Elige cómo actuar.");
+    }
   }
   guardarPartida();
 }
