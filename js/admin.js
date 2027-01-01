@@ -47,6 +47,56 @@ function normalizarMomentoDiaAdmin(raw) {
   return "siempre";
 }
 
+
+function obtenerRegionMacroAdmin(zId) {
+  const key = String(zId || "").trim().toLowerCase();
+  if (!key) return "bosque";
+  if (key.startsWith("region:")) return key.slice("region:".length) || "bosque";
+  const z = (ZONAS && ZONAS[key]) || null;
+  return String((z && (z.zonaBase || z.region)) || key).trim().toLowerCase() || key;
+}
+
+function obtenerRegionesMacroAdmin() {
+  const set = new Set(["villa", "bosque", "dunas"]);
+  Object.keys(ZONAS || {}).forEach((k) => {
+    const r = obtenerRegionMacroAdmin(k);
+    if (r) set.add(r);
+  });
+  Object.keys(state.ENEMIGOS_POR_ZONA || {}).forEach((k) => {
+    const r = obtenerRegionMacroAdmin(k);
+    if (r) set.add(r);
+  });
+  return Array.from(set);
+}
+
+function asegurarSelectorRegionEnemigoAdmin() {
+  if (typeof document === "undefined") return null;
+  let selReg = document.getElementById("selEnemigoRegionMacro");
+  if (selReg) return selReg;
+  const zEl = document.getElementById("selEnemigoZona");
+  if (!zEl || !zEl.parentElement) return null;
+
+  selReg = document.createElement("select");
+  selReg.id = "selEnemigoRegionMacro";
+  selReg.title = "Zona macro (aplica a todas las piezas 20x20 de esa región)";
+  selReg.style.marginLeft = "6px";
+  const regiones = obtenerRegionesMacroAdmin();
+  selReg.innerHTML =
+    '<option value="">Pieza exacta (sin macro)</option>' +
+    regiones
+      .map((r) => '<option value="region:' + escapeHtmlAdmin(r) + '">Zona: ' + escapeHtmlAdmin(r.charAt(0).toUpperCase() + r.slice(1)) + '</option>')
+      .join("");
+
+  selReg.addEventListener("change", () => {
+    actualizarListaEnemigosAdmin();
+    cargarEnemigoEnEditor();
+  });
+
+  if (zEl.nextSibling) zEl.parentElement.insertBefore(selReg, zEl.nextSibling);
+  else zEl.parentElement.appendChild(selReg);
+  return selReg;
+}
+
 function setMsgAdmin(texto) {
   const msg = document.getElementById("msgMaster");
   if (msg) msg.textContent = texto;
@@ -672,7 +722,9 @@ export function actualizarListaEnemigosAdmin() {
   const zEl = document.getElementById("selEnemigoZona");
   const sel = document.getElementById("selEnemigoExistente");
   if (!zEl || !sel) return;
-  const zId = zEl.value || "bosque";
+  const selReg = asegurarSelectorRegionEnemigoAdmin();
+  const regVal = selReg ? String(selReg.value || "") : "";
+  const zId = regVal || zEl.value || "bosque";
   const lista = Array.isArray(state.ENEMIGOS_POR_ZONA[zId]) ? state.ENEMIGOS_POR_ZONA[zId] : [];
   let html = '<option value="__nuevo__">+ Nuevo enemigo...</option>';
   lista.forEach((en) => {
@@ -727,7 +779,9 @@ export function cargarEnemigoEnEditor() {
 
 export function guardarEnemigoDesdeAdmin() {
   asegurarCampoImgVencidoEditorClasico();
-  const zId = (document.getElementById("selEnemigoZona") || {}).value || "bosque";
+  const selReg = asegurarSelectorRegionEnemigoAdmin();
+  const regVal = selReg ? String(selReg.value || "") : "";
+  const zId = regVal || (document.getElementById("selEnemigoZona") || {}).value || "bosque";
   const idSel = (document.getElementById("selEnemigoExistente") || {}).value || "__nuevo__";
   const nombre = ((document.getElementById("inpEnemigoNombre") || {}).value || "").trim();
   const elemento = (document.getElementById("selEnemigoElemento") || {}).value || "fuego";
@@ -775,6 +829,19 @@ export function guardarEnemigoDesdeAdmin() {
   const idx = lista.findIndex((x) => x.id === idFinal);
   if (idx >= 0) lista[idx] = Object.assign({}, lista[idx], objEn);
   else lista.push(objEn);
+
+  if (String(zId).startsWith("region:")) {
+    const regMacro = obtenerRegionMacroAdmin(zId);
+    Object.keys(ZONAS || {}).forEach((pId) => {
+      if (obtenerRegionMacroAdmin(pId) !== regMacro) return;
+      if (!Array.isArray(state.ENEMIGOS_POR_ZONA[pId])) state.ENEMIGOS_POR_ZONA[pId] = [];
+      const pLista = state.ENEMIGOS_POR_ZONA[pId];
+      const pIdx = pLista.findIndex((x) => x && x.id === idFinal);
+      const pObj = Object.assign({}, objEn, { zona: pId, region: regMacro, ambitoZona: "region", heredadaDeRegion: regMacro });
+      if (pIdx >= 0) pLista[pIdx] = Object.assign({}, pLista[pIdx], pObj);
+      else pLista.push(pObj);
+    });
+  }
 
   if (Array.isArray(state.CRIATURAS_CUSTOM)) {
     const idxCustom = state.CRIATURAS_CUSTOM.findIndex(

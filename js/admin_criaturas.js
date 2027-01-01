@@ -79,6 +79,50 @@ function asegurarEstadoCriaturas() {
   }
 }
 
+
+function obtenerRegionMacroZona(zId) {
+  const key = String(zId || "").trim().toLowerCase();
+  if (!key) return "bosque";
+  if (key.startsWith("region:")) return key.slice("region:".length) || "bosque";
+  const z = (ZONAS && ZONAS[key]) || null;
+  const base = String((z && (z.zonaBase || z.region)) || key).trim().toLowerCase();
+  return base || key;
+}
+
+function obtenerRegionesMacroDisponibles() {
+  const baseList = ["villa", "bosque", "dunas"];
+  const set = new Set(baseList);
+  Object.keys(ZONAS || {}).forEach((k) => {
+    const reg = obtenerRegionMacroZona(k);
+    if (reg) set.add(reg);
+  });
+  Object.keys(state.ENEMIGOS_POR_ZONA || {}).forEach((k) => {
+    if (String(k).startsWith("region:")) {
+      const reg = String(k).slice("region:".length).trim().toLowerCase();
+      if (reg) set.add(reg);
+    } else {
+      const reg = obtenerRegionMacroZona(k);
+      if (reg) set.add(reg);
+    }
+  });
+  return Array.from(set);
+}
+
+function normalizarAmbitoZonaCriatura(rawZona, rawAmbito, rawRegion) {
+  const zStr = String(rawZona || "").trim();
+  const amb = String(rawAmbito || "").trim().toLowerCase();
+  if (zStr.startsWith("region:")) {
+    const reg = obtenerRegionMacroZona(zStr);
+    return { ambito: "region", region: reg, zona: "region:" + reg };
+  }
+  if (amb === "region" || amb === "zona") {
+    const reg = obtenerRegionMacroZona(rawRegion || zStr || "bosque");
+    return { ambito: "region", region: reg, zona: "region:" + reg };
+  }
+  const pieza = zStr || "bosque";
+  return { ambito: "pieza", region: obtenerRegionMacroZona(pieza), zona: pieza };
+}
+
 function obtenerZonasDisponibles() {
   const fromData = Object.keys(ZONAS || {});
   const fromState = Object.keys(state.ENEMIGOS_POR_ZONA || {});
@@ -133,10 +177,13 @@ function construirCatalogoCriaturas() {
     const imgCombate = normalizarRutaEnemigo(c.imgCombate || c.img || c.imgFrameA || "");
     const imgHuir = normalizarRutaEnemigo(c.imgHuir || c.imgFrameB || "");
     const imgVencido = normalizarRutaEnemigo(c.imgVencido || c.imgDerrotado || "");
+    const ambInfo = normalizarAmbitoZonaCriatura(zonaKey, c.ambitoZona, c.region);
     lista.push({
       ...c,
       id: String(c.id),
-      zona: zonaKey,
+      zona: ambInfo.zona,
+      ambitoZona: ambInfo.ambito,
+      region: ambInfo.region,
       momentoDia: normalizarMomentoDiaCriatura(c.momentoDia || c.horario),
       img: imgCombate,
       imgCombate,
@@ -237,6 +284,20 @@ function registrarCriaturaEnZona(criatura) {
   });
   if (idx >= 0) state.ENEMIGOS_POR_ZONA[zId][idx] = entry;
   else state.ENEMIGOS_POR_ZONA[zId].push(entry);
+
+  if (String(zId).startsWith("region:")) {
+    const reg = obtenerRegionMacroZona(zId);
+    Object.keys(ZONAS || {}).forEach((pId) => {
+      if (obtenerRegionMacroZona(pId) !== reg) return;
+      if (!Array.isArray(state.ENEMIGOS_POR_ZONA[pId])) {
+        state.ENEMIGOS_POR_ZONA[pId] = [];
+      }
+      const pIdx = state.ENEMIGOS_POR_ZONA[pId].findIndex((e) => e && String(e.id) === String(criatura.id));
+      const pEntry = Object.assign({}, entry, { zona: pId, heredadaDeRegion: reg });
+      if (pIdx >= 0) state.ENEMIGOS_POR_ZONA[pId][pIdx] = pEntry;
+      else state.ENEMIGOS_POR_ZONA[pId].push(pEntry);
+    });
+  }
 }
 
 function leerDropsDesdeDom() {
@@ -403,7 +464,13 @@ export function cargarCriaturaParaEditar(idCriatura, zonaOrigen) {
   };
   setVal("criaturaEditId", base.id);
   setVal("criaturaNombre", base.nombre);
-  setVal("criaturaZona", base.zona || "bosque");
+  const ambBase = normalizarAmbitoZonaCriatura(base.zona, base.ambitoZona, base.region);
+  setVal("criaturaAmbitoZona", ambBase.ambito);
+  setVal("criaturaRegionMacro", ambBase.region);
+  setVal("criaturaZona", ambBase.ambito === "region" ? "bosque" : (base.zona || "bosque"));
+  if (typeof window !== "undefined" && typeof window.__adminCriaturas?.syncAmbitoUi === "function") {
+    window.__adminCriaturas.syncAmbitoUi();
+  }
   setVal("criaturaMomentoDia", normalizarMomentoDiaCriatura(base.momentoDia || base.horario));
   setVal("criaturaElemento", base.elemento || "neutro");
   setVal("criaturaRango", base.rangoNivel || "Nv. 1-5");
@@ -428,7 +495,15 @@ export function guardarCriaturaCatalogoAdmin() {
 
   const editId = String(document.getElementById("criaturaEditId")?.value || "").trim();
   const id = editId || ("mob_" + nombre.toLowerCase().replace(/[^a-z0-9]+/g, "_") + "_" + Date.now().toString(36).slice(-4));
-  const zona = String(document.getElementById("criaturaZona")?.value || "bosque");
+  const ambitoZonaRaw = String(document.getElementById("criaturaAmbitoZona")?.value || "pieza");
+  const regionMacroRaw = String(document.getElementById("criaturaRegionMacro")?.value || "bosque");
+  const piezaRaw = String(document.getElementById("criaturaZona")?.value || "bosque");
+  const ambInfo = normalizarAmbitoZonaCriatura(
+    ambitoZonaRaw === "region" ? ("region:" + regionMacroRaw) : piezaRaw,
+    ambitoZonaRaw,
+    regionMacroRaw
+  );
+  const zona = ambInfo.zona;
 
   const prevCustom = state.CRIATURAS_CUSTOM.find(
     (c) => c && String(c.id) === id && String(c.zona || "bosque") === zona
@@ -455,6 +530,8 @@ export function guardarCriaturaCatalogoAdmin() {
     id,
     nombre,
     zona,
+    ambitoZona: ambInfo.ambito,
+    region: ambInfo.region,
     momentoDia: normalizarMomentoDiaCriatura(
       document.getElementById("criaturaMomentoDia")?.value || prevCustom?.momentoDia || prevZonaEntry?.momentoDia || "siempre"
     ),
@@ -636,8 +713,10 @@ export function montarPanelCriaturasAdmin() {
   if (!host) return;
   let box = document.getElementById("panelCriaturasAdminBox");
   if (!box) {
-    const zonas = obtenerZonasDisponibles();
+    const zonas = obtenerZonasDisponibles().filter((z) => !String(z).startsWith("region:"));
+    const regiones = obtenerRegionesMacroDisponibles();
     const optsZona = zonas.map((z) => '<option value="' + escapeHtmlLocal(z) + '">' + escapeHtmlLocal(ZONAS[z]?.nombre || z) + '</option>').join("");
+    const optsRegion = regiones.map((r) => '<option value="' + escapeHtmlLocal(r) + '">Zona: ' + escapeHtmlLocal(r.charAt(0).toUpperCase() + r.slice(1)) + '</option>').join("");
     box = document.createElement("div");
     box.id = "panelCriaturasAdminBox";
     box.className = "card";
@@ -656,7 +735,14 @@ export function montarPanelCriaturasAdmin() {
       '<div style="border-top:1px solid #2c3e5e;padding-top:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">' +
         '<input type="hidden" id="criaturaEditId" />' +
         '<input id="criaturaNombre" type="text" placeholder="Nombre criatura" />' +
-        '<select id="criaturaZona">' + optsZona + '</select>' +
+        '<div style="display:flex;gap:4px;grid-column:span 2;">' +
+          '<select id="criaturaAmbitoZona" onchange="window.__adminCriaturas.syncAmbitoUi()" title="Asignar a pieza 20x20 o a toda la Zona macro">' +
+            '<option value="pieza">Pieza 20x20</option>' +
+            '<option value="region">Zona (toda la región)</option>' +
+          '</select>' +
+          '<select id="criaturaRegionMacro" class="hidden" style="flex:1;">' + optsRegion + '</select>' +
+          '<select id="criaturaZona" style="flex:1;">' + optsZona + '</select>' +
+        '</div>' +
         '<select id="criaturaMomentoDia" title="Horario de aparición"><option value="siempre">Día y noche</option><option value="dia">Solo día</option><option value="noche">Solo noche</option></select>' +
         '<input id="criaturaElemento" type="text" placeholder="Elemento (fuego, hielo...)" />' +
         '<input id="criaturaRango" type="text" placeholder="Rango (Nv. 1-5)" />' +
@@ -784,6 +870,13 @@ export function resolverDropsCriatura(enemigo, opciones = {}) {
 
 if (typeof window !== "undefined") {
   window.__adminCriaturas = {
+    syncAmbitoUi: () => {
+      const amb = document.getElementById("criaturaAmbitoZona")?.value || "pieza";
+      const selPieza = document.getElementById("criaturaZona");
+      const selRegion = document.getElementById("criaturaRegionMacro");
+      if (selPieza) selPieza.classList.toggle("hidden", amb === "region");
+      if (selRegion) selRegion.classList.toggle("hidden", amb !== "region");
+    },
     clonar: clonarCriaturaComoPlantilla,
     editar: cargarCriaturaParaEditar,
     guardar: guardarCriaturaCatalogoAdmin,
