@@ -636,7 +636,7 @@ export function montarPanelCriaturasAdmin() {
         '<input id="criaturaHp" type="number" placeholder="HP base" value="40" />' +
         '<input id="criaturaAtk" type="number" placeholder="ATK base" value="8" />' +
         '<input id="criaturaDef" type="number" placeholder="DEF base" value="3" />
-        '<input id="criaturaAgi" type="number" min="1" placeholder="AGI base" title="Agilidad base (iniciativa en combate)" value="10" />' +' +
+        '<input id="criaturaAgi" type="number" min="1" placeholder="AGI base" title="Agilidad base (iniciativa en combate)" value="10" />' +
         '<input id="criaturaXp" type="number" placeholder="XP base" value="25" />' +
         '<input id="criaturaOro" type="number" placeholder="Oro base" value="10" />' +
         '<input id="criaturaSvg" type="text" placeholder="Emoji / Arte" value="👾" />' +
