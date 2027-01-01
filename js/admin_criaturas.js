@@ -158,6 +158,7 @@ function construirCatalogoCriaturas() {
         hpBase: Number(en.hpBase ?? en.hp ?? 40) || 40,
         atkBase: Number(en.atkBase ?? en.atk ?? 8) || 8,
         defBase: Number(en.defBase ?? en.def ?? 3) || 3,
+        agiBase: Number(en.agiBase ?? en.agilidadBase ?? en.agilidad ?? en.agi ?? 10) || 10,
         xpBase: Number(en.xpBase ?? 25) || 25,
         oroBase: Number(en.oroBase ?? 10) || 10,
         svgArte: en.svgArte || "👾",
@@ -200,6 +201,9 @@ function registrarCriaturaEnZona(criatura) {
     atk: Number(criatura.atkBase) || 8,
     defBase: Number(criatura.defBase) || 3,
     def: Number(criatura.defBase) || 3,
+    agiBase: Number(criatura.agiBase ?? criatura.agilidadBase ?? 10) || 10,
+    agilidadBase: Number(criatura.agiBase ?? criatura.agilidadBase ?? 10) || 10,
+    agilidad: Number(criatura.agiBase ?? criatura.agilidadBase ?? 10) || 10,
     xpBase: Number(criatura.xpBase) || 25,
     oroBase: Number(criatura.oroBase) || 10,
     svgArte: criatura.svgArte || "👾",
@@ -356,6 +360,7 @@ export function clonarCriaturaComoPlantilla(idCriatura, zonaOrigen) {
   setVal("criaturaHp", base.hpBase || 40);
   setVal("criaturaAtk", base.atkBase || 8);
   setVal("criaturaDef", base.defBase || 3);
+  setVal("criaturaAgi", base.agiBase ?? base.agilidadBase ?? base.agilidad ?? 10);
   setVal("criaturaXp", base.xpBase || 25);
   setVal("criaturaOro", base.oroBase || 10);
   setVal("criaturaSvg", base.svgArte || "👾");
@@ -386,6 +391,7 @@ export function cargarCriaturaParaEditar(idCriatura, zonaOrigen) {
   setVal("criaturaHp", base.hpBase || 40);
   setVal("criaturaAtk", base.atkBase || 8);
   setVal("criaturaDef", base.defBase || 3);
+  setVal("criaturaAgi", base.agiBase ?? base.agilidadBase ?? base.agilidad ?? 10);
   setVal("criaturaXp", base.xpBase || 25);
   setVal("criaturaOro", base.oroBase || 10);
   setVal("criaturaSvg", base.svgArte || "👾");
@@ -435,6 +441,9 @@ export function guardarCriaturaCatalogoAdmin() {
     hpBase: Math.max(1, Number(document.getElementById("criaturaHp")?.value) || 40),
     atkBase: Math.max(0, Number(document.getElementById("criaturaAtk")?.value) || 8),
     defBase: Math.max(0, Number(document.getElementById("criaturaDef")?.value) || 3),
+    agiBase: Math.max(1, Number(document.getElementById("criaturaAgi")?.value) || 10),
+    agilidadBase: Math.max(1, Number(document.getElementById("criaturaAgi")?.value) || 10),
+    agilidad: Math.max(1, Number(document.getElementById("criaturaAgi")?.value) || 10),
     xpBase: Math.max(0, Number(document.getElementById("criaturaXp")?.value) || 25),
     oroBase: Math.max(0, Number(document.getElementById("criaturaOro")?.value) || 10),
     svgArte: String(document.getElementById("criaturaSvg")?.value || "👾").trim() || "👾",
@@ -583,7 +592,7 @@ export function renderizarCatalogoCriaturasAdmin() {
           '<div>' +
             '<strong>' + escapeHtmlLocal(c.svgArte) + ' ' + escapeHtmlLocal(c.nombre) + '</strong> ' +
             '<span class="pill" style="font-size:10px;">' + escapeHtmlLocal(c.zona) + '</span> ' +
-            '<span class="muted" style="font-size:11px;">' + escapeHtmlLocal(c.elemento + " · " + c.rangoNivel + " · HP " + c.hpBase + " · ATK " + c.atkBase + " · XP " + c.xpBase) + '</span>' +
+            '<span class="muted" style="font-size:11px;">' + escapeHtmlLocal(c.elemento + " · " + c.rangoNivel + " · HP " + c.hpBase + " · ATK " + c.atkBase + " · AGI " + (c.agiBase ?? c.agilidadBase ?? c.agilidad ?? 10) + " · XP " + c.xpBase) + '</span>' +
             '<div class="muted" style="font-size:11px;margin-top:2px;">Drops: ' + escapeHtmlLocal(dropsResumen || "Sin drops") + '</div>' +
           '</div>' +
         '</div>' +
@@ -626,7 +635,8 @@ export function montarPanelCriaturasAdmin() {
         '<input id="criaturaRango" type="text" placeholder="Rango (Nv. 1-5)" />' +
         '<input id="criaturaHp" type="number" placeholder="HP base" value="40" />' +
         '<input id="criaturaAtk" type="number" placeholder="ATK base" value="8" />' +
-        '<input id="criaturaDef" type="number" placeholder="DEF base" value="3" />' +
+        '<input id="criaturaDef" type="number" placeholder="DEF base" value="3" />
+        <input id="criaturaAgi" type="number" min="1" placeholder="AGI base" title="Agilidad base (iniciativa en combate)" value="10" />' +
         '<input id="criaturaXp" type="number" placeholder="XP base" value="25" />' +
         '<input id="criaturaOro" type="number" placeholder="Oro base" value="10" />' +
         '<input id="criaturaSvg" type="text" placeholder="Emoji / Arte" value="👾" />' +
@@ -756,6 +766,8 @@ if (typeof window !== "undefined") {
       if (idEl) idEl.value = "";
       const nEl = document.getElementById("criaturaNombre");
       if (nEl) nEl.value = "";
+      const agiEl = document.getElementById("criaturaAgi");
+      if (agiEl) agiEl.value = "10";
       const combEl = document.getElementById("criaturaImgCombate");
       if (combEl) combEl.value = "";
       const huirEl = document.getElementById("criaturaImgHuir");

@@ -511,6 +511,8 @@ export function elegirEnemigoParaZona(zId) {
     hp: maxHp,
     maxHp: maxHp,
     ataque: Math.max(5, Math.round(plantilla.ataqueBase * (1 + ((nv - 1) * 0.06)))),
+    agilidad: Math.max(1, Math.round(Number(plantilla.agiBase ?? plantilla.agilidadBase ?? plantilla.agilidad ?? plantilla.agi ?? 10) || 10)),
+    agiBase: Math.max(1, Math.round(Number(plantilla.agiBase ?? plantilla.agilidadBase ?? plantilla.agilidad ?? plantilla.agi ?? 10) || 10)),
     xpBase: plantilla.xpBase,
     oroBase: plantilla.oroBase,
     probBase: plantilla.probBase || 0.55,
@@ -890,12 +892,26 @@ export function abrirVentanaCombate(zId, t, probPct) {
   }
   const sub = document.getElementById("combatSubpanelItems");
   if (sub) sub.classList.add("hidden");
-  escribirLogCombate("<strong>¡Apareció un " + enemigo.nombre + "!</strong> (Elemento: " + enemigo.elemento + ", PV: " + enemigo.maxHp + "). Elige cómo actuar.");
+  const yoAgi = Math.max(1, Number(state.yo?.atributos?.agilidad) || 1);
+  const enAgi = Math.max(1, Number(enemigo.agilidad ?? enemigo.agiBase) || 10);
+  const enemigoPrimero = enAgi > yoAgi;
+
+  escribirLogCombate(
+    "<strong>¡Apareció un " + enemigo.nombre + "!</strong> (Elem: " + enemigo.elemento +
+    ", PV: " + enemigo.maxHp + ", AGI: " + enAgi + " vs tu AGI: " + yoAgi + ")."
+  );
   if (typeof window.logMensaje === "function") {
     window.logMensaje("Alerta", "¡Un <strong>" + enemigo.nombre + "</strong> surge en " + (ZONAS[zId] ? ZONAS[zId].nombre : zId) + " (" + probPct + "% prob.)!");
   }
   pintarVentanaCombate();
   iniciarAnimacionCombate(enemigo);
+
+  if (enemigoPrimero) {
+    escribirLogCombate("<strong>¡" + enemigo.nombre + " es más rápido</strong> y se adelanta para golpear primero!");
+    turnoEnemigoCombate();
+  } else {
+    escribirLogCombate("<strong>Llevas la iniciativa</strong> (AGI " + yoAgi + " ≥ " + enAgi + "). Elige cómo actuar.");
+  }
 }
 
 export function cerrarVentanaCombate() {
@@ -928,7 +944,7 @@ export function pintarVentanaCombate() {
   if (prob) prob.textContent = "Prob. casilla: " + state.estadoCombate.probPct + "% · Turno " + state.estadoCombate.turno;
   if (enNom) enNom.textContent = en.nombre;
   if (enElem) enElem.textContent = "Elem: " + en.elemento;
-  if (enStats) enStats.textContent = "PV: " + Math.max(0, en.hp) + "/" + en.maxHp + " · Ataque aprox: " + en.ataque;
+  if (enStats) enStats.textContent = "PV: " + Math.max(0, en.hp) + "/" + en.maxHp + " · ATK: " + en.ataque + " · AGI: " + (en.agilidad ?? en.agiBase ?? 10);
   if (enBar) enBar.style.width = Math.max(0, Math.min(100, Math.round((en.hp / en.maxHp) * 100))) + "%";
 
   if (pNom) pNom.textContent = yo.nombre;
