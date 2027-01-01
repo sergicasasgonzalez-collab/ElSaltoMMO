@@ -486,20 +486,60 @@ export function obtenerEscudoPosada() {
   return Math.max(0, Number(state.yo && state.yo.escudoPosada) || 0);
 }
 
+function normalizarMomentoDia(raw) {
+  const v = String(raw || "siempre").trim().toLowerCase();
+  if (v === "dia" || v === "día" || v === "day") return "dia";
+  if (v === "noche" || v === "night") return "noche";
+  return "siempre";
+}
+
+function obtenerFaseActualSegura() {
+  if (typeof window !== "undefined") {
+    if (typeof window.obtenerFaseDiaActual === "function") {
+      const f = window.obtenerFaseDiaActual();
+      if (f === "dia" || f === "noche") return f;
+    }
+    if (typeof window.__obtenerEstadoReloj === "function") {
+      try {
+        const st = window.__obtenerEstadoReloj();
+        if (st && (st.fase === "dia" || st.fase === "noche")) return st.fase;
+      } catch (_) {}
+    }
+  }
+  return "dia";
+}
+
 export function elegirEnemigoParaZona(zId) {
   const rawPool = obtenerEnemigosZona(zId);
-  const pool = Array.isArray(rawPool) && rawPool.length > 0
+  const basePool = Array.isArray(rawPool) && rawPool.length > 0
     ? rawPool
     : [{
         id: "criatura_errante",
         nombre: "Criatura errante",
         elemento: zId === "dunas" ? "fuego" : "viento",
+        momentoDia: "siempre",
         hpBase: 40,
         ataqueBase: 8,
         xpBase: 30,
         oroBase: 6,
         svgArte: "👾"
       }];
+  const faseActual = obtenerFaseActualSegura();
+  let pool = basePool;
+  if (typeof window !== "undefined" && typeof window.filtrarEnemigosPorFaseActual === "function") {
+    pool = window.filtrarEnemigosPorFaseActual(basePool, faseActual);
+  } else {
+    const compatibles = basePool.filter((en) => {
+      const m = normalizarMomentoDia(en && (en.momentoDia || en.horario));
+      return m === "siempre" || m === faseActual;
+    });
+    if (compatibles.length > 0) {
+      pool = compatibles;
+    } else {
+      const siemprePool = basePool.filter((en) => normalizarMomentoDia(en && (en.momentoDia || en.horario)) === "siempre");
+      pool = siemprePool.length > 0 ? siemprePool : basePool;
+    }
+  }
   const plantilla = pool[Math.floor(Math.random() * pool.length)];
   const nv = Math.max(1, state.yo.nivel || 1);
   const escala = 1 + ((nv - 1) * 0.08);
@@ -508,6 +548,7 @@ export function elegirEnemigoParaZona(zId) {
     id: plantilla.id,
     nombre: plantilla.nombre,
     elemento: plantilla.elemento || (zId === "dunas" ? "fuego" : "viento"),
+    momentoDia: normalizarMomentoDia(plantilla.momentoDia || plantilla.horario),
     hp: maxHp,
     maxHp: maxHp,
     ataque: Math.max(5, Math.round(plantilla.ataqueBase * (1 + ((nv - 1) * 0.06)))),

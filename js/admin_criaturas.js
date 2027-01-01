@@ -86,6 +86,20 @@ function obtenerZonasDisponibles() {
   return merged.filter(Boolean);
 }
 
+function normalizarMomentoDiaCriatura(raw) {
+  const v = String(raw || "siempre").trim().toLowerCase();
+  if (v === "dia" || v === "día" || v === "day") return "dia";
+  if (v === "noche" || v === "night") return "noche";
+  return "siempre";
+}
+
+function etiquetaMomentoDia(momento) {
+  const m = normalizarMomentoDiaCriatura(momento);
+  if (m === "dia") return "Solo día";
+  if (m === "noche") return "Solo noche";
+  return "Día y noche";
+}
+
 function normalizarDropEntry(raw) {
   if (!raw) return null;
   if (typeof raw === "string") {
@@ -123,6 +137,7 @@ function construirCatalogoCriaturas() {
       ...c,
       id: String(c.id),
       zona: zonaKey,
+      momentoDia: normalizarMomentoDiaCriatura(c.momentoDia || c.horario),
       img: imgCombate,
       imgCombate,
       imgHuir,
@@ -153,6 +168,7 @@ function construirCatalogoCriaturas() {
         id: idStr,
         nombre: en.nombre || idStr,
         zona: zonaKey,
+        momentoDia: normalizarMomentoDiaCriatura(en.momentoDia || en.horario || customMatch?.momentoDia || customMatch?.horario),
         elemento: en.elemento || "neutro",
         rangoNivel: en.rangoNivel || "Nv. 1-5",
         hpBase: Number(en.hpBase ?? en.hp ?? 40) || 40,
@@ -193,6 +209,7 @@ function registrarCriaturaEnZona(criatura) {
     id: criatura.id,
     nombre: criatura.nombre,
     zona: zId,
+    momentoDia: normalizarMomentoDiaCriatura(criatura.momentoDia || criatura.horario || prevEntry?.momentoDia),
     elemento: criatura.elemento || "neutro",
     rangoNivel: criatura.rangoNivel || "Nv. 1-5",
     hpBase: Number(criatura.hpBase) || 40,
@@ -355,6 +372,7 @@ export function clonarCriaturaComoPlantilla(idCriatura, zonaOrigen) {
   setVal("criaturaEditId", "");
   setVal("criaturaNombre", base.nombre);
   setVal("criaturaZona", zonaDestino);
+  setVal("criaturaMomentoDia", normalizarMomentoDiaCriatura(base.momentoDia || base.horario));
   setVal("criaturaElemento", base.elemento || "neutro");
   setVal("criaturaRango", base.rangoNivel || "Nv. 1-5");
   setVal("criaturaHp", base.hpBase || 40);
@@ -386,6 +404,7 @@ export function cargarCriaturaParaEditar(idCriatura, zonaOrigen) {
   setVal("criaturaEditId", base.id);
   setVal("criaturaNombre", base.nombre);
   setVal("criaturaZona", base.zona || "bosque");
+  setVal("criaturaMomentoDia", normalizarMomentoDiaCriatura(base.momentoDia || base.horario));
   setVal("criaturaElemento", base.elemento || "neutro");
   setVal("criaturaRango", base.rangoNivel || "Nv. 1-5");
   setVal("criaturaHp", base.hpBase || 40);
@@ -436,6 +455,9 @@ export function guardarCriaturaCatalogoAdmin() {
     id,
     nombre,
     zona,
+    momentoDia: normalizarMomentoDiaCriatura(
+      document.getElementById("criaturaMomentoDia")?.value || prevCustom?.momentoDia || prevZonaEntry?.momentoDia || "siempre"
+    ),
     elemento: String(document.getElementById("criaturaElemento")?.value || "neutro"),
     rangoNivel: String(document.getElementById("criaturaRango")?.value || "Nv. 1-5").trim(),
     hpBase: Math.max(1, Number(document.getElementById("criaturaHp")?.value) || 40),
@@ -553,6 +575,7 @@ export function renderizarCatalogoCriaturasAdmin() {
   if (!cont) return;
 
   const filtroZona = String(document.getElementById("filtroZonaCriaturasAdmin")?.value || "todas");
+  const filtroMomento = String(document.getElementById("filtroMomentoCriaturasAdmin")?.value || "todos");
   const filtroTexto = String(document.getElementById("filtroTextoCriaturasAdmin")?.value || "").trim().toLowerCase();
 
   const catalogo = construirCatalogoCriaturas();
@@ -566,6 +589,7 @@ export function renderizarCatalogoCriaturasAdmin() {
 
   const filtradas = catalogo.filter((c) => {
     if (filtroZona !== "todas" && c.zona !== filtroZona) return false;
+    if (filtroMomento !== "todos" && normalizarMomentoDiaCriatura(c.momentoDia || c.horario) !== filtroMomento) return false;
     if (filtroTexto && !String(c.nombre).toLowerCase().includes(filtroTexto) && !String(c.elemento).toLowerCase().includes(filtroTexto)) {
       return false;
     }
@@ -592,6 +616,7 @@ export function renderizarCatalogoCriaturasAdmin() {
           '<div>' +
             '<strong>' + escapeHtmlLocal(c.svgArte) + ' ' + escapeHtmlLocal(c.nombre) + '</strong> ' +
             '<span class="pill" style="font-size:10px;">' + escapeHtmlLocal(c.zona) + '</span> ' +
+            '<span class="pill" style="font-size:10px;">' + escapeHtmlLocal(etiquetaMomentoDia(c.momentoDia || c.horario)) + '</span> ' +
             '<span class="muted" style="font-size:11px;">' + escapeHtmlLocal(c.elemento + " · " + c.rangoNivel + " · HP " + c.hpBase + " · ATK " + c.atkBase + " · AGI " + (c.agiBase ?? c.agilidadBase ?? c.agilidad ?? 10) + " · XP " + c.xpBase) + '</span>' +
             '<div class="muted" style="font-size:11px;margin-top:2px;">Drops: ' + escapeHtmlLocal(dropsResumen || "Sin drops") + '</div>' +
           '</div>' +
@@ -624,6 +649,7 @@ export function montarPanelCriaturasAdmin() {
       '</div>' +
       '<div class="row" style="gap:6px;margin-bottom:8px;flex-wrap:wrap;">' +
         '<select id="filtroZonaCriaturasAdmin"><option value="todas">Todas las zonas</option>' + optsZona + '</select>' +
+        '<select id="filtroMomentoCriaturasAdmin"><option value="todos">Todos los horarios</option><option value="siempre">Día y noche</option><option value="dia">Solo día</option><option value="noche">Solo noche</option></select>' +
         '<input id="filtroTextoCriaturasAdmin" type="text" placeholder="Buscar criatura o elemento..." style="flex:1;min-width:160px;" />' +
       '</div>' +
       '<div id="listaCatalogoCriaturasAdmin" style="max-height:240px;overflow-y:auto;margin-bottom:10px;"></div>' +
@@ -631,6 +657,7 @@ export function montarPanelCriaturasAdmin() {
         '<input type="hidden" id="criaturaEditId" />' +
         '<input id="criaturaNombre" type="text" placeholder="Nombre criatura" />' +
         '<select id="criaturaZona">' + optsZona + '</select>' +
+        '<select id="criaturaMomentoDia" title="Horario de aparición"><option value="siempre">Día y noche</option><option value="dia">Solo día</option><option value="noche">Solo noche</option></select>' +
         '<input id="criaturaElemento" type="text" placeholder="Elemento (fuego, hielo...)" />' +
         '<input id="criaturaRango" type="text" placeholder="Rango (Nv. 1-5)" />' +
         '<input id="criaturaHp" type="number" placeholder="HP base" value="40" />' +
@@ -676,6 +703,7 @@ export function montarPanelCriaturasAdmin() {
     host.appendChild(box);
 
     document.getElementById("filtroZonaCriaturasAdmin")?.addEventListener("change", renderizarCatalogoCriaturasAdmin);
+    document.getElementById("filtroMomentoCriaturasAdmin")?.addEventListener("change", renderizarCatalogoCriaturasAdmin);
     document.getElementById("filtroTextoCriaturasAdmin")?.addEventListener("input", renderizarCatalogoCriaturasAdmin);
     document.getElementById("criaturaImgCombate")?.addEventListener("input", actualizarPreviewImgsCriatura);
     document.getElementById("criaturaImgHuir")?.addEventListener("input", actualizarPreviewImgsCriatura);
@@ -764,6 +792,8 @@ if (typeof window !== "undefined") {
     nueva: () => {
       const idEl = document.getElementById("criaturaEditId");
       if (idEl) idEl.value = "";
+      const mEl = document.getElementById("criaturaMomentoDia");
+      if (mEl) mEl.value = "siempre";
       const nEl = document.getElementById("criaturaNombre");
       if (nEl) nEl.value = "";
       const agiEl = document.getElementById("criaturaAgi");
