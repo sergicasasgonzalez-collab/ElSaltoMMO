@@ -622,6 +622,17 @@ export function eliminarCriaturaCatalogoAdmin(idCriatura, zonaOrigen) {
     borradosZona += Math.max(0, prevLen - state.ENEMIGOS_POR_ZONA[zKey].length);
   });
 
+  if (Array.isArray(state.SPAWNS_CRIATURAS_CUSTOM)) {
+    state.SPAWNS_CRIATURAS_CUSTOM = state.SPAWNS_CRIATURAS_CUSTOM.filter(
+      (s) => s && String(s.criaturaId || s.id || "") !== idStr
+    );
+  }
+  if (Array.isArray(state.SPAWNS_ZONA)) {
+    state.SPAWNS_ZONA = state.SPAWNS_ZONA.filter(
+      (s) => s && String(s.criaturaId || s.id || "") !== idStr
+    );
+  }
+
   const editIdEl = document.getElementById("criaturaEditId");
   if (editIdEl && String(editIdEl.value) === idStr) {
     if (typeof window !== "undefined" && typeof window.__adminCriaturas?.nueva === "function") {

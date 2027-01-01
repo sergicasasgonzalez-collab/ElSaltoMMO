@@ -88,8 +88,7 @@ function asegurarSelectorRegionEnemigoAdmin() {
       .join("");
 
   selReg.addEventListener("change", () => {
-    actualizarListaEnemigosAdmin();
-    cargarEnemigoEnEditor();
+// Editor clásico unificado en panelCriaturasAdminBox
   });
 
   if (zEl.nextSibling) zEl.parentElement.insertBefore(selReg, zEl.nextSibling);
@@ -719,172 +718,33 @@ export function limpiarEdicionesZonaActual() {
 }
 
 export function actualizarListaEnemigosAdmin() {
-  const zEl = document.getElementById("selEnemigoZona");
-  const sel = document.getElementById("selEnemigoExistente");
-  if (!zEl || !sel) return;
-  const selReg = asegurarSelectorRegionEnemigoAdmin();
-  const regVal = selReg ? String(selReg.value || "") : "";
-  const zId = regVal || zEl.value || "bosque";
-  const lista = Array.isArray(state.ENEMIGOS_POR_ZONA[zId]) ? state.ENEMIGOS_POR_ZONA[zId] : [];
-  let html = '<option value="__nuevo__">+ Nuevo enemigo...</option>';
-  lista.forEach((en) => {
-    html += '<option value="' + escapeHtmlAdmin(en.id) + '">' + escapeHtmlAdmin(en.nombre) + ' (' + escapeHtmlAdmin(en.elemento) + ')</option>';
-  });
-  sel.innerHTML = html;
+  sincronizarCriaturasEnEstado();
+  montarPanelCriaturasAdmin();
 }
 
 export function cargarEnemigoEnEditor() {
-  asegurarCampoImgVencidoEditorClasico();
-  const zEl = document.getElementById("selEnemigoZona");
-  const sel = document.getElementById("selEnemigoExistente");
-  if (!zEl || !sel) return;
-  const zId = zEl.value || "bosque";
-  const idSel = sel.value;
-  if (idSel === "__nuevo__") {
-    actualizarListaEnemigosAdmin();
-    setValorInput("inpEnemigoNombre", "");
-    setValorInput("selEnemigoHorario", "siempre");
-    setValorInput("inpEnemigoHp", "16");
-    setValorInput("inpEnemigoAtq", "6");
-    setValorInput("inpEnemigoXp", "14");
-    setValorInput("inpEnemigoOro", "5");
-    setValorInput("inpEnemigoProb", "55");
-    setValorInput("inpEnemigoDrop", "");
-    setValorInput("inpEnemigoResBonus", "2");
-    setValorInput("inpEnemigoImgCombate", "");
-    setValorInput("inpEnemigoImgHuir", "");
-    setValorInput("inpEnemigoImgVencido", "");
-    actualizarPreviewEnemigoAdmin();
-    return;
-  }
-  const lista = Array.isArray(state.ENEMIGOS_POR_ZONA[zId]) ? state.ENEMIGOS_POR_ZONA[zId] : [];
-  const en = lista.find((x) => x.id === idSel);
-  if (!en) return;
-  setValorInput("inpEnemigoNombre", en.nombre || "");
-  setValorInput("selEnemigoElemento", en.elemento || "fuego");
-  setValorInput("selEnemigoHorario", normalizarMomentoDiaAdmin(en.momentoDia || en.horario));
-  setValorInput("inpEnemigoHp", String(en.hpBase || 16));
-  setValorInput("inpEnemigoAtq", String(en.ataqueBase || 6));
-  setValorInput("inpEnemigoXp", String(en.xpBase || 14));
-  setValorInput("inpEnemigoOro", String(en.oroBase || 5));
-  setValorInput("inpEnemigoProb", String(Math.round((en.probBase || 0.55) * 100)));
-  setValorInput("inpEnemigoDrop", en.dropGarantizadoOProb || "");
-  const dMeta = en.dropGarantizadoOProb ? state.DROPS_ABSORBIBLES[en.dropGarantizadoOProb] : null;
-  setValorInput("inpEnemigoResBonus", String((dMeta && dMeta.resistenciaBonus) || 2));
-  setValorInput("inpEnemigoImgCombate", en.imgCombate || en.img || "");
-  setValorInput("inpEnemigoImgHuir", en.imgHuir || "");
-  setValorInput("inpEnemigoImgVencido", en.imgVencido || en.imgDerrotado || "");
-  actualizarPreviewEnemigoAdmin();
+  sincronizarCriaturasEnEstado();
+  montarPanelCriaturasAdmin();
 }
 
 export function guardarEnemigoDesdeAdmin() {
-  asegurarCampoImgVencidoEditorClasico();
-  const selReg = asegurarSelectorRegionEnemigoAdmin();
-  const regVal = selReg ? String(selReg.value || "") : "";
-  const zId = regVal || (document.getElementById("selEnemigoZona") || {}).value || "bosque";
-  const idSel = (document.getElementById("selEnemigoExistente") || {}).value || "__nuevo__";
-  const nombre = ((document.getElementById("inpEnemigoNombre") || {}).value || "").trim();
-  const elemento = (document.getElementById("selEnemigoElemento") || {}).value || "fuego";
-  const momentoDia = normalizarMomentoDiaAdmin((document.getElementById("selEnemigoHorario") || {}).value || "siempre");
-  const hpBase = Math.max(1, parseInt((document.getElementById("inpEnemigoHp") || {}).value, 10) || 16);
-  const ataqueBase = Math.max(1, parseInt((document.getElementById("inpEnemigoAtq") || {}).value, 10) || 6);
-  const xpBase = Math.max(0, parseInt((document.getElementById("inpEnemigoXp") || {}).value, 10) || 14);
-  const oroBase = Math.max(0, parseInt((document.getElementById("inpEnemigoOro") || {}).value, 10) || 5);
-  const probPct = Math.max(5, Math.min(100, parseInt((document.getElementById("inpEnemigoProb") || {}).value, 10) || 55));
-  const drop = ((document.getElementById("inpEnemigoDrop") || {}).value || "").trim();
-  const resBonus = Math.max(0, parseInt((document.getElementById("inpEnemigoResBonus") || {}).value, 10) || 0);
-  const imgCombate = normalizarRutaEnemigoAdmin((document.getElementById("inpEnemigoImgCombate") || {}).value || "");
-  const imgHuir = normalizarRutaEnemigoAdmin((document.getElementById("inpEnemigoImgHuir") || {}).value || "");
-  const imgVencido = normalizarRutaEnemigoAdmin((document.getElementById("inpEnemigoImgVencido") || {}).value || "");
-
-  if (!nombre) {
-    setMsgAdmin("Escribe un nombre para el enemigo.");
-    return;
-  }
-
-  if (!Array.isArray(state.ENEMIGOS_POR_ZONA[zId])) state.ENEMIGOS_POR_ZONA[zId] = [];
-  const lista = state.ENEMIGOS_POR_ZONA[zId];
-  const idFinal = idSel === "__nuevo__" ? (nombre.toLowerCase().replace(/[^a-z0-9]+/g, "_") + "_" + Date.now()) : idSel;
-
-  const objEn = {
-    id: idFinal,
-    nombre,
-    momentoDia,
-    elemento,
-    rangoNivel: "Editado por Admin",
-    hpBase,
-    ataqueBase,
-    xpBase,
-    oroBase,
-    probBase: probPct / 100,
-    dropGarantizadoOProb: drop || "Concha de escarabajo de fuego",
-    dropsPosibles: drop ? [drop] : ["Concha de escarabajo de fuego"],
-    img: imgCombate,
-    imgCombate,
-    imgHuir,
-    imgVencido,
-    imgDerrotado: imgVencido
-  };
-
-  const idx = lista.findIndex((x) => x.id === idFinal);
-  if (idx >= 0) lista[idx] = Object.assign({}, lista[idx], objEn);
-  else lista.push(objEn);
-
-  if (Array.isArray(state.CRIATURAS_CUSTOM)) {
-    const idxCustom = state.CRIATURAS_CUSTOM.findIndex(
-      (c) => c && (String(c.id) === String(idFinal) || String(c.nombre || "").toLowerCase() === nombre.toLowerCase())
-    );
-    if (idxCustom >= 0) {
-      state.CRIATURAS_CUSTOM[idxCustom] = Object.assign({}, state.CRIATURAS_CUSTOM[idxCustom], {
-        zona: zId,
-        momentoDia,
-        elemento,
-        hpBase,
-        atkBase: ataqueBase,
-        xpBase,
-        oroBase,
-        img: imgCombate,
-        imgCombate,
-        imgHuir,
-        imgVencido,
-        imgDerrotado: imgVencido
-      });
-    }
-  }
-
-  if (drop && resBonus > 0) {
-    state.DROPS_ABSORBIBLES[drop] = {
-      elemento,
-      resistenciaBonus: resBonus,
-      accionTxt: "Absorber / Infundir " + drop,
-      desc: "Drop de " + nombre + " · Al absorber: +" + resBonus + " Res. " + elemento
-    };
-  }
-
-  setValorInput("inpEnemigoImgCombate", imgCombate);
-  setValorInput("inpEnemigoImgHuir", imgHuir);
-  setValorInput("inpEnemigoImgVencido", imgVencido);
-  actualizarPreviewEnemigoAdmin();
-
-  guardarEnemigosMundoDb();
-  actualizarListaEnemigosAdmin();
-  const selAfter = document.getElementById("selEnemigoExistente");
-  if (selAfter) selAfter.value = idFinal;
+  sincronizarCriaturasEnEstado();
   montarPanelCriaturasAdmin();
-  if (typeof window.pintarTablaEnemigosDrops === "function") window.pintarTablaEnemigosDrops();
-  setMsgAdmin("Enemigo «" + nombre + "» guardado en " + zId + (imgCombate ? " (" + imgCombate + ")" : "") + ".");
+  if (typeof window !== "undefined" && typeof window.__adminCriaturas?.guardar === "function") {
+    window.__adminCriaturas.guardar();
+  }
 }
 
 export function eliminarEnemigoDesdeAdmin() {
-  const zId = (document.getElementById("selEnemigoZona") || {}).value || "bosque";
-  const idSel = (document.getElementById("selEnemigoExistente") || {}).value || "__nuevo__";
-  if (idSel === "__nuevo__" || !Array.isArray(state.ENEMIGOS_POR_ZONA[zId])) return;
-  state.ENEMIGOS_POR_ZONA[zId] = state.ENEMIGOS_POR_ZONA[zId].filter((x) => x.id !== idSel);
-  guardarEnemigosMundoDb();
-  actualizarListaEnemigosAdmin();
+  sincronizarCriaturasEnEstado();
   montarPanelCriaturasAdmin();
-  if (typeof window.pintarTablaEnemigosDrops === "function") window.pintarTablaEnemigosDrops();
-  setMsgAdmin("Enemigo eliminado de " + zId + ".");
+  const idSel = String(document.getElementById("criaturaEditId")?.value || "").trim();
+  const zonaSel = String(document.getElementById("criaturaZona")?.value || "").trim();
+  if (idSel && typeof window !== "undefined" && typeof window.__adminCriaturas?.borrar === "function") {
+    window.__adminCriaturas.borrar(idSel, zonaSel);
+  } else {
+    setMsgAdmin("Selecciona una criatura en el panel de criaturas para borrarla.");
+  }
 }
 
 export function moderarCurarFull() {
