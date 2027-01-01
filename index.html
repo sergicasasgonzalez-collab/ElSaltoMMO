@@ -304,15 +304,17 @@
 
     <!-- FRANJA 1: Vista 3D Nivel 1 (Izquierda) y Mapa 20x20 + Botones Mochila/Bestiario (Derecha) -->
     <div class="n1-n2-row">
-      <div id="nivel1Box" class="level1-banner">
-        <div>
-          <div class="row" style="justify-content:flex-end; margin-bottom:4px;">
-            <span id="n1RumboBadge" class="pill">Rumbo: Norte</span>
+      <div id="nivel1Box" class="level1-banner" style="padding:10px 12px; gap:8px;">
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <div class="row" style="justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:nowrap;">
+            <div style="min-width:0;">
+              <div id="n1Codigo" class="level1-code" style="font-size:20px; line-height:1.15; margin:0;">Camino</div>
+              <div id="n1Detalle" class="level1-sub" style="font-size:12px; margin-top:2px;">Villa Robledal · Sendero principal del pueblo</div>
+            </div>
+            <span id="n1RumboBadge" class="pill" style="flex-shrink:0;">Rumbo: Norte</span>
           </div>
-          <div id="n1Codigo" class="level1-code">Camino</div>
-          <div id="n1Detalle" class="level1-sub">Villa Robledal · Sendero principal del pueblo</div>
 
-          <div id="vista3dContainer" class="scene-3d-wrap" style="min-height:380px; height:clamp(340px, 46vh, 520px);">
+          <div id="vista3dContainer" class="scene-3d-wrap" style="min-height:340px; height:clamp(340px, 50vh, 540px); margin-top:0;">
             <canvas id="vista3dCanvas" class="scene-3d-canvas"></canvas>
             <div id="vista3dFadeNiebla" style="position:absolute; inset:0; z-index:6; pointer-events:none; opacity:0; transition:opacity 0.3s ease; background:radial-gradient(circle at center, rgba(203,213,225,0.92) 0%, rgba(15,23,42,0.98) 100%);"></div>
             <div id="vista3dImagenFrente" class="hidden" style="position:absolute; inset:0; z-index:4; background:#090d16; align-items:center; justify-content:center;">
@@ -335,19 +337,16 @@
               <div id="n1ArtClave" class="muted" style="font-size:11px;">Respaldo 2D activo</div>
             </div>
           </div>
-          <p id="n1PuntoDesc" class="muted" style="margin:6px 0 0 0; font-size:12px;">Mundo 3D generado desde la cuadrícula 20x20 y tus ediciones.</p>
-
-          <div class="scene-3d-controls-bar">
+          <div class="scene-3d-controls-bar" style="margin-top:2px; gap:6px; flex-wrap:wrap; align-items:center;">
             <button type="button" class="mini-btn" onclick="girarCamara3D(-1)">⟲ Girar Izq (Z)</button>
             <button type="button" class="mini-btn" onclick="girarCamara3D(1)">⟳ Girar Der (X)</button>
             <button type="button" class="mini-btn" onclick="alternarModoCamara3D()">Cámara: <span id="lblModoCam3D">Primera Persona</span></button>
             <button type="button" class="mini-btn" onclick="centrarCamara3D()">Centrar</button>
+            <button id="tab1" class="mini-btn" type="button" onclick="mostrarNivel(1)">Detalle del punto</button>
+            <button id="btnAccionN1" class="main mini-btn" type="button" onclick="accionCasilla()">Actuar en este punto</button>
+            <button id="btnSalirInterior" class="hidden mini-btn" type="button" onclick="salirInteriorCasa()">Salir a la calle</button>
           </div>
-        </div>
-        <div class="row">
-          <button id="tab1" type="button" onclick="mostrarNivel(1)">Detalle del punto</button>
-          <button id="btnAccionN1" class="main" type="button" onclick="accionCasilla()">Actuar en este punto</button>
-          <button id="btnSalirInterior" class="hidden" type="button" onclick="salirInteriorCasa()">Salir a la calle</button>
+          <p id="n1PuntoDesc" class="muted" style="margin:0; font-size:11px; opacity:0.85;">Mundo 3D generado desde la cuadrícula 20x20 y tus ediciones.</p>
         </div>
       </div>
 
