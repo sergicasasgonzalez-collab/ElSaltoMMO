@@ -773,7 +773,11 @@
       const textos = [
         document.getElementById("n1Codigo")?.textContent,
         document.getElementById("n1Detalle")?.textContent,
-        document.getElementById("n2Detalle")?.textContent
+        document.getElementById("n1PuntoDesc")?.textContent,
+        document.getElementById("n2Detalle")?.textContent,
+        document.getElementById("vista3dImagenFrenteTitulo")?.textContent,
+        document.getElementById("vista3dImagenFrenteSub")?.textContent,
+        document.getElementById("hud3dFrente")?.textContent
       ].join(" ").toLowerCase();
       return textos.includes("banco") || textos.includes("cajero");
     }
@@ -781,13 +785,36 @@
     function sincronizarBotonCajero() {
       const btn = document.getElementById("btnAccionN1");
       if (!btn) return;
-      if (esContextoBanco()) {
-        btn.textContent = "Hablar con el Cajero";
+      const esBanco = esContextoBanco();
+      if (esBanco) {
+        if (btn.textContent !== "Hablar con el Cajero") {
+          btn.textContent = "Hablar con el Cajero";
+        }
         btn.dataset.modoBanco = "1";
       } else if (btn.dataset.modoBanco === "1") {
         btn.textContent = "Actuar en este punto";
         delete btn.dataset.modoBanco;
       }
+    }
+
+    function instalarObservadorBancoUI() {
+      const targets = [
+        document.getElementById("nivel1Box"),
+        document.getElementById("n2Detalle"),
+        document.getElementById("btnAccionN1")
+      ].filter(Boolean);
+      if (!targets.length) return;
+      const obs = new MutationObserver(() => {
+        clearTimeout(window.__bancoSyncTimer);
+        window.__bancoSyncTimer = setTimeout(sincronizarBotonCajero, 0);
+      });
+      targets.forEach((el) => obs.observe(el, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ["class", "style"]
+      }));
     }
 
     function renderBancoModal() {
@@ -815,6 +842,7 @@
     }
 
     window.abrirBancoModal = function () {
+      document.getElementById("posadaModal")?.classList.add("hidden");
       renderBancoModal();
       document.getElementById("bancoModal")?.classList.remove("hidden");
     };
@@ -854,7 +882,14 @@
     }
 
     window.addEventListener("DOMContentLoaded", () => {
-      setTimeout(arrancarTiempoSiHayPartida, 600);
+      instalarObservadorBancoUI();
+      setTimeout(arrancarTiempoSiHayPartida, 300);
+      setInterval(() => {
+        const screenJuego = document.getElementById("screenJuego");
+        if (screenJuego && !screenJuego.classList.contains("hidden")) {
+          sincronizarBotonCajero();
+        }
+      }, 400);
       const obs = new MutationObserver(() => arrancarTiempoSiHayPartida());
       const screenJuego = document.getElementById("screenJuego");
       if (screenJuego) {
