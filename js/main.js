@@ -1,5 +1,12 @@
 import { abrirDialogoElfitoRespawn, resolverTratoElfito } from "./elfito_respawn.js";
 import {
+  asegurarEstructuraTiempoYBanca,
+  detenerRelojMundo,
+  iniciarRelojMundo,
+  obtenerEstadoReloj,
+  sincronizarTiempoOffline
+} from "./time_bank.js";
+import {
   abrirMaestriasModal,
   cerrarMaestriasModal,
   normalizarMaestriasJugador,
@@ -237,6 +244,13 @@ function completarEntradaConPartida(guardada, nombre, estilo, passHash) {
   }
   normalizarProfesionesJugador();
   normalizarMaestriasJugador();
+  try {
+    asegurarEstructuraTiempoYBanca();
+    sincronizarTiempoOffline();
+    iniciarRelojMundo();
+  } catch (err) {
+    console.warn("[ElSaltoMMO] Error iniciando reloj mundo:", err);
+  }
 
   state.cuentaPassHash = passHash;
   document.getElementById("screenLogin")?.classList.add("hidden");
@@ -350,6 +364,7 @@ export function salirMundo() {
   borrarPresenciaPropia();
   detenerBuclePresencia();
   detenerBucleChat();
+  try { detenerRelojMundo(); } catch (_) {}
   state.otrosJugadoresOnline = {};
   state.esMasterActivo = false;
   state.pintarAlClicActivo = false;
@@ -479,7 +494,18 @@ function registrarFuncionesGlobales() {
     centrarCamara3D,
     establecerRumboCamara3D,
     guardarConfigDb,
-    sincronizarDesdeDb
+    sincronizarDesdeDb,
+    __obtenerEstadoReloj: obtenerEstadoReloj,
+    obtenerFaseDiaActual: () => obtenerEstadoReloj().fase,
+    filtrarEnemigosPorFaseActual: (lista, fase) => {
+      const f = (fase === "dia" || fase === "noche") ? fase : obtenerEstadoReloj().fase;
+      const arr = Array.isArray(lista) ? lista : [];
+      const compatibles = arr.filter((en) => {
+        const m = String(en?.momentoDia || en?.horario || "siempre").trim().toLowerCase();
+        return m === "siempre" || m === f;
+      });
+      return compatibles.length ? compatibles : arr;
+    }
   });
 }
 
