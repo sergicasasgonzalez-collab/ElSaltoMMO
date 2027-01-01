@@ -633,6 +633,17 @@ export function eliminarCriaturaCatalogoAdmin(idCriatura, zonaOrigen) {
     );
   }
 
+  if (!state.CRIATURAS_DELETED || typeof state.CRIATURAS_DELETED !== "object") {
+    state.CRIATURAS_DELETED = {};
+  }
+  const tsBorrado = Date.now();
+  state._enemigosUltBorradoTs = tsBorrado;
+  if (zonaStr) {
+    state.CRIATURAS_DELETED[zonaStr + "::" + idStr] = tsBorrado;
+  } else {
+    state.CRIATURAS_DELETED[idStr] = tsBorrado;
+  }
+
   const editIdEl = document.getElementById("criaturaEditId");
   if (editIdEl && String(editIdEl.value) === idStr) {
     if (typeof window !== "undefined" && typeof window.__adminCriaturas?.nueva === "function") {

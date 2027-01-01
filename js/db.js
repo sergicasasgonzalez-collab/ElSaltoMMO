@@ -359,6 +359,17 @@ function normalizarMomentoDiaDb(raw) {
   return "siempre";
 }
 
+function estaCriaturaBorradaDb(enemigo, zonaFallback, deletedMap) {
+  if (!enemigo || typeof enemigo !== "object") return false;
+  const map = (deletedMap && typeof deletedMap === "object") ? deletedMap : {};
+  const idStr = String(enemigo.id || "").trim();
+  const zStr = String(enemigo.zona || zonaFallback || "").trim();
+  if (!idStr) return false;
+  if (map[idStr]) return true;
+  if (zStr && map[zStr + "::" + idStr]) return true;
+  return false;
+}
+
 function normalizarEnemigoConImagenes(remoto, local) {
   const r = (remoto && typeof remoto === "object") ? remoto : {};
   const l = (local && typeof local === "object") ? local : {};
@@ -380,11 +391,19 @@ export function guardarEnemigosMundoDb() {
   const urlEn = rutaMundoEnemigosDb();
   if (!urlEn) return;
 
-  const criaturasArray = Array.isArray(state.CRIATURAS_CUSTOM)
-    ? state.CRIATURAS_CUSTOM.filter(Boolean).map((c) => normalizarEnemigoConImagenes(c, null))
+  const deletedMap = (state.CRIATURAS_DELETED && typeof state.CRIATURAS_DELETED === "object")
+    ? state.CRIATURAS_DELETED
+    : {};
+
+  const criaturasRaw = Array.isArray(state.CRIATURAS_CUSTOM)
+    ? state.CRIATURAS_CUSTOM
     : (state.CRIATURAS_CUSTOM && typeof state.CRIATURAS_CUSTOM === "object"
-        ? Object.values(state.CRIATURAS_CUSTOM).filter(Boolean).map((c) => normalizarEnemigoConImagenes(c, null))
+        ? Object.values(state.CRIATURAS_CUSTOM)
         : []);
+
+  const criaturasArray = criaturasRaw
+    .filter((c) => c && !estaCriaturaBorradaDb(c, c.zona || "bosque", deletedMap))
+    .map((c) => normalizarEnemigoConImagenes(c, null));
 
   const zonasNorm = {};
   const srcZonas = (state.ENEMIGOS_POR_ZONA && typeof state.ENEMIGOS_POR_ZONA === "object")
@@ -392,8 +411,12 @@ export function guardarEnemigosMundoDb() {
     : {};
   Object.keys(srcZonas).forEach((zId) => {
     const arr = Array.isArray(srcZonas[zId]) ? srcZonas[zId] : [];
-    zonasNorm[zId] = arr.map((en) => (en && typeof en === "object" ? normalizarEnemigoConImagenes(en, en) : en));
+    zonasNorm[zId] = arr
+      .filter((en) => !(en && typeof en === "object" && estaCriaturaBorradaDb(en, zId, deletedMap)))
+      .map((en) => (en && typeof en === "object" ? normalizarEnemigoConImagenes(en, en) : en));
   });
+
+  state._enemigosUltSubidaTs = Date.now();
 
   fetchDbAuth(urlEn, {
     method: "PUT",
@@ -402,7 +425,7 @@ export function guardarEnemigosMundoDb() {
       enemigosPorZona: zonasNorm,
       dropsAbsorbibles: state.DROPS_ABSORBIBLES,
       criaturasCustom: criaturasArray,
-      criaturasDeleted: state.CRIATURAS_DELETED || {}
+      criaturasDeleted: deletedMap
     })
   }).catch(() => {});
 }
@@ -456,6 +479,21 @@ export function sincronizarMundoDesdeDb(onDone) {
       .then((res) => (res.ok ? res.json() : null))
       .then((dataEn) => {
         if (dataEn && typeof dataEn === "object") {
+          const ultAccionTs = Math.max(
+            Number(state._enemigosUltBorradoTs || 0),
+            Number(state._enemigosUltSubidaTs || 0)
+          );
+          if (ultAccionTs && (Date.now() - ultAccionTs) < 5000) {
+            return;
+          }
+
+          const deletedMap = Object.assign(
+            {},
+            (dataEn.criaturasDeleted && typeof dataEn.criaturasDeleted === "object") ? dataEn.criaturasDeleted : {},
+            (state.CRIATURAS_DELETED && typeof state.CRIATURAS_DELETED === "object") ? state.CRIATURAS_DELETED : {}
+          );
+          state.CRIATURAS_DELETED = deletedMap;
+
           if (dataEn.enemigosPorZona && typeof dataEn.enemigosPorZona === "object") {
             const prevZonas = (state.ENEMIGOS_POR_ZONA && typeof state.ENEMIGOS_POR_ZONA === "object")
               ? state.ENEMIGOS_POR_ZONA
@@ -465,11 +503,17 @@ export function sincronizarMundoDesdeDb(onDone) {
               const remArr = Array.isArray(dataEn.enemigosPorZona[zId]) ? dataEn.enemigosPorZona[zId] : [];
               const locArr = Array.isArray(prevZonas[zId]) ? prevZonas[zId] : [];
               const locById = new Map(locArr.filter(Boolean).map((e) => [String(e.id), e]));
-              mergedZonas[zId] = remArr.map((enRem) => {
-                if (!enRem || typeof enRem !== "object") return enRem;
-                const enLoc = locById.get(String(enRem.id));
-                return normalizarEnemigoConImagenes(enRem, enLoc);
-              });
+              mergedZonas[zId] = remArr
+                .filter((enRem) => !(enRem && typeof enRem === "object" && estaCriaturaBorradaDb(enRem, zId, deletedMap)))
+                .map((enRem) => {
+                  if (!enRem || typeof enRem !== "object") return enRem;
+                  const enLoc = locById.get(String(enRem.id));
+                  return normalizarEnemigoConImagenes(enRem, enLoc);
+                });
+            });
+            Object.keys(mergedZonas).forEach((zId) => {
+              const arr = Array.isArray(mergedZonas[zId]) ? mergedZonas[zId] : [];
+              mergedZonas[zId] = arr.filter((en) => !(en && typeof en === "object" && estaCriaturaBorradaDb(en, zId, deletedMap)));
             });
             state.ENEMIGOS_POR_ZONA = mergedZonas;
           }
@@ -486,18 +530,19 @@ export function sincronizarMundoDesdeDb(onDone) {
                   ? Object.values(state.CRIATURAS_CUSTOM)
                   : []);
             const byKey = new Map();
-            remList.filter(Boolean).forEach((c) => {
-              const k = String(c.zona || "bosque") + "::" + String(c.id || c.nombre || "");
-              byKey.set(k, normalizarEnemigoConImagenes(c, null));
-            });
-            locList.filter(Boolean).forEach((c) => {
-              const k = String(c.zona || "bosque") + "::" + String(c.id || c.nombre || "");
-              byKey.set(k, normalizarEnemigoConImagenes(c, byKey.get(k)));
-            });
+            remList
+              .filter((c) => c && !estaCriaturaBorradaDb(c, c.zona || "bosque", deletedMap))
+              .forEach((c) => {
+                const k = String(c.zona || "bosque") + "::" + String(c.id || c.nombre || "");
+                byKey.set(k, normalizarEnemigoConImagenes(c, null));
+              });
+            locList
+              .filter((c) => c && !estaCriaturaBorradaDb(c, c.zona || "bosque", deletedMap))
+              .forEach((c) => {
+                const k = String(c.zona || "bosque") + "::" + String(c.id || c.nombre || "");
+                byKey.set(k, normalizarEnemigoConImagenes(c, byKey.get(k)));
+              });
             state.CRIATURAS_CUSTOM = Array.from(byKey.values());
-          }
-          if (dataEn.criaturasDeleted && typeof dataEn.criaturasDeleted === "object") {
-            state.CRIATURAS_DELETED = Object.assign({}, dataEn.criaturasDeleted, state.CRIATURAS_DELETED || {});
           }
           if (typeof window !== "undefined" && typeof window.sincronizarCriaturasEnEstado === "function") {
             try { window.sincronizarCriaturasEnEstado(); } catch (_) {}
