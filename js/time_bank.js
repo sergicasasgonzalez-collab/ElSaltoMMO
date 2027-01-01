@@ -71,6 +71,7 @@ export function asegurarEstructuraTiempoYBanca() {
     if (!Array.isArray(state.yo.banca.historial)) state.yo.banca.historial = [];
   }
 
+  restaurarRespaldoLocalBanca();
   return { reloj: state.yo.relojMundo, banca: state.yo.banca };
 }
 
@@ -112,6 +113,54 @@ export function obtenerEstadoReloj() {
 
 function redondearOro(valor) {
   return CONFIG_TIEMPO_BANCA.REDONDEO === "round" ? Math.round(valor) : Math.floor(valor);
+}
+
+function persistirPartidaBanca() {
+  try {
+    if (typeof guardarPartida === "function") {
+      const r = guardarPartida();
+      if (r && typeof r.catch === "function") r.catch(() => {});
+    }
+  } catch (_) {}
+  try {
+    if (typeof window.guardarPartida === "function") {
+      const r = window.guardarPartida();
+      if (r && typeof r.catch === "function") r.catch(() => {});
+    }
+  } catch (_) {}
+  try {
+    if (state?.yo) {
+      const clave = state.yo.nombre || state.yo.id || "default";
+      localStorage.setItem(`elsalto_banca_${clave}`, JSON.stringify({
+        banca: state.yo.banca,
+        relojMundo: state.yo.relojMundo,
+        oro: state.yo.oro
+      }));
+    }
+  } catch (_) {}
+}
+
+export function restaurarRespaldoLocalBanca() {
+  try {
+    if (!state?.yo) return false;
+    const clave = state.yo.nombre || state.yo.id || "default";
+    const raw = localStorage.getItem(`elsalto_banca_${clave}`);
+    if (!raw) return false;
+    const snap = JSON.parse(raw);
+    if (!snap || typeof snap !== "object") return false;
+    if (snap.banca && (!state.yo.banca || (Number(state.yo.banca.saldo) || 0) === 0 && (Number(snap.banca.saldo) || 0) > 0)) {
+      state.yo.banca = snap.banca;
+      if (typeof snap.oro === "number") {
+        state.yo.oro = snap.oro;
+      }
+    }
+    if (snap.relojMundo && !state.yo.relojMundo) {
+      state.yo.relojMundo = snap.relojMundo;
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 function registrarHistorialBanca(entrada) {
@@ -422,7 +471,7 @@ export function depositarEnBanco(cantidadRaw) {
     window.logMensaje("Banca", `Depositaste <strong>${cantidad} oro</strong>. Saldo en banco: <strong>${data.banca.saldo} oro</strong>.`);
   }
   if (typeof window.pintarTodo === "function") window.pintarTodo();
-  try { guardarPartida(); } catch (_) {}
+  persistirPartidaBanca();
 
   return { ok: true, cantidad, saldo: data.banca.saldo };
 }
@@ -454,7 +503,7 @@ export function retirarDelBanco(cantidadRaw) {
     window.logMensaje("Banca", `Retiraste <strong>${cantidad} oro</strong>. Saldo restante en banco: <strong>${data.banca.saldo} oro</strong>.`);
   }
   if (typeof window.pintarTodo === "function") window.pintarTodo();
-  try { guardarPartida(); } catch (_) {}
+  persistirPartidaBanca();
 
   return { ok: true, cantidad, saldo: data.banca.saldo };
 }
