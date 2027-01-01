@@ -591,6 +591,130 @@ export function guardarCriaturaCatalogoAdmin() {
   logMensajeLocal("Admin Criaturas", "Criatura <strong>" + escapeHtmlLocal(nombre) + "</strong> guardada en <strong>" + escapeHtmlLocal(zona) + "</strong>.");
 }
 
+
+export function eliminarCriaturaCatalogoAdmin(idCriatura, zonaOrigen) {
+  asegurarEstadoCriaturas();
+  const idStr = String(idCriatura || "").trim();
+  if (!idStr) return;
+  const zonaStr = String(zonaOrigen || "").trim();
+
+  const antesCustom = state.CRIATURAS_CUSTOM.length;
+  state.CRIATURAS_CUSTOM = state.CRIATURAS_CUSTOM.filter((c) => {
+    if (!c) return false;
+    const mismoId = String(c.id) === idStr;
+    if (!mismoId) return true;
+    if (!zonaStr) return false;
+    return String(c.zona || "bosque") !== zonaStr;
+  });
+
+  let borradosZona = 0;
+  Object.keys(state.ENEMIGOS_POR_ZONA || {}).forEach((zKey) => {
+    const arr = state.ENEMIGOS_POR_ZONA[zKey];
+    if (!Array.isArray(arr)) return;
+    const prevLen = arr.length;
+    state.ENEMIGOS_POR_ZONA[zKey] = arr.filter((en) => {
+      if (!en) return false;
+      const mismoId = String(en.id) === idStr;
+      if (!mismoId) return true;
+      if (!zonaStr) return false;
+      return String(en.zona || zKey) !== zonaStr && zKey !== zonaStr;
+    });
+    borradosZona += Math.max(0, prevLen - state.ENEMIGOS_POR_ZONA[zKey].length);
+  });
+
+  const editIdEl = document.getElementById("criaturaEditId");
+  if (editIdEl && String(editIdEl.value) === idStr) {
+    if (typeof window !== "undefined" && typeof window.__adminCriaturas?.nueva === "function") {
+      window.__adminCriaturas.nueva();
+    }
+  }
+
+  guardarPartida();
+  if (typeof window !== "undefined" && typeof window.guardarEnemigosMundoDb === "function") {
+    try { window.guardarEnemigosMundoDb(); } catch (_) {}
+  }
+  renderizarCatalogoCriaturasAdmin();
+  pintarTodoLocal();
+  logMensajeLocal(
+    "Admin Criaturas",
+    "Criatura <strong>" + escapeHtmlLocal(idStr) + "</strong> eliminada (custom: " +
+      Math.max(0, antesCustom - state.CRIATURAS_CUSTOM.length) + ", zonas: " + borradosZona + ")."
+  );
+}
+
+export function limpiarDuplicadosCriaturasAdmin() {
+  asegurarEstadoCriaturas();
+  let eliminadosCustom = 0;
+  let eliminadosZonas = 0;
+
+  // 1) Deduplicar CRIATURAS_CUSTOM por clave zona::id (y si hay heredadasDeRegion, quitarlas)
+  const seenCustom = new Set();
+  const customLimpio = [];
+  (state.CRIATURAS_CUSTOM || []).forEach((c) => {
+    if (!c || !c.id) return;
+    const amb = normalizarAmbitoZonaCriatura(c.zona, c.ambitoZona, c.region);
+    if (c.heredadaDeRegion) {
+      eliminadosCustom += 1;
+      return;
+    }
+    const clave = amb.zona + "::" + String(c.id);
+    if (seenCustom.has(clave)) {
+      eliminadosCustom += 1;
+      return;
+    }
+    seenCustom.add(clave);
+    customLimpio.push(Object.assign({}, c, { zona: amb.zona, ambitoZona: amb.ambito, region: amb.region }));
+  });
+  state.CRIATURAS_CUSTOM = customLimpio;
+
+  // 2) Recoger IDs que existen en region:<reg> para quitar copias duplicadas en piezas 20x20
+  const idsPorRegion = new Map();
+  Object.keys(state.ENEMIGOS_POR_ZONA || {}).forEach((zKey) => {
+    if (!String(zKey).startsWith("region:")) return;
+    const reg = obtenerRegionMacroZona(zKey);
+    const arr = Array.isArray(state.ENEMIGOS_POR_ZONA[zKey]) ? state.ENEMIGOS_POR_ZONA[zKey] : [];
+    const set = idsPorRegion.get(reg) || new Set();
+    arr.forEach((en) => { if (en && en.id) set.add(String(en.id)); });
+    idsPorRegion.set(reg, set);
+  });
+
+  // 3) Deduplicar cada zona en ENEMIGOS_POR_ZONA
+  Object.keys(state.ENEMIGOS_POR_ZONA || {}).forEach((zKey) => {
+    const arr = state.ENEMIGOS_POR_ZONA[zKey];
+    if (!Array.isArray(arr)) return;
+    const regDePieza = obtenerRegionMacroZona(zKey);
+    const idsRegionDePieza = (!String(zKey).startsWith("region:") && idsPorRegion.get(regDePieza)) || null;
+    const seen = new Set();
+    const limpio = [];
+    arr.forEach((en) => {
+      if (!en || !en.id) return;
+      const idStr = String(en.id);
+      if (en.heredadaDeRegion || (idsRegionDePieza && idsRegionDePieza.has(idStr))) {
+        eliminadosZonas += 1;
+        return;
+      }
+      if (seen.has(idStr)) {
+        eliminadosZonas += 1;
+        return;
+      }
+      seen.add(idStr);
+      limpio.push(en);
+    });
+    state.ENEMIGOS_POR_ZONA[zKey] = limpio;
+  });
+
+  guardarPartida();
+  if (typeof window !== "undefined" && typeof window.guardarEnemigosMundoDb === "function") {
+    try { window.guardarEnemigosMundoDb(); } catch (_) {}
+  }
+  renderizarCatalogoCriaturasAdmin();
+  pintarTodoLocal();
+  logMensajeLocal(
+    "Admin Criaturas",
+    "Duplicados eliminados (custom: " + eliminadosCustom + ", zonas: " + eliminadosZonas + ")."
+  );
+}
+
 export function colocarSpawnCriaturaEnZona() {
   asegurarEstadoCriaturas();
   const criaturaId = String(document.getElementById("spawnCriaturaSelect")?.value || "").trim();
@@ -705,8 +829,9 @@ export function renderizarCatalogoCriaturasAdmin() {
           '</div>' +
         '</div>' +
         '<div class="row" style="gap:4px;flex-shrink:0;">' +
-          '<button type="button" class="mini-btn" onclick="window.__adminCriaturas.clonar(\'' + escapeHtmlLocal(c.id) + '\', \'' + escapeHtmlLocal(c.zona) + '\')">Clonar</button>' +
+          '<button type="button" class="mini-btn" onclick="window.__adminCriaturas.clonar(\'' + escapeHtmlLocal(c.id) + '\', \'' + escapeHtmlLocal(c.zona) + '\')">Duplicar</button>' +
           '<button type="button" class="mini-btn main" onclick="window.__adminCriaturas.editar(\'' + escapeHtmlLocal(c.id) + '\', \'' + escapeHtmlLocal(c.zona) + '\')">Editar</button>' +
+          '<button type="button" class="mini-btn" onclick="window.__adminCriaturas.borrar(\'' + escapeHtmlLocal(c.id) + '\', \'' + escapeHtmlLocal(c.zona) + '\')" title="Borrar criatura">Borrar</button>' +
         '</div>' +
       '</div>'
     );
@@ -730,7 +855,10 @@ export function montarPanelCriaturasAdmin() {
     box.innerHTML =
       '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">' +
         '<h4 class="accent" style="margin:0;">Catálogo y Editor de Criaturas (Multizona)</h4>' +
-        '<button type="button" class="mini-btn" onclick="window.__adminCriaturas.nueva()">+ Nueva plantilla</button>' +
+        '<div class="row" style="gap:6px;">' +
+          '<button type="button" class="mini-btn" onclick="window.__adminCriaturas.limpiarDuplicados()" title="Elimina duplicados y copias heredadas en piezas">Limpiar duplicados</button>' +
+          '<button type="button" class="mini-btn" onclick="window.__adminCriaturas.nueva()">+ Nueva plantilla</button>' +
+        '</div>' +
       '</div>' +
       '<div class="row" style="gap:6px;margin-bottom:8px;flex-wrap:wrap;">' +
         '<select id="filtroZonaCriaturasAdmin"><option value="todas">Todas las zonas</option>' + optsZona + '</select>' +
@@ -885,6 +1013,8 @@ if (typeof window !== "undefined") {
     },
     clonar: clonarCriaturaComoPlantilla,
     editar: cargarCriaturaParaEditar,
+    borrar: eliminarCriaturaCatalogoAdmin,
+    limpiarDuplicados: limpiarDuplicadosCriaturasAdmin,
     guardar: guardarCriaturaCatalogoAdmin,
     colocarSpawn: colocarSpawnCriaturaEnZona,
     eliminarSpawn: eliminarSpawnCriatura,
