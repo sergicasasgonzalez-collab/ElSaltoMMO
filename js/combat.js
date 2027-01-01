@@ -981,6 +981,9 @@ export function pintarVentanaCombate() {
     const enAgiUi = Math.max(1, Number(en.agilidad ?? en.agiBase) || 10);
     const huidaBloqueadaPorAgi = enAgiUi > yoAgiUi;
     btnHuir.disabled = huidaBloqueadaPorAgi;
+    btnHuir.textContent = huidaBloqueadaPorAgi
+      ? "Enemigo más ágil, huida no posible"
+      : "Huir";
     btnHuir.title = huidaBloqueadaPorAgi
       ? ("No puedes huir: " + en.nombre + " tiene más AGI (" + enAgiUi + " > " + yoAgiUi + ")")
       : "Intentar huir del combate";
