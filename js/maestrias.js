@@ -91,6 +91,29 @@ export const MAESTRIAS_DEF = {
       { nivel: 20, label: "Fase 3", bonusTxt: "+35% daño vs Escorpión de Voltio", multDanoObjetivo: 0.35 }
     ]
   },
+  cazador_murcielago_peludo: {
+    id: "cazador_murcielago_peludo",
+    nombre: "Murciélago Peludo",
+    rama: "Combate",
+    tipoMaestria: "secundaria",
+    padre: "cazador",
+    desbloqueo: "victoria_enemigo",
+    xpPorNivel: 5,
+    imagen: "",
+    acento: "#a78bfa",
+    esNocturna: true,
+    matchEnemigo: (en) => {
+      const id = String(en?.id || "").toLowerCase();
+      const nom = String(en?.nombre || "").toLowerCase();
+      return id.includes("murcielago_peludo") || id.includes("murcielago-peludo") || nom.includes("murciélago peludo") || nom.includes("murcielago peludo");
+    },
+    descripcion: "Maestría secundaria nocturna para Murciélago Peludo. Suma +1 en cascada a Cazador.",
+    fases: [
+      { nivel: 5, label: "Fase 1", bonusTxt: "+10% daño vs Murciélago Peludo", multDanoObjetivo: 0.10 },
+      { nivel: 10, label: "Fase 2", bonusTxt: "+20% daño vs Murciélago Peludo", multDanoObjetivo: 0.20 },
+      { nivel: 20, label: "Fase 3", bonusTxt: "+35% daño vs Murciélago Peludo", multDanoObjetivo: 0.35 }
+    ]
+  },
   forjador: {
     id: "forjador",
     nombre: "Aprendiz de Forja",
@@ -101,9 +124,11 @@ export const MAESTRIAS_DEF = {
     xpPorNivel: 5,
     imagen: "",
     acento: "#fb923c",
-    descripcion: "Se desbloquea al completar la tarea inicial de forja. Base para yunque y fusión.",
+    descripcion: "Cada nivel equivale a 5 productos forjados. Nv.2: Hacha y Pico · Nv.3: Cuchillo de recolector · Nv.4: Fusión en yunque.",
     fases: [
-      { nivel: 5, label: "Fase 1", bonusTxt: "Hitos de yunque listos para ampliar" }
+      { nivel: 2, label: "Herramientas", bonusTxt: "Desbloquea Hacha de leñador y Pico de minería", bonusPct: 5 },
+      { nivel: 3, label: "Recolección", bonusTxt: "Desbloquea Cuchillo de recolector (bono opcional)", bonusPct: 10 },
+      { nivel: 4, label: "Fusión", bonusTxt: "Desbloquea Fusión en yunque (2 iguales -> +1 nivel)", bonusPct: 15 }
     ]
   },
   recolector: {
@@ -679,12 +704,41 @@ export function registrarMisionForjaCompletada() {
   });
 }
 
+export function registrarForjaMaestria(cantidad = 1, opciones = {}) {
+  normalizarFichaJugador();
+  const yo = opciones.jugador || state.yo;
+  if (!yo) return [];
+  const m = asegurarMaestriasJugador(yo);
+  const yaDesbl = Boolean(m?.desbloqueadas?.forjador) || (Number(m?.contadores?.forjador) || 0) > 0;
+  if (!yaDesbl && opciones.requiereMision !== true) {
+    desbloquearMaestria("forjador", {
+      jugador: yo,
+      kicker: "Maestría desbloqueada",
+      sub: "Base de forja desbloqueada · Nv. 1",
+      silencioso: opciones.silencioso === true
+    });
+  }
+  return registrarAccionMaestria("forjador", cantidad);
+}
+
+export function obtenerBonusOficioMaestria(yo, clave) {
+  const m = asegurarMaestriasJugador(yo);
+  const cont = (m && m.contadores) || {};
+  const desbl = (m && m.desbloqueadas) || {};
+  const def = MAESTRIAS_DEF[clave];
+  if (!def) return { nivel: 0, bonusPct: 0, fase: null };
+  const nivel = calcularNivelMaestria(cont[clave] || 0, def.xpPorNivel, desbl[clave]).nivel;
+  const fase = obtenerFaseActiva(def, nivel);
+  const bonusPct = fase && typeof fase.bonusPct === "number" ? fase.bonusPct : (nivel >= 5 ? 5 : 0);
+  return { nivel, bonusPct, fase };
+}
+
 export function registrarRecoleccionMaestria(tipo = "general", cantidad = 1) {
-  const t = String(tipo || "general").toLowerCase();
-  if (t === "tala" || t === "madera" || t === "bosque") {
+  const t = String(tipo || "general").trim().toLowerCase();
+  if (["tala", "madera", "bosque", "lenador", "leñador", "arbol", "árbol", "tronco"].includes(t)) {
     return registrarAccionMaestria("lenador", cantidad);
   }
-  if (t === "mineria" || t === "mina" || t === "piedra" || t === "mena") {
+  if (["mineria", "minería", "mina", "piedra", "mena", "mineral", "hierro", "cobre", "pico"].includes(t)) {
     return registrarAccionMaestria("mineria", cantidad);
   }
   return registrarAccionMaestria("recolector", cantidad);
@@ -897,6 +951,7 @@ function obtenerGlifoMaestria(id) {
   if (id === "cazador_escarabajo_fuego") return "🪲";
   if (id === "cazador_escarabajo_chispa") return "⚡";
   if (id === "cazador_escorpion_voltio") return "🦂";
+  if (id === "cazador_murcielago_peludo") return "🦇";
   if (id === "explorador") return "🧭";
   if (id === "explorador_bosques") return "🌲";
   if (id === "explorador_desiertos") return "🏜";
@@ -1123,6 +1178,35 @@ function asegurarModalMaestrias() {
             padding: 10px;
           }
         }
+        #maestriasModal .maestria-nocturna-fila {
+          flex-basis: 100%;
+          width: 100%;
+          margin-top: 4px;
+          padding: 10px 12px;
+          border-radius: 10px;
+          background: rgba(5, 8, 18, 0.88);
+          border: 1px solid rgba(109, 40, 217, 0.42);
+          box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.9);
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+        #maestriasModal .maestria-nocturna-tag {
+          align-self: flex-start;
+          font-size: 10px;
+          font-weight: 700;
+          letter-spacing: 0.5px;
+          text-transform: uppercase;
+          color: #c4b5fd;
+          background: rgba(30, 27, 75, 0.85);
+          border: 1px solid rgba(139, 92, 246, 0.45);
+          border-radius: 999px;
+          padding: 2px 8px;
+        }
+        #maestriasModal .maestria-ficha.es-nocturna {
+          background: rgba(9, 13, 28, 0.96);
+          border-color: rgba(139, 92, 246, 0.55);
+        }
         #maestriasModal .maestria-ficha {
           width: 148px;
           min-height: 152px;
@@ -1321,6 +1405,7 @@ export function pintarMaestriasModal() {
       "subbox",
       "maestria-ficha",
       !esHija && def.tipoMaestria === "principal" ? "es-principal" : "",
+      def.esNocturna ? "es-nocturna" : "",
       bloqueada ? "bloqueada" : ""
     ].filter(Boolean).join(" ");
 
@@ -1352,8 +1437,13 @@ export function pintarMaestriasModal() {
 
   listaEl.innerHTML = principales.map((principal) => {
     const hijas = hijosPorPadre.get(principal.id) || [];
+    const hijasNormales = hijas.filter((h) => !h.esNocturna);
+    const hijasNocturnas = hijas.filter((h) => h.esNocturna);
+    const nocturnasHtml = hijasNocturnas.length
+      ? `<div class="maestria-nocturna-fila"><span class="maestria-nocturna-tag">Enemigos nocturnos</span><div class="row" style="gap:10px;flex-wrap:wrap;">${hijasNocturnas.map((h) => renderFila(h, true)).join("")}</div></div>`
+      : "";
     const hijasHtml = hijas.length
-      ? `<div class="maestria-secundarias-box">${hijas.map((h) => renderFila(h, true)).join("")}</div>`
+      ? `<div class="maestria-secundarias-box">${hijasNormales.map((h) => renderFila(h, true)).join("")}${nocturnasHtml}</div>`
       : "";
     return `<div class="maestria-grupo">${renderFila(principal, false)}${hijasHtml}</div>`;
   }).join("");
@@ -1406,7 +1496,13 @@ export function normalizarMaestriasJugador(yoArg) {
   if (!progExpNorm.completado) {
     m.desbloqueadas.explorador = false;
   }
-  for (const claveBioma of ["explorador_bosques", "explorador_desiertos", "explorador_villas"]) {
+  if (!m.zonasBioma || typeof m.zonasBioma !== "object") {
+    m.zonasBioma = { bosques: [], desiertos: [], villas: [] };
+  }
+  ["bosques", "desiertos", "villas"].forEach((bKey) => {
+    if (!Array.isArray(m.zonasBioma[bKey])) m.zonasBioma[bKey] = [];
+  });
+    for (const claveBioma of ["explorador_bosques", "explorador_desiertos", "explorador_villas"]) {
     const pB = obtenerProgresoBiomaExplorador(yo, claveBioma);
     if (!pB.completado && (Number(m.contadores[claveBioma]) || 0) <= 0) {
       m.desbloqueadas[claveBioma] = false;
@@ -1429,6 +1525,8 @@ if (typeof window !== "undefined") {
   window.registrarAccionMaestria = registrarAccionMaestria;
   window.registrarVictoriaMaestria = registrarVictoriaMaestria;
   window.registrarMisionForjaCompletada = registrarMisionForjaCompletada;
+  window.registrarForjaMaestria = registrarForjaMaestria;
+  window.obtenerBonusOficioMaestria = obtenerBonusOficioMaestria;
   window.registrarRecoleccionMaestria = registrarRecoleccionMaestria;
   window.registrarExploracionZonaMaestria = registrarExploracionZonaMaestria;
   window.registrarExploracionBiomaMaestria = registrarExploracionBiomaMaestria;
