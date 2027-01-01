@@ -43,6 +43,9 @@ export function asegurarEstructuraTiempoYBanca() {
   if (!state.yo || typeof state.yo !== "object") return null;
 
   if (!state.yo.relojMundo || typeof state.yo.relojMundo !== "object") {
+    restaurarRespaldoLocalBanca();
+  }
+  if (!state.yo.relojMundo || typeof state.yo.relojMundo !== "object") {
     state.yo.relojMundo = {
       dia: 1,
       minutoDelDia: CONFIG_TIEMPO_BANCA.MINUTO_INICIO_DIA, // Empieza a las 06:00
@@ -154,8 +157,19 @@ export function restaurarRespaldoLocalBanca() {
         state.yo.oro = snap.oro;
       }
     }
-    if (snap.relojMundo && !state.yo.relojMundo) {
-      state.yo.relojMundo = snap.relojMundo;
+    if (snap.relojMundo && typeof snap.relojMundo === "object") {
+      const cur = state.yo.relojMundo;
+      const snapDia = Number(snap.relojMundo.dia) || 1;
+      const snapTs = Number(snap.relojMundo.ultimoTimestamp) || 0;
+      const curDia = cur ? (Number(cur.dia) || 1) : 0;
+      const curTs = cur ? (Number(cur.ultimoTimestamp) || 0) : 0;
+      if (!cur || snapDia > curDia || (snapDia === curDia && snapTs > curTs)) {
+        state.yo.relojMundo = {
+          dia: snapDia,
+          minutoDelDia: Number(snap.relojMundo.minutoDelDia) || CONFIG_TIEMPO_BANCA.MINUTO_INICIO_DIA,
+          ultimoTimestamp: snapTs || Date.now()
+        };
+      }
     }
     return true;
   } catch (_) {
@@ -331,6 +345,10 @@ function avanzarTickOnline() {
     });
   }
 
+  if (!state._ultimoGuardadoRelojTs || (ahora - state._ultimoGuardadoRelojTs) >= 30000) {
+    state._ultimoGuardadoRelojTs = ahora;
+    persistirPartidaBanca();
+  }
   actualizarIndicadorRelojHUD();
 }
 
@@ -546,4 +564,15 @@ export function obtenerResumenBanca() {
     fase: obtenerFaseDia(reloj.minutoDelDia),
     historial: [...banca.historial]
   };
+}
+
+
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => {
+    try {
+      const data = asegurarEstructuraTiempoYBanca();
+      if (data && data.reloj) data.reloj.ultimoTimestamp = Date.now();
+      persistirPartidaBanca();
+    } catch (_) {}
+  });
 }
