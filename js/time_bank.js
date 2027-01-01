@@ -459,6 +459,17 @@ export function retirarDelBanco(cantidadRaw) {
   return { ok: true, cantidad, saldo: data.banca.saldo };
 }
 
+
+export function depositarTodoEnBanco() {
+  const data = asegurarEstructuraTiempoYBanca();
+  if (!data) return { ok: false, motivo: "No hay partida activa." };
+  const oroDisponible = Math.max(0, Number(state.yo.oro) || 0);
+  if (oroDisponible <= 0) {
+    return { ok: false, motivo: "No tienes oro en mano para depositar." };
+  }
+  return depositarEnBanco(oroDisponible);
+}
+
 export function obtenerResumenBanca() {
   const data = asegurarEstructuraTiempoYBanca();
   if (!data) {
