@@ -306,14 +306,13 @@
     <div class="n1-n2-row">
       <div id="nivel1Box" class="level1-banner">
         <div>
-          <div class="row" style="justify-content:space-between;">
-            <span class="muted" style="text-transform:uppercase; font-size:11px; letter-spacing:1px;">Vista 3D · Nivel 1 desde tu posición</span>
+          <div class="row" style="justify-content:flex-end; margin-bottom:4px;">
             <span id="n1RumboBadge" class="pill">Rumbo: Norte</span>
           </div>
           <div id="n1Codigo" class="level1-code">Camino</div>
           <div id="n1Detalle" class="level1-sub">Villa Robledal · Sendero principal del pueblo</div>
 
-          <div id="vista3dContainer" class="scene-3d-wrap">
+          <div id="vista3dContainer" class="scene-3d-wrap" style="min-height:380px; height:clamp(340px, 46vh, 520px);">
             <canvas id="vista3dCanvas" class="scene-3d-canvas"></canvas>
             <div id="vista3dFadeNiebla" style="position:absolute; inset:0; z-index:6; pointer-events:none; opacity:0; transition:opacity 0.3s ease; background:radial-gradient(circle at center, rgba(203,213,225,0.92) 0%, rgba(15,23,42,0.98) 100%);"></div>
             <div id="vista3dImagenFrente" class="hidden" style="position:absolute; inset:0; z-index:4; background:#090d16; align-items:center; justify-content:center;">
