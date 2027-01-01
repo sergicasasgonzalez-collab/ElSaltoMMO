@@ -101,11 +101,9 @@ export const MAESTRIAS_DEF = {
     xpPorNivel: 5,
     imagen: "",
     acento: "#fb923c",
-    descripcion: "Cada nivel equivale a 5 productos forjados. Nv.2: Hacha y Pico · Nv.3: Cuchillo de recolector · Nv.4: Fusión en yunque.",
+    descripcion: "Se desbloquea al completar la tarea inicial de forja. Base para yunque y fusión.",
     fases: [
-      { nivel: 2, label: "Herramientas", bonusTxt: "Desbloquea Hacha de leñador y Pico de minería", bonusPct: 5 },
-      { nivel: 3, label: "Recolección", bonusTxt: "Desbloquea Cuchillo de recolector (bono opcional)", bonusPct: 10 },
-      { nivel: 4, label: "Fusión", bonusTxt: "Desbloquea Fusión en yunque (2 iguales -> +1 nivel)", bonusPct: 15 }
+      { nivel: 5, label: "Fase 1", bonusTxt: "Hitos de yunque listos para ampliar" }
     ]
   },
   recolector: {
@@ -681,41 +679,12 @@ export function registrarMisionForjaCompletada() {
   });
 }
 
-export function registrarForjaMaestria(cantidad = 1, opciones = {}) {
-  normalizarFichaJugador();
-  const yo = opciones.jugador || state.yo;
-  if (!yo) return [];
-  const m = asegurarMaestriasJugador(yo);
-  const yaDesbl = Boolean(m?.desbloqueadas?.forjador) || (Number(m?.contadores?.forjador) || 0) > 0;
-  if (!yaDesbl && opciones.requiereMision !== true) {
-    desbloquearMaestria("forjador", {
-      jugador: yo,
-      kicker: "Maestría desbloqueada",
-      sub: "Base de forja desbloqueada · Nv. 1",
-      silencioso: opciones.silencioso === true
-    });
-  }
-  return registrarAccionMaestria("forjador", cantidad);
-}
-
-export function obtenerBonusOficioMaestria(yo, clave) {
-  const m = asegurarMaestriasJugador(yo);
-  const cont = (m && m.contadores) || {};
-  const desbl = (m && m.desbloqueadas) || {};
-  const def = MAESTRIAS_DEF[clave];
-  if (!def) return { nivel: 0, bonusPct: 0, fase: null };
-  const nivel = calcularNivelMaestria(cont[clave] || 0, def.xpPorNivel, desbl[clave]).nivel;
-  const fase = obtenerFaseActiva(def, nivel);
-  const bonusPct = fase && typeof fase.bonusPct === "number" ? fase.bonusPct : (nivel >= 5 ? 5 : 0);
-  return { nivel, bonusPct, fase };
-}
-
 export function registrarRecoleccionMaestria(tipo = "general", cantidad = 1) {
-  const t = String(tipo || "general").trim().toLowerCase();
-  if (["tala", "madera", "bosque", "lenador", "leñador", "arbol", "árbol", "tronco"].includes(t)) {
+  const t = String(tipo || "general").toLowerCase();
+  if (t === "tala" || t === "madera" || t === "bosque") {
     return registrarAccionMaestria("lenador", cantidad);
   }
-  if (["mineria", "minería", "mina", "piedra", "mena", "mineral", "hierro", "cobre", "pico"].includes(t)) {
+  if (t === "mineria" || t === "mina" || t === "piedra" || t === "mena") {
     return registrarAccionMaestria("mineria", cantidad);
   }
   return registrarAccionMaestria("recolector", cantidad);
@@ -1437,13 +1406,7 @@ export function normalizarMaestriasJugador(yoArg) {
   if (!progExpNorm.completado) {
     m.desbloqueadas.explorador = false;
   }
-  if (!m.zonasBioma || typeof m.zonasBioma !== "object") {
-    m.zonasBioma = { bosques: [], desiertos: [], villas: [] };
-  }
-  ["bosques", "desiertos", "villas"].forEach((bKey) => {
-    if (!Array.isArray(m.zonasBioma[bKey])) m.zonasBioma[bKey] = [];
-  });
-    for (const claveBioma of ["explorador_bosques", "explorador_desiertos", "explorador_villas"]) {
+  for (const claveBioma of ["explorador_bosques", "explorador_desiertos", "explorador_villas"]) {
     const pB = obtenerProgresoBiomaExplorador(yo, claveBioma);
     if (!pB.completado && (Number(m.contadores[claveBioma]) || 0) <= 0) {
       m.desbloqueadas[claveBioma] = false;
@@ -1466,8 +1429,6 @@ if (typeof window !== "undefined") {
   window.registrarAccionMaestria = registrarAccionMaestria;
   window.registrarVictoriaMaestria = registrarVictoriaMaestria;
   window.registrarMisionForjaCompletada = registrarMisionForjaCompletada;
-  window.registrarForjaMaestria = registrarForjaMaestria;
-  window.obtenerBonusOficioMaestria = obtenerBonusOficioMaestria;
   window.registrarRecoleccionMaestria = registrarRecoleccionMaestria;
   window.registrarExploracionZonaMaestria = registrarExploracionZonaMaestria;
   window.registrarExploracionBiomaMaestria = registrarExploracionBiomaMaestria;
