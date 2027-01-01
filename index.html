@@ -266,6 +266,7 @@
         <span id="lblCoords" class="pill"></span>
         <span id="lblHp" class="pill"></span>
         <span id="lblOro" class="pill"></span>
+        <span id="hudRelojMundo" class="pill" style="border-color:#fbbf24; color:#fde68a; background:rgba(251,191,36,0.12); display:none;">☀️ Día 1 · 06:00 (Día)</span>
       </div>
       <div class="row">
         <button id="btnExtraMenuTop" class="mini-btn main" type="button" title="Agrupa pilas iguales en la mochila y abre el inventario" onclick="if (window.agruparTodoMochila) window.agruparTodoMochila(); if (window.toggleDrawerDerecho) window.toggleDrawerDerecho('mochila');">Extra · Agrupar</button>
@@ -723,5 +724,36 @@
   <script src="./js/gathering_manager.js"></script>
   <script type="module" src="./js/maestrias.js"></script>
   <script type="module" src="./js/mapa_nivel3.js"></script>
+  <script type="module">
+    import {
+      sincronizarTiempoOffline,
+      iniciarRelojMundo,
+      actualizarIndicadorRelojHUD
+    } from "./js/time_bank.js";
+
+    function arrancarTiempoSiHayPartida() {
+      const screenJuego = document.getElementById("screenJuego");
+      const activa = screenJuego && !screenJuego.classList.contains("hidden");
+      if (activa) {
+        sincronizarTiempoOffline();
+        iniciarRelojMundo();
+      }
+      actualizarIndicadorRelojHUD();
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      setTimeout(arrancarTiempoSiHayPartida, 600);
+      const obs = new MutationObserver(() => arrancarTiempoSiHayPartida());
+      const screenJuego = document.getElementById("screenJuego");
+      if (screenJuego) {
+        obs.observe(screenJuego, { attributes: true, attributeFilter: ["class"] });
+      }
+      document.addEventListener("click", (e) => {
+        if (e.target && (e.target.id === "tab1" || e.target.closest("#nivel1Box"))) {
+          setTimeout(actualizarIndicadorRelojHUD, 50);
+        }
+      });
+    });
+  </script>
 </body>
 </html>
