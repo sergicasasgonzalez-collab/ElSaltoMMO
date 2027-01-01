@@ -77,6 +77,26 @@ function asegurarEstadoCriaturas() {
   if (!Array.isArray(state.SPAWNS_CRIATURAS_CUSTOM)) {
     state.SPAWNS_CRIATURAS_CUSTOM = [];
   }
+  if (!state._limpiezaDuplicadosRegionHecha) {
+    state._limpiezaDuplicadosRegionHecha = true;
+    const regionIdsByReg = new Map();
+    Object.keys(state.ENEMIGOS_POR_ZONA).forEach((k) => {
+      if (!String(k).startsWith("region:")) return;
+      const reg = obtenerRegionMacroZona(k);
+      const arr = Array.isArray(state.ENEMIGOS_POR_ZONA[k]) ? state.ENEMIGOS_POR_ZONA[k] : [];
+      const set = regionIdsByReg.get(reg) || new Set();
+      arr.forEach((e) => { if (e && e.id) set.add(String(e.id)); });
+      regionIdsByReg.set(reg, set);
+    });
+    regionIdsByReg.forEach((idsSet, reg) => {
+      Object.keys(ZONAS || {}).forEach((pId) => {
+        if (obtenerRegionMacroZona(pId) !== reg) return;
+        const arr = state.ENEMIGOS_POR_ZONA[pId];
+        if (!Array.isArray(arr)) return;
+        state.ENEMIGOS_POR_ZONA[pId] = arr.filter((e) => !(e && e.heredadaDeRegion === reg && idsSet.has(String(e.id))));
+      });
+    });
+  }
 }
 
 
@@ -284,20 +304,6 @@ function registrarCriaturaEnZona(criatura) {
   });
   if (idx >= 0) state.ENEMIGOS_POR_ZONA[zId][idx] = entry;
   else state.ENEMIGOS_POR_ZONA[zId].push(entry);
-
-  if (String(zId).startsWith("region:")) {
-    const reg = obtenerRegionMacroZona(zId);
-    Object.keys(ZONAS || {}).forEach((pId) => {
-      if (obtenerRegionMacroZona(pId) !== reg) return;
-      if (!Array.isArray(state.ENEMIGOS_POR_ZONA[pId])) {
-        state.ENEMIGOS_POR_ZONA[pId] = [];
-      }
-      const pIdx = state.ENEMIGOS_POR_ZONA[pId].findIndex((e) => e && String(e.id) === String(criatura.id));
-      const pEntry = Object.assign({}, entry, { zona: pId, heredadaDeRegion: reg });
-      if (pIdx >= 0) state.ENEMIGOS_POR_ZONA[pId][pIdx] = pEntry;
-      else state.ENEMIGOS_POR_ZONA[pId].push(pEntry);
-    });
-  }
 }
 
 function leerDropsDesdeDom() {

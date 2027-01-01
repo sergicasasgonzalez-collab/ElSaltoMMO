@@ -78,7 +78,7 @@ function asegurarSelectorRegionEnemigoAdmin() {
 
   selReg = document.createElement("select");
   selReg.id = "selEnemigoRegionMacro";
-  selReg.title = "Zona macro (aplica a todas las piezas 20x20 de esa región)";
+  selReg.title = "Zona macro (se guarda UNA sola vez en region:<zona>)";
   selReg.style.marginLeft = "6px";
   const regiones = obtenerRegionesMacroAdmin();
   selReg.innerHTML =
@@ -829,19 +829,6 @@ export function guardarEnemigoDesdeAdmin() {
   const idx = lista.findIndex((x) => x.id === idFinal);
   if (idx >= 0) lista[idx] = Object.assign({}, lista[idx], objEn);
   else lista.push(objEn);
-
-  if (String(zId).startsWith("region:")) {
-    const regMacro = obtenerRegionMacroAdmin(zId);
-    Object.keys(ZONAS || {}).forEach((pId) => {
-      if (obtenerRegionMacroAdmin(pId) !== regMacro) return;
-      if (!Array.isArray(state.ENEMIGOS_POR_ZONA[pId])) state.ENEMIGOS_POR_ZONA[pId] = [];
-      const pLista = state.ENEMIGOS_POR_ZONA[pId];
-      const pIdx = pLista.findIndex((x) => x && x.id === idFinal);
-      const pObj = Object.assign({}, objEn, { zona: pId, region: regMacro, ambitoZona: "region", heredadaDeRegion: regMacro });
-      if (pIdx >= 0) pLista[pIdx] = Object.assign({}, pLista[pIdx], pObj);
-      else pLista.push(pObj);
-    });
-  }
 
   if (Array.isArray(state.CRIATURAS_CUSTOM)) {
     const idxCustom = state.CRIATURAS_CUSTOM.findIndex(

@@ -393,25 +393,36 @@ export function obtenerEnemigosZona(zId, visitados = new Set()) {
   if (!idStr || visitados.has(idStr)) return [];
   visitados.add(idStr);
 
-  const directa = resolverListaEnemigosDirecta(idStr) || (rawStr !== idStr ? resolverListaEnemigosDirecta(rawStr) : null);
-  if (directa) return directa;
-
   const zObj = (ZONAS && (ZONAS[idStr] || ZONAS[rawStr])) || null;
-  const padreId = zObj && (zObj.heredaEnemigosDe || zObj.zonaBase || zObj.region || zObj.padre);
-  if (padreId) {
-    const padreNorm = typeof normalizarIdPieza === "function" ? normalizarIdPieza(padreId) : String(padreId).trim().toLowerCase();
-    if (padreNorm && padreNorm !== idStr) {
-      const heredada = obtenerEnemigosZona(padreNorm, visitados);
-      if (Array.isArray(heredada) && heredada.length > 0) return heredada;
-    }
-  }
+  const regionBase = String(
+    (zObj && (zObj.zonaBase || zObj.region || zObj.heredaEnemigosDe || zObj.padre)) ||
+    (idStr.startsWith("region:") ? idStr.slice("region:".length) : (idStr.includes("bosque") ? "bosque" : idStr))
+  ).trim().toLowerCase();
 
-  if (idStr.includes("bosque")) {
-    const bosquePool = resolverListaEnemigosDirecta("bosque");
-    if (bosquePool) return bosquePool;
-  }
+  const directa = resolverListaEnemigosDirecta(idStr) || (rawStr !== idStr ? resolverListaEnemigosDirecta(rawStr) : null);
+  const regionPool = (!idStr.startsWith("region:") && regionBase)
+    ? (resolverListaEnemigosDirecta("region:" + regionBase) || resolverListaEnemigosDirecta(regionBase))
+    : null;
 
-  const esDunas = idStr === "dunas" || (zObj && zObj.region === "dunas");
+  const combinado = [];
+  const vistosIds = new Set();
+  const addItems = (arr) => {
+    if (!Array.isArray(arr)) return;
+    arr.forEach((en) => {
+      if (!en) return;
+      const key = String(en.id || en.nombre || combinado.length);
+      if (vistosIds.has(key)) return;
+      vistosIds.add(key);
+      combinado.push(en);
+    });
+  };
+
+  addItems(directa);
+  addItems(regionPool);
+
+  if (combinado.length > 0) return combinado;
+
+  const esDunas = idStr === "dunas" || regionBase === "dunas" || (zObj && zObj.region === "dunas");
   return [{
     id: "acechador_generico",
     nombre: "Acechador de la Zona",
