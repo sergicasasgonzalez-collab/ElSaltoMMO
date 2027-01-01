@@ -20,9 +20,13 @@ export const MAESTRIAS_DEF = {
     acento: "#f59e0b",
     descripcion: "Maestría principal de caza. Se desbloquea al derrotar a tu primer enemigo y sube en cascada.",
     fases: [
-      { nivel: 3, label: "Fase 1", bonusTxt: "+3% daño vs criaturas", multDanoGeneral: 0.03 },
-      { nivel: 7, label: "Fase 2", bonusTxt: "+7% daño vs criaturas", multDanoGeneral: 0.07 },
-      { nivel: 15, label: "Fase 3", bonusTxt: "+12% daño vs criaturas", multDanoGeneral: 0.12 }
+      { nivel: 5, label: "Fase 1", bonusTxt: "+10% daño vs criaturas", multDanoGeneral: 0.10 },
+      { nivel: 10, label: "Fase 2", bonusTxt: "+20% daño vs criaturas", multDanoGeneral: 0.20 },
+      { nivel: 20, label: "Fase 3", bonusTxt: "+35% daño vs criaturas", multDanoGeneral: 0.35 },
+      { nivel: 30, label: "Fase 4", bonusTxt: "+50% daño vs criaturas", multDanoGeneral: 0.50 },
+      { nivel: 40, label: "Fase 5", bonusTxt: "+65% daño vs criaturas", multDanoGeneral: 0.65 },
+      { nivel: 50, label: "Fase 6", bonusTxt: "+80% daño vs criaturas", multDanoGeneral: 0.80 },
+      { nivel: 60, label: "Fase 7", bonusTxt: "+90% daño vs criaturas", multDanoGeneral: 0.90 }
     ]
   },
   cazador_escarabajo_fuego: {
@@ -44,7 +48,11 @@ export const MAESTRIAS_DEF = {
     fases: [
       { nivel: 5, label: "Fase 1", bonusTxt: "+10% daño vs Escarabajo de Fuego", multDanoObjetivo: 0.10 },
       { nivel: 10, label: "Fase 2", bonusTxt: "+20% daño vs Escarabajo de Fuego", multDanoObjetivo: 0.20 },
-      { nivel: 20, label: "Fase 3", bonusTxt: "+35% daño vs Escarabajo de Fuego", multDanoObjetivo: 0.35 }
+      { nivel: 20, label: "Fase 3", bonusTxt: "+35% daño vs Escarabajo de Fuego", multDanoObjetivo: 0.35 },
+      { nivel: 30, label: "Fase 4", bonusTxt: "+50% daño vs Escarabajo de Fuego", multDanoObjetivo: 0.50 },
+      { nivel: 40, label: "Fase 5", bonusTxt: "+65% daño vs Escarabajo de Fuego", multDanoObjetivo: 0.65 },
+      { nivel: 50, label: "Fase 6", bonusTxt: "+80% daño vs Escarabajo de Fuego", multDanoObjetivo: 0.80 },
+      { nivel: 60, label: "Fase 7", bonusTxt: "+90% daño vs Escarabajo de Fuego", multDanoObjetivo: 0.90 }
     ]
   },
   cazador_escarabajo_chispa: {
@@ -66,7 +74,11 @@ export const MAESTRIAS_DEF = {
     fases: [
       { nivel: 5, label: "Fase 1", bonusTxt: "+10% daño vs Escarabajo de Chispa", multDanoObjetivo: 0.10 },
       { nivel: 10, label: "Fase 2", bonusTxt: "+20% daño vs Escarabajo de Chispa", multDanoObjetivo: 0.20 },
-      { nivel: 20, label: "Fase 3", bonusTxt: "+35% daño vs Escarabajo de Chispa", multDanoObjetivo: 0.35 }
+      { nivel: 20, label: "Fase 3", bonusTxt: "+35% daño vs Escarabajo de Chispa", multDanoObjetivo: 0.35 },
+      { nivel: 30, label: "Fase 4", bonusTxt: "+50% daño vs Escarabajo de Chispa", multDanoObjetivo: 0.50 },
+      { nivel: 40, label: "Fase 5", bonusTxt: "+65% daño vs Escarabajo de Chispa", multDanoObjetivo: 0.65 },
+      { nivel: 50, label: "Fase 6", bonusTxt: "+80% daño vs Escarabajo de Chispa", multDanoObjetivo: 0.80 },
+      { nivel: 60, label: "Fase 7", bonusTxt: "+90% daño vs Escarabajo de Chispa", multDanoObjetivo: 0.90 }
     ]
   },
   cazador_escorpion_voltio: {
@@ -88,7 +100,11 @@ export const MAESTRIAS_DEF = {
     fases: [
       { nivel: 5, label: "Fase 1", bonusTxt: "+10% daño vs Escorpión de Voltio", multDanoObjetivo: 0.10 },
       { nivel: 10, label: "Fase 2", bonusTxt: "+20% daño vs Escorpión de Voltio", multDanoObjetivo: 0.20 },
-      { nivel: 20, label: "Fase 3", bonusTxt: "+35% daño vs Escorpión de Voltio", multDanoObjetivo: 0.35 }
+      { nivel: 20, label: "Fase 3", bonusTxt: "+35% daño vs Escorpión de Voltio", multDanoObjetivo: 0.35 },
+      { nivel: 30, label: "Fase 4", bonusTxt: "+50% daño vs Escorpión de Voltio", multDanoObjetivo: 0.50 },
+      { nivel: 40, label: "Fase 5", bonusTxt: "+65% daño vs Escorpión de Voltio", multDanoObjetivo: 0.65 },
+      { nivel: 50, label: "Fase 6", bonusTxt: "+80% daño vs Escorpión de Voltio", multDanoObjetivo: 0.80 },
+      { nivel: 60, label: "Fase 7", bonusTxt: "+90% daño vs Escorpión de Voltio", multDanoObjetivo: 0.90 }
     ]
   },
   cazador_murcielago_peludo: {
@@ -111,7 +127,11 @@ export const MAESTRIAS_DEF = {
     fases: [
       { nivel: 5, label: "Fase 1", bonusTxt: "+10% daño vs Murciélago Peludo", multDanoObjetivo: 0.10 },
       { nivel: 10, label: "Fase 2", bonusTxt: "+20% daño vs Murciélago Peludo", multDanoObjetivo: 0.20 },
-      { nivel: 20, label: "Fase 3", bonusTxt: "+35% daño vs Murciélago Peludo", multDanoObjetivo: 0.35 }
+      { nivel: 20, label: "Fase 3", bonusTxt: "+35% daño vs Murciélago Peludo", multDanoObjetivo: 0.35 },
+      { nivel: 30, label: "Fase 4", bonusTxt: "+50% daño vs Murciélago Peludo", multDanoObjetivo: 0.50 },
+      { nivel: 40, label: "Fase 5", bonusTxt: "+65% daño vs Murciélago Peludo", multDanoObjetivo: 0.65 },
+      { nivel: 50, label: "Fase 6", bonusTxt: "+80% daño vs Murciélago Peludo", multDanoObjetivo: 0.80 },
+      { nivel: 60, label: "Fase 7", bonusTxt: "+90% daño vs Murciélago Peludo", multDanoObjetivo: 0.90 }
     ]
   },
   forjador: {
