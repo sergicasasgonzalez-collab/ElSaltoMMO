@@ -71,7 +71,7 @@ export function asegurarEstructuraTiempoYBanca() {
     if (!Array.isArray(state.yo.banca.historial)) state.yo.banca.historial = [];
   }
 
-  restaurarRespaldoLocalBanca();
+  if (!state.yo.banca.historial.length && state.yo.banca.saldo === 0) restaurarRespaldoLocalBanca();
   return { reloj: state.yo.relojMundo, banca: state.yo.banca };
 }
 

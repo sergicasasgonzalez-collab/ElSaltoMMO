@@ -552,6 +552,17 @@ export function construirPayloadPartida() {
       : { contadores: {}, imagenes: {}, desbloqueadas: {} },
     zonasExploradas: Array.isArray(yo.zonasExploradas) ? yo.zonasExploradas.slice() : [],
     mapaNivel3Desbloqueado: Boolean(yo.mapaNivel3Desbloqueado),
+    banca: yo.banca && typeof yo.banca === "object" ? JSON.parse(JSON.stringify(yo.banca)) : {
+      saldo: 0,
+      ultimoDiaInteres: 1,
+      totalInteresesGanados: 0,
+      historial: []
+    },
+    relojMundo: yo.relojMundo && typeof yo.relojMundo === "object" ? JSON.parse(JSON.stringify(yo.relojMundo)) : {
+      dia: 1,
+      minutoDelDia: 360,
+      ultimoTimestamp: Date.now()
+    },
     historialCronica: cronica,
     actualizadoEn: ahoraIso,
     actualizadoTs: Date.now()
@@ -590,6 +601,12 @@ export function aplicarPayloadPartida(guardada, nombreFallback, estiloFallback) 
     : { contadores: {}, imagenes: {}, desbloqueadas: {} };
   yo.zonasExploradas = Array.isArray(guardada.zonasExploradas) ? guardada.zonasExploradas.slice() : [];
   yo.mapaNivel3Desbloqueado = Boolean(guardada.mapaNivel3Desbloqueado);
+  if (guardada.banca && typeof guardada.banca === "object") {
+    yo.banca = JSON.parse(JSON.stringify(guardada.banca));
+  }
+  if (guardada.relojMundo && typeof guardada.relojMundo === "object") {
+    yo.relojMundo = JSON.parse(JSON.stringify(guardada.relojMundo));
+  }
   normalizarFichaJugador();
   if (typeof window !== "undefined" && typeof window.normalizarMaestriasJugador === "function") {
     try { window.normalizarMaestriasJugador(yo); } catch (_) {}
