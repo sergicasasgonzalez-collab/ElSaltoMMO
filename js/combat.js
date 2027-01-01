@@ -977,8 +977,16 @@ export function pintarVentanaCombate() {
   if (tipEl) tipEl.textContent = amenaza.consejo;
   if (boxEl) boxEl.style.borderColor = amenaza.border;
   if (btnHuir) {
-    btnHuir.style.borderColor = amenaza.nivel === "huir" ? "#ef4444" : "";
-    btnHuir.style.boxShadow = amenaza.nivel === "huir" ? "0 0 0 1px #ef4444" : "";
+    const yoAgiUi = obtenerAgilidadEfectivaJugador();
+    const enAgiUi = Math.max(1, Number(en.agilidad ?? en.agiBase) || 10);
+    const huidaBloqueadaPorAgi = enAgiUi > yoAgiUi;
+    btnHuir.disabled = huidaBloqueadaPorAgi;
+    btnHuir.title = huidaBloqueadaPorAgi
+      ? ("No puedes huir: " + en.nombre + " tiene más AGI (" + enAgiUi + " > " + yoAgiUi + ")")
+      : "Intentar huir del combate";
+    btnHuir.style.opacity = huidaBloqueadaPorAgi ? "0.5" : "";
+    btnHuir.style.borderColor = (huidaBloqueadaPorAgi || amenaza.nivel === "huir") ? "#ef4444" : "";
+    btnHuir.style.boxShadow = (huidaBloqueadaPorAgi || amenaza.nivel === "huir") ? "0 0 0 1px #ef4444" : "";
   }
   aplicarFrameCombateEnDom(en);
   aplicarRetratoJugadorEnDom();
@@ -1304,9 +1312,18 @@ export function combateIntentarHuir() {
       turnoEnemigoCombate();
       return;
     }
-    const agil = (state.yo.atributos && state.yo.atributos.agilidad) ? state.yo.atributos.agilidad : 1;
-    const sue = (state.yo.atributos && state.yo.atributos.suerte) ? state.yo.atributos.suerte : 1;
     const en = state.estadoCombate.enemigo;
+    const yoAgi = obtenerAgilidadEfectivaJugador();
+    const enAgi = Math.max(1, Number(en.agilidad ?? en.agiBase) || 10);
+    if (enAgi > yoAgi) {
+      escribirLogCombate(
+        "<strong>" + en.nombre + "</strong> es más rápido que tú (AGI " + enAgi + " vs " + yoAgi + "): <strong>no puedes huir</strong>."
+      );
+      turnoEnemigoCombate();
+      return;
+    }
+    const agil = yoAgi;
+    const sue = (state.yo.atributos && state.yo.atributos.suerte) ? state.yo.atributos.suerte : 1;
     const factorFuerzaEnemigo = Math.max(0, (en.ataque - 12) * 0.015);
     const probHuir = Math.max(0.20, Math.min(0.88, 0.58 + ((agil - 1) * 0.005) + ((sue - 1) * 0.002) - factorFuerzaEnemigo));
     if (Math.random() < probHuir) {
