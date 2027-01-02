@@ -108,9 +108,17 @@ function aplicarCambioZonaMotor(zonaDestino, x, y, metaCapa = null) {
   if (typeof y === "number") yo.y = y;
 
   
-export function esEntradaDungeon(zonaId, x, y) {
+export function esEntradaDungeon(zonaId, x, y, tipoCasilla = "") {
   const z = String(zonaId || "").trim().toLowerCase();
-  return z === "bosque_espeso" && Number(x) === 10 && Number(y) === 10;
+  const t = String(tipoCasilla || "").trim().toLowerCase();
+  if (t === "entrada_cueva" || t === "cueva" || t === "boca_cueva") return true;
+  if (z === "bosque_espeso" && Number(x) === 10 && Number(y) === 10) return true;
+  if (typeof window !== "undefined" && window.edicionesMapa && typeof window.edicionesMapa === "object") {
+    const ed = window.edicionesMapa[`${z}:${Number(x)},${Number(y)}`] || window.edicionesMapa[`${Number(x)},${Number(y)}`];
+    const tipoEd = String(ed?.tipo || ed?.terreno || ed?.brocha || "").trim().toLowerCase();
+    if (tipoEd === "entrada_cueva" || tipoEd === "cueva" || tipoEd === "boca_cueva") return true;
+  }
+  return false;
 }
 
 if (typeof window !== "undefined") {

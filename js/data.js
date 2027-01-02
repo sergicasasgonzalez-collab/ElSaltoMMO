@@ -350,11 +350,24 @@ export const IMAGENES_GENERICAS = {
   casa: "",
   muro: "",
   portal: "",
+  entrada_cueva: "",
   bosque: "",
   piedra: "",
   duna: "",
   hierba: "",
   rio: ""
+};
+
+export const BROCHAS_TERRENO_20X20 = {
+  entrada_cueva: {
+    id: "entrada_cueva",
+    label: "Entrada a cueva",
+    terreno: "stone",
+    bloqueaPaso: false,
+    destinoDungeon: "subsuelo_1",
+    fallbackVisual: "portal",
+    imagenDefecto: "img/entrada_cueva.jpg"
+  }
 };
 
 export const IMAGENES_PUNTUALES_BASE = {
