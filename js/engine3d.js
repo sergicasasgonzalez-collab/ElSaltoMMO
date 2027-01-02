@@ -921,7 +921,8 @@ function actualizarVistaInterior(z, yo, tActual, arte) {
   const btnSalir = document.getElementById("btnSalirInterior");
   const info = resolverCasilla(yo.zona, yo.x, yo.y);
 
-  const mostrar = Boolean(state.enInteriorCasa && (info.esInteriorizable || esCasillaInterior(yo.zona, yo.x, yo.y, tActual)));
+  const cuevaActiva = Boolean(window.InterioresManager?.estaDentro?.() && (info.esCueva || esCasillaInterior(yo.zona, yo.x, yo.y, tActual)));
+  const mostrar = Boolean((state.enInteriorCasa || cuevaActiva) && (info.esInteriorizable || esCasillaInterior(yo.zona, yo.x, yo.y, tActual)));
   if (btnSalir) btnSalir.classList.toggle("hidden", !mostrar);
 
   if (!mostrar) {

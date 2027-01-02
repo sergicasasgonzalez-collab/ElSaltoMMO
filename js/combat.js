@@ -367,8 +367,9 @@ export function resolverCasilla(zId, x, y) {
     (punt && (punt.interiorSrc || punt.imagenInterior || punt.interior)) ||
     "";
   const esMercado = esCasillaMercado(zId, nx, ny);
-  const entrable = esCasaEntrable(zId, nx, ny);
-  const esInteriorizable = (t === "cantina" && entrable) || Boolean(interiorSrc) || esMercado;
+  const esCueva = esCasillaCueva(zId, nx, ny);
+  const entrable = esCasaEntrable(zId, nx, ny) || esCueva;
+  const esInteriorizable = (t === "cantina" && entrable) || Boolean(interiorSrc) || esMercado || esCueva;
   return {
     zona: zId,
     x: nx,
@@ -376,11 +377,12 @@ export function resolverCasilla(zId, x, y) {
     coordKey,
     tipo: t,
     puerta,
-    titulo,
+    titulo: titulo || (esCueva ? "Entrada de Cueva" : ""),
     fachadaSrc,
     interiorSrc,
     entrable,
     esMercado,
+    esCueva,
     esInteriorizable
   };
 }
@@ -398,6 +400,7 @@ export function esCasillaInterior(zId, x, y, tipoConcreto) {
     return true;
   }
   if (punt && punt.interiorSrc) return true;
+  if (esCasillaCueva(zId, x, y)) return true;
   return false;
 }
 
@@ -441,6 +444,25 @@ export function esCasillaTablonExacta(zId, x, y) {
     esTablonDeGremioEnInterior(zId, nx, ny, Boolean(state.enInteriorCasa)) ||
     esTablonMurallaPoblado(zId, nx, ny)
   );
+}
+
+
+export function esCasillaCueva(zId, x, y) {
+  const nx = Number(x);
+  const ny = Number(y);
+  const pId = normalizarIdPieza(zId);
+  const ed = obtenerEdicionCasilla(zId, nx, ny);
+  const punt = obtenerPuntualCasilla(zId, nx, ny);
+  const tipoEd = String((ed && (ed.tipo || ed.terreno || ed.brocha)) || "").trim().toLowerCase();
+  if (tipoEd === "entrada_cueva" || tipoEd === "cueva" || tipoEd === "boca_cueva") return true;
+  if (pId === "bosque_espeso" && nx === 10 && ny === 10) return true;
+  if (typeof window !== "undefined" && typeof window.esEntradaDungeon === "function") {
+    try {
+      if (window.esEntradaDungeon(zId, nx, ny, tipoEd)) return true;
+    } catch (_) {}
+  }
+  const tit = String((ed && ed.titulo) || (punt && punt.titulo) || "").toLowerCase();
+  return tit.includes("entrada de cueva") || tit.includes("boca de cueva");
 }
 
 export function esCasillaMercado(zId, x, y) {
@@ -1650,6 +1672,20 @@ export function accionCasilla() {
   const t = info.tipo;
   if (t === "portal") {
     atravesarPortalActual(true);
+    return;
+  }
+  if (info.esCueva || esCasillaCueva(yo.zona, yo.x, yo.y)) {
+    state.enInteriorCasa = true;
+    if (typeof window.entrarInteriorCasa === "function") {
+      window.entrarInteriorCasa();
+    } else if (typeof window.InterioresManager?.entrar === "function") {
+      window.InterioresManager.entrar();
+    }
+    if (typeof window.pintarTodo === "function") window.pintarTodo();
+    if (typeof window.logMensaje === "function") {
+      window.logMensaje("Cueva", "Te asomas a la boca de la cueva: el aire es frío y oscuro. Pulsa <strong>Entrar a la cueva</strong> para bajar.");
+    }
+    guardarPartida();
     return;
   }
   const maxHp = calcularVidaMaxima();

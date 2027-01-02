@@ -11,7 +11,10 @@
     "posada",
     "taberna",
     "tienda",
-    "interior"
+    "interior",
+    "entrada_cueva",
+    "cueva",
+    "boca_cueva"
   ]);
 
   // Rutas por defecto de interior si una casilla interiorizable no tiene ruta explícita
@@ -22,7 +25,10 @@
     casa: "img/casa_interior.jpg",
     posada: "img/cantina_interior.jpg",
     taberna: "img/cantina_interior.jpg",
-    interior: "img/cantina_interior.jpg"
+    interior: "img/cantina_interior.jpg",
+    entrada_cueva: "img/cueva_entrada.jpg",
+    cueva: "img/cueva_entrada.jpg",
+    boca_cueva: "img/cueva_entrada.jpg"
   };
 
   let ultimaCoord = "";
@@ -130,6 +136,37 @@
     return false;
   }
 
+  function esCuevaEnCasilla(zona, x, y) {
+    const z = String(zona || "").trim().toLowerCase();
+    const nx = Number(x);
+    const ny = Number(y);
+    const ed = getEdicion(zona, nx, ny);
+    const punt = getPuntual(zona, nx, ny);
+    const tipoEd = String((ed && (ed.tipo || ed.terreno || ed.brocha)) || "").trim().toLowerCase();
+    if (tipoEd === "entrada_cueva" || tipoEd === "cueva" || tipoEd === "boca_cueva") return true;
+    if (z === "bosque_espeso" && nx === 10 && ny === 10) return true;
+    if (typeof window.esEntradaDungeon === "function") {
+      try {
+        if (window.esEntradaDungeon(zona, nx, ny, tipoEd)) return true;
+      } catch (_) {}
+    }
+    const tit = String((ed && ed.titulo) || (punt && punt.titulo) || "").toLowerCase();
+    return tit.includes("entrada de cueva") || tit.includes("boca de cueva");
+  }
+
+  function entrarCuevaDesdeInterior() {
+    salidaManualCoord = "";
+    setEnInterior(false);
+    cerrarMercadoSiAbierto();
+    if (typeof window.entrarDungeon === "function") {
+      try {
+        window.entrarDungeon("subsuelo_1");
+        return true;
+      } catch (_) {}
+    }
+    return false;
+  }
+
   function esEdificioInteriorizable(zona, x, y) {
     const ed = getEdicion(zona, x, y);
     const punt = getPuntual(zona, x, y);
@@ -137,6 +174,7 @@
     const tipoEd = String((ed && ed.tipo) || "").toLowerCase();
     const titulo = String((ed && ed.titulo) || (punt && punt.titulo) || "").toLowerCase();
 
+    if (esCuevaEnCasilla(zona, x, y)) return true;
     if (TIPOS_INTERIOR.has(tipo) || TIPOS_INTERIOR.has(tipoEd)) return true;
     if (esMercadoEnCasilla(zona, x, y)) return true;
     if (ed && (ed.interiorSrc || ed.imagenInterior || ed.interior || ed.esInterior || ed.entrable)) return true;
@@ -157,6 +195,7 @@
     const normalizada = normalizarRutaRelativa(raw);
     if (normalizada) return normalizada;
 
+    if (esCuevaEnCasilla(zona, x, y)) return INTERIORES_POR_DEFECTO.entrada_cueva;
     if (esMercadoEnCasilla(zona, x, y)) return INTERIORES_POR_DEFECTO.mercado;
     const tipo = String(getTipoActual(zona, x, y) || (ed && ed.tipo) || "").toLowerCase();
     if (INTERIORES_POR_DEFECTO[tipo]) return INTERIORES_POR_DEFECTO[tipo];
@@ -264,6 +303,7 @@
     const esMercado = Boolean(opts && opts.esMercado);
     const esGremio = Boolean(opts && opts.esGremio);
     const esCantina = Boolean(opts && opts.esCantina);
+    const esCueva = Boolean(opts && opts.esCueva);
 
     let wrap = document.getElementById("interioresOverlayControls");
     if (!wrap) {
@@ -354,6 +394,30 @@
     }
     btnCantina.style.display = esCantina ? "inline-flex" : "none";
 
+    let btnCueva = document.getElementById("interioresOverlayCuevaBtn");
+    if (!btnCueva) {
+      btnCueva = document.createElement("button");
+      btnCueva.id = "interioresOverlayCuevaBtn";
+      btnCueva.type = "button";
+      btnCueva.textContent = "Entrar a la cueva";
+      btnCueva.style.cssText = [
+        "padding:6px 12px",
+        "border-radius:8px",
+        "border:1px solid #ef4444",
+        "background:rgba(69,10,10,0.92)",
+        "color:#fecaca",
+        "font-weight:700",
+        "font-size:12px",
+        "cursor:pointer"
+      ].join(";");
+      btnCueva.addEventListener("click", (e) => {
+        e.stopPropagation();
+        entrarCuevaDesdeInterior();
+      });
+      wrap.appendChild(btnCueva);
+    }
+    btnCueva.style.display = esCueva ? "inline-flex" : "none";
+
     let btnSalir = document.getElementById("interioresOverlaySalirBtn");
     if (!btnSalir) {
       btnSalir = document.createElement("button");
@@ -403,9 +467,10 @@
       const btnAccion = document.getElementById("btnAccionN1");
 
       const puedeEntrar = esEdificioInteriorizable(yo.zona, yo.x, yo.y);
-      const esMercado = esMercadoEnCasilla(yo.zona, yo.x, yo.y);
-      const esGremio = esGremioEnCasilla(yo.zona, yo.x, yo.y);
-      const esCantina = esCantinaEnCasilla(yo.zona, yo.x, yo.y);
+      const esCueva = esCuevaEnCasilla(yo.zona, yo.x, yo.y);
+      const esMercado = !esCueva && esMercadoEnCasilla(yo.zona, yo.x, yo.y);
+      const esGremio = !esCueva && esGremioEnCasilla(yo.zona, yo.x, yo.y);
+      const esCantina = !esCueva && esCantinaEnCasilla(yo.zona, yo.x, yo.y);
       const src = puedeEntrar ? resolverImagenInterior(yo.zona, yo.x, yo.y) : "";
 
       const bloqueadoPorSalidaManual = salidaManualCoord === coordKey;
@@ -423,7 +488,9 @@
       if (btnSalir) btnSalir.classList.toggle("hidden", !activo);
       if (btnAccion && puedeEntrar && !hayCombateActivo()) {
         if (!activo) {
-          btnAccion.textContent = esMercado ? "Entrar al Mercado" : (esGremio ? "Entrar al Gremio" : "Entrar al interior");
+          btnAccion.textContent = esCueva ? "Ver entrada de cueva" : (esMercado ? "Entrar al Mercado" : (esGremio ? "Entrar al Gremio" : "Entrar al interior"));
+        } else if (esCueva) {
+          btnAccion.textContent = "Entrar a la cueva";
         } else if (esMercado) {
           btnAccion.textContent = "Abrir mostrador";
         } else if (esGremio) {
@@ -444,7 +511,7 @@
         return;
       }
 
-      asegurarControlesOverlay(box, { esMercado, esGremio, esCantina });
+      asegurarControlesOverlay(box, { esMercado, esGremio, esCantina, esCueva });
       if (fallback) fallback.classList.add("hidden");
       if (canvas) canvas.style.visibility = "hidden";
 
@@ -453,7 +520,7 @@
       const nombreEdificio =
         (ed && ed.titulo) ||
         (punt && punt.titulo) ||
-        (esMercado ? "Mercado de Villa Robledal" : "Edificio");
+        (esCueva ? "Entrada de Cueva · Nivel Difícil" : (esMercado ? "Mercado de Villa Robledal" : "Edificio"));
 
       if (box) {
         box.classList.remove("hidden");
@@ -476,7 +543,9 @@
 
       if (tit) tit.textContent = `Interior · ${nombreEdificio}`;
       if (sub) {
-        if (esMercado) {
+        if (esCueva) {
+          sub.textContent = `${yo.zona} (${yo.x}, ${yo.y}) — Zona oscura y peligrosa. Pulsa «Entrar a la cueva» para bajar o «Salir al exterior».`;
+        } else if (esMercado) {
           sub.textContent = `${yo.zona} (${yo.x}, ${yo.y}) — Interior activo: pulsa «Abrir Mercado» o «Salir al exterior»`;
         } else if (esGremio) {
           sub.textContent = `${yo.zona} (${yo.x}, ${yo.y}) — Interior activo: pulsa «Abrir Gremio» o «Salir al exterior»`;
@@ -563,6 +632,12 @@
         return;
       }
 
+      if (esCuevaEnCasilla(yo.zona, yo.x, yo.y)) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        entrarCuevaDesdeInterior();
+        return;
+      }
       if (esMercadoEnCasilla(yo.zona, yo.x, yo.y)) {
         ev.preventDefault();
         ev.stopImmediatePropagation();
