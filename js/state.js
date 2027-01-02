@@ -73,6 +73,10 @@ export const state = {
   esMasterActivo: false,
   pintarAlClicActivo: false,
   estadoCombate: null,
+  dungeons: {
+    capaActiva: null,
+    instancias: {}
+  },
   EDICIONES_MAPA: {},
   IMAGENES_PUNTUALES: { ...IMAGENES_PUNTUALES_BASE },
   ENEMIGOS_POR_ZONA: JSON.parse(JSON.stringify(ENEMIGOS_POR_ZONA_BASE)),
@@ -302,6 +306,13 @@ export function normalizarFichaJugador() {
   const maxHp = calcularVidaMaxima();
   if (typeof yo.hp !== "number" || isNaN(yo.hp)) yo.hp = maxHp;
   if (yo.hp > maxHp) yo.hp = maxHp;
+  if (!state.dungeons || typeof state.dungeons !== "object") {
+    state.dungeons = { capaActiva: null, instancias: {} };
+  } else {
+    if (!state.dungeons.instancias || typeof state.dungeons.instancias !== "object") {
+      state.dungeons.instancias = {};
+    }
+  }
   if (typeof sincronizarCriaturasEnEstado === "function") {
     try { sincronizarCriaturasEnEstado(); } catch (_) {}
   } else if (typeof window !== "undefined" && typeof window.sincronizarCriaturasEnEstado === "function") {
@@ -317,7 +328,8 @@ export function xpNecesariaParaNivel(nivelActual) {
 export function calcularXpEnemigo(zId) {
   const pId = typeof normalizarIdPieza === "function" ? normalizarIdPieza(zId) : String(zId || "");
   const nv = Math.max(1, Math.min(NIVEL_MAX, state.yo.nivel || 1));
-  const baseZona = pId === "dunas" ? 45 : 30;
+  const esSubsuelo = pId === "subsuelo" || pId.startsWith("subsuelo_") || pId.includes("dungeon");
+  const baseZona = esSubsuelo ? 65 : (pId === "dunas" ? 45 : 30);
   const escalaNivel = Math.floor(nv * 8);
   const bonusSab = Math.floor(((state.yo.atributos && state.yo.atributos.sabiduria) || 1) * 0.25);
   return baseZona + escalaNivel + bonusSab;

@@ -63,6 +63,14 @@ export const ZONAS_BASE = {
     segura: false,
     terrenoBase: "sand",
     accionTxt: "Buscar ruinas en las Dunas (-HP / +Oro)"
+  },
+  subsuelo: {
+    nombre: "Subsuelo · Mazmorras",
+    continente: "Abisal",
+    region: "subsuelo",
+    segura: false,
+    terrenoBase: "stone",
+    accionTxt: "Explorar galerías subterráneas (-HP / +Botín)"
   }
 };
 
@@ -110,7 +118,8 @@ export const PIEZAS_20X20 = {
     macro: { x: 3, y: 2 },
     spawn: [10, 1],
     portal: [10, 0],
-    portalNorte: [10, 0]
+    portalNorte: [10, 0],
+    entradaDungeon: [10, 10]
   },
   dunas: {
     zona: "dunas",
@@ -118,6 +127,25 @@ export const PIEZAS_20X20 = {
     macro: { x: 1, y: 0 },
     spawn: [11, 18],
     portal: [11, 19]
+  },
+  subsuelo_1: {
+    zona: "subsuelo",
+    nombre: "Subsuelo Nv. 1 · Galerías Húmedas",
+    macro: { x: 2, y: 0 },
+    spawn: [10, 18],
+    portal: [10, 19],
+    salida: [10, 19],
+    escaleraBajada: [10, 1],
+    heredaEnemigosDe: "subsuelo"
+  },
+  subsuelo_2: {
+    zona: "subsuelo",
+    nombre: "Subsuelo Nv. 2 · Fosa Profunda",
+    macro: { x: 3, y: 0 },
+    spawn: [10, 18],
+    portal: [10, 1],
+    salida: [10, 1],
+    heredaEnemigosDe: "subsuelo"
   }
 };
 
@@ -185,7 +213,10 @@ export const CATALOGO_OBJETOS = {
   "Grebas de nómada": { slot: "pantalones", desc: "Refuerzo de dunas · +2 oro al explorar y +2 Res. Eléctrico", resistencias: { electrico: 2 }, precioVenta: 28 },
   "Botas de paso firme": { slot: "botas", desc: "Suela gruesa · -2 daño en zonas hostiles y +5 HP al descansar", precioVenta: 24 },
   "Escudo redondo de latón": { slot: "mano_izquierda", desc: "Defensa de guardia · -2 daño en zonas hostiles y +2 Res. Agua", resistencias: { agua: 2 }, precioVenta: 26 },
-  "Poción de hierbas de cantina": { slot: "mano_izquierda", desc: "Consumible curativo en combate (+24 HP / +8 PM)", precioVenta: 6 }
+  "Poción de hierbas de cantina": { slot: "mano_izquierda", desc: "Consumible curativo en combate (+24 HP / +8 PM)", precioVenta: 6 },
+  "Poción Mayor": { slot: "mano_izquierda", desc: "Consumible de subsuelo (+60 HP / +20 PM)", precioVenta: 18 },
+  "Lingote de Hierro": { slot: "mano_derecha", desc: "Material de forja y subsuelo", precioVenta: 15 },
+  "Reliquia Subterránea": { slot: "collar", desc: "Tesoros del abismo · +2 oro al explorar y +2 Res. Oscura", precioVenta: 45 }
 };
 
 export const TIENDA_STOCK = [
@@ -253,6 +284,49 @@ export const ENEMIGOS_POR_ZONA_BASE = {
       dropsPosibles: ["Aguijón de ámbar cargado", "Cinturón de cuero curtido", "Brijula de espejo del desierto"],
       svgArte: '<svg viewBox="0 0 48 48" width="40" height="40" xmlns="http://www.w3.org/2000/svg"><rect width="48" height="48" rx="6" fill="#131c2e"/><ellipse cx="24" cy="27" rx="13" ry="10" fill="#0284c7" stroke="#fde047" stroke-width="2"/><polygon points="25,18 20,27 25,27 22,35 30,25 25,25" fill="#fef08a"/><path d="M15 18l-4-5M33 18l4-5M12 28l-5 1M36 28l5 1" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round"/></svg>'
     }
+  ],
+  subsuelo: [
+    {
+      id: "murcielago_peludo",
+      nombre: "Murciélago Peludo",
+      elemento: "viento",
+      rangoNivel: "Subsuelo (Nv. 3+)",
+      hpBase: 55,
+      ataqueBase: 19,
+      xpBase: 65,
+      oroBase: 22,
+      probBase: 0.62,
+      dropGarantizadoOProb: "Lingote de Hierro",
+      dropsPosibles: ["Lingote de Hierro", "Poción Mayor"]
+    },
+    {
+      id: "guardian_galerias",
+      nombre: "Guardián de las Galerías",
+      elemento: "fuego",
+      rangoNivel: "Boss Nv. 1",
+      esBoss: true,
+      hpBase: 260,
+      ataqueBase: 28,
+      xpBase: 140,
+      oroBase: 65,
+      probBase: 1.0,
+      dropGarantizadoOProb: "Lingote de Hierro",
+      dropsPosibles: ["Poción Mayor", "Lingote de Hierro"]
+    },
+    {
+      id: "senor_del_eco",
+      nombre: "Señor del Eco",
+      elemento: "electrico",
+      rangoNivel: "Boss Nv. 2",
+      esBoss: true,
+      hpBase: 420,
+      ataqueBase: 38,
+      xpBase: 220,
+      oroBase: 110,
+      probBase: 1.0,
+      dropGarantizadoOProb: "Reliquia Subterránea",
+      dropsPosibles: ["Reliquia Subterránea", "Poción Mayor"]
+    }
   ]
 };
 
@@ -297,5 +371,9 @@ export const IMAGENES_PUNTUALES_BASE = {
   "claro_del_este:0,10": { titulo: "Sendero Oeste hacia Bosque Susurrante", src: "" },
   "claro_del_este:10,19": { titulo: "Senda Sur hacia Bosque espeso", src: "" },
   "bosque_espeso:10,0": { titulo: "Senda Norte hacia Claro del Este", src: "" },
-  "dunas:11,19": { titulo: "Portal Sur hacia Villa Robledal", src: "" }
+  "dunas:11,19": { titulo: "Portal Sur hacia Villa Robledal", src: "" },
+  "bosque_espeso:10,10": { titulo: "Entrada a la Cueva · Subsuelo", src: "" },
+  "subsuelo_1:10,19": { titulo: "Salida a Bosque espeso", src: "" },
+  "subsuelo_1:10,1": { titulo: "Escalera hacia Subsuelo Nv. 2", src: "" },
+  "subsuelo_2:10,1": { titulo: "Escalera de regreso a Subsuelo Nv. 1", src: "" }
 };
