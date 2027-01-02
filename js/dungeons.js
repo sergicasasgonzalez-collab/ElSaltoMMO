@@ -31,7 +31,7 @@ export const CAPAS_DUNGEON = {
       oro: 90,
       xp: 45,
       items: ["Poción Mayor", "Lingote de Hierro"],
-      cooldownMs: 1000 * 60 * 60 * 24 // 24h
+      cooldownMs: 1000 * 60 * 60 * 24
     }
   },
   subsuelo_2: {
@@ -45,7 +45,7 @@ export const CAPAS_DUNGEON = {
     niebla: 0.55,
     esNocturna: true,
     entrada: { x: 10, y: 18 },
-    salida: { x: 10, y: 1 },
+    salida: { x: 10, y: 19 },
     escaleraBajada: null,
     boss: {
       id: "boss_senor_del_eco",
@@ -78,6 +78,26 @@ function asegurarEstadoDungeons() {
   return state.dungeons;
 }
 
+export function registrarCapasDungeonEnZonas() {
+  if (typeof window === "undefined") return;
+  const zonas = window.ZONAS;
+  if (!zonas || typeof zonas !== "object") return;
+  Object.values(CAPAS_DUNGEON).forEach((cfg) => {
+    if (!zonas[cfg.id]) {
+      zonas[cfg.id] = {
+        id: cfg.id,
+        nombre: cfg.nombre,
+        continente: "Subsuelo",
+        zonaBase: "subsuelo",
+        segura: false,
+        spawn: [cfg.entrada.x, cfg.entrada.y],
+        portal: [cfg.salida.x, cfg.salida.y],
+        descripcion: `${cfg.nombre}. Salida en (${cfg.salida.x}, ${cfg.salida.y}).`
+      };
+    }
+  });
+}
+
 export function obtenerInstanciaCapa(capaId) {
   const d = asegurarEstadoDungeons();
   if (!d.instancias[capaId]) {
@@ -100,31 +120,43 @@ export function obtenerConfigCapa(capaId = "subsuelo_1") {
   return CAPAS_DUNGEON[id] || CAPAS_DUNGEON.subsuelo_1;
 }
 
-function aplicarCambioZonaMotor(zonaDestino, x, y, metaCapa = null) {
-  const yo = state.yo;
-  if (!yo) return;
-  yo.zona = zonaDestino;
-  if (typeof x === "number") yo.x = x;
-  if (typeof y === "number") yo.y = y;
-
-  
 export function esEntradaDungeon(zonaId, x, y, tipoCasilla = "") {
   const z = String(zonaId || "").trim().toLowerCase();
   const t = String(tipoCasilla || "").trim().toLowerCase();
   if (t === "entrada_cueva" || t === "cueva" || t === "boca_cueva") return true;
   if (z === "bosque_espeso" && Number(x) === 10 && Number(y) === 10) return true;
   if (typeof window !== "undefined" && window.edicionesMapa && typeof window.edicionesMapa === "object") {
-    const ed = window.edicionesMapa[`${z}:${Number(x)},${Number(y)}`] || window.edicionesMapa[`${Number(x)},${Number(y)}`];
+    const ed =
+      window.edicionesMapa[`${z}:${Number(x)},${Number(y)}`] ||
+      window.edicionesMapa[`${Number(x)},${Number(y)}`];
     const tipoEd = String(ed?.tipo || ed?.terreno || ed?.brocha || "").trim().toLowerCase();
     if (tipoEd === "entrada_cueva" || tipoEd === "cueva" || tipoEd === "boca_cueva") return true;
   }
   return false;
 }
 
-if (typeof window !== "undefined") {
+function aplicarCambioZonaMotor(zonaDestino, x, y, metaCapa = null) {
+  const yo = state.yo;
+  if (!yo) return;
+  registrarCapasDungeonEnZonas();
+  state.enInteriorCasa = false;
+  yo.zona = zonaDestino;
+  if (typeof x === "number") yo.x = x;
+  if (typeof y === "number") yo.y = y;
+
+  if (typeof window !== "undefined") {
     window.__dungeonMetaActiva = metaCapa;
     if (typeof window.cambiarZona === "function") {
-      try { window.cambiarZona(zonaDestino, x, y); return; } catch (_) {}
+      try {
+        window.cambiarZona(zonaDestino);
+        yo.zona = zonaDestino;
+        if (typeof x === "number") yo.x = x;
+        if (typeof y === "number") yo.y = y;
+        if (typeof window.mostrarNivel === "function") window.mostrarNivel(2);
+        if (typeof window.pintarTodo === "function") window.pintarTodo();
+        if (typeof window.guardarPartida === "function") window.guardarPartida();
+        return;
+      } catch (_) {}
     }
     if (typeof window.renderizarMapa === "function") {
       try { window.renderizarMapa(); } catch (_) {}
@@ -178,17 +210,37 @@ export function salirDungeon() {
 
   const destino = cfg.zonaPadre && CAPAS_DUNGEON[cfg.zonaPadre]
     ? cfg.zonaPadre
-    : (cfg.zonaPadre || "bosque");
+    : (cfg.zonaPadre || "bosque_espeso");
 
   const coords = destino === "bosque_espeso"
     ? { x: 10, y: 10 }
     : (CAPAS_DUNGEON[destino]?.entrada || { x: 10, y: 10 });
+
   aplicarCambioZonaMotor(destino, coords.x, coords.y, null);
 
   if (typeof window !== "undefined" && typeof window.logMensaje === "function") {
     window.logMensaje("Superficie", `Regresas desde el subsuelo a <strong>${destino}</strong>.`);
   }
   return { ok: true, destino };
+}
+
+export function sincronizarEstadoDungeonAlCargar() {
+  const yo = state.yo;
+  if (!yo || !esCapaDungeon(yo.zona)) return;
+  const cfg = obtenerConfigCapa(yo.zona);
+  const d = asegurarEstadoDungeons();
+  d.capaActiva = cfg.id;
+  registrarCapasDungeonEnZonas();
+  if (typeof window !== "undefined") {
+    window.__dungeonMetaActiva = {
+      esDungeon: true,
+      capaId: cfg.id,
+      profundidad: cfg.profundidad,
+      iluminacion: cfg.iluminacion,
+      niebla: cfg.niebla,
+      esNocturna: cfg.esNocturna
+    };
+  }
 }
 
 export function marcarBossDungeonDerrotado(capaId) {
@@ -256,13 +308,19 @@ export function resetearInstanciaDungeon(capaId) {
   return d.instancias[cfg.id];
 }
 
+registrarCapasDungeonEnZonas();
+
 if (typeof window !== "undefined") {
+  registrarCapasDungeonEnZonas();
   window.CAPAS_DUNGEON = CAPAS_DUNGEON;
+  window.registrarCapasDungeonEnZonas = registrarCapasDungeonEnZonas;
   window.esCapaDungeon = esCapaDungeon;
   window.esEntradaDungeon = esEntradaDungeon;
   window.entrarDungeon = entrarDungeon;
   window.bajarSiguienteCapaDungeon = bajarSiguienteCapaDungeon;
   window.salirDungeon = salirDungeon;
+  window.sincizarEstadoDungeonAlCargar = sincronizarEstadoDungeonAlCargar;
+  window.sincronizarEstadoDungeonAlCargar = sincronizarEstadoDungeonAlCargar;
   window.marcarBossDungeonDerrotado = marcarBossDungeonDerrotado;
   window.puedeReclamarCofreDungeon = puedeReclamarCofreDungeon;
   window.reclamarCofreDungeon = reclamarCofreDungeon;

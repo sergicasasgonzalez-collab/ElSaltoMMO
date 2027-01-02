@@ -23,6 +23,35 @@ let _authTokenCache = null;
 let _authAvisoMostrado = false;
 let _authPromesaEnCurso = null;
 
+function esZonaDungeonValida(zonaId) {
+  const id = String(zonaId || "").trim().toLowerCase();
+  if (!id) return false;
+  if (typeof window !== "undefined" && typeof window.registrarCapasDungeonEnZonas === "function") {
+    try { window.registrarCapasDungeonEnZonas(); } catch (_) {}
+  }
+  if (ZONAS[id]) return true;
+  if (typeof window !== "undefined" && window.ZONAS && window.ZONAS[id]) return true;
+  return id === "subsuelo" || id.startsWith("subsuelo_");
+}
+
+function clonarEstadoDungeonsSeguro(raw) {
+  const base = { capaActiva: null, instancias: {} };
+  if (!raw || typeof raw !== "object") return base;
+  base.capaActiva = raw.capaActiva ? String(raw.capaActiva) : null;
+  if (raw.instancias && typeof raw.instancias === "object") {
+    Object.keys(raw.instancias).forEach((k) => {
+      const inst = raw.instancias[k];
+      if (!inst || typeof inst !== "object") return;
+      base.instancias[k] = {
+        bossDerrotado: Boolean(inst.bossDerrotado),
+        cofreReclamadoEn: Math.max(0, Number(inst.cofreReclamadoEn) || 0),
+        visitas: Math.max(0, Number(inst.visitas) || 0)
+      };
+    });
+  }
+  return base;
+}
+
 function avisarAuthUnaVez(motivo) {
   if (_authAvisoMostrado) return;
   _authAvisoMostrado = true;
@@ -576,6 +605,10 @@ export function construirPayloadPartida() {
     ? state.mensajesCronicaLocal.slice(-100)
     : [];
   const ahoraIso = new Date().toISOString();
+  const dungeonsPayload = clonarEstadoDungeonsSeguro(state.dungeons);
+  if (!dungeonsPayload.capaActiva && esZonaDungeonValida(yo.zona) && String(yo.zona).startsWith("subsuelo_")) {
+    dungeonsPayload.capaActiva = String(yo.zona);
+  }
   return {
     nombre: yo.nombre,
     nombreNorm: normalizarNombreCuenta(yo.nombre),
@@ -606,6 +639,7 @@ export function construirPayloadPartida() {
       : { contadores: {}, imagenes: {}, desbloqueadas: {} },
     zonasExploradas: Array.isArray(yo.zonasExploradas) ? yo.zonasExploradas.slice() : [],
     mapaNivel3Desbloqueado: Boolean(yo.mapaNivel3Desbloqueado),
+    dungeons: dungeonsPayload,
     historialCronica: cronica,
     actualizadoEn: ahoraIso,
     actualizadoTs: Date.now()
@@ -617,7 +651,8 @@ export function aplicarPayloadPartida(guardada, nombreFallback, estiloFallback) 
   if (!yo || !guardada || typeof guardada !== "object") return;
   yo.nombre = guardada.nombre || nombreFallback;
   yo.estilo = guardada.estilo || estiloFallback;
-  yo.zona = ZONAS[guardada.zona] ? guardada.zona : "villa";
+  const zonaGuardada = String(guardada.zona || "").trim().toLowerCase();
+  yo.zona = esZonaDungeonValida(zonaGuardada) ? zonaGuardada : "villa";
   yo.x = typeof guardada.x === "number" ? guardada.x : 10;
   yo.y = typeof guardada.y === "number" ? guardada.y : 10;
   yo.hp = typeof guardada.hp === "number" ? guardada.hp : 100;
@@ -644,9 +679,18 @@ export function aplicarPayloadPartida(guardada, nombreFallback, estiloFallback) 
     : { contadores: {}, imagenes: {}, desbloqueadas: {} };
   yo.zonasExploradas = Array.isArray(guardada.zonasExploradas) ? guardada.zonasExploradas.slice() : [];
   yo.mapaNivel3Desbloqueado = Boolean(guardada.mapaNivel3Desbloqueado);
+  state.dungeons = clonarEstadoDungeonsSeguro(guardada.dungeons);
+  if (!state.dungeons.capaActiva && String(yo.zona).startsWith("subsuelo_")) {
+    state.dungeons.capaActiva = yo.zona;
+  }
   normalizarFichaJugador();
-  if (typeof window !== "undefined" && typeof window.normalizarMaestriasJugador === "function") {
-    try { window.normalizarMaestriasJugador(yo); } catch (_) {}
+  if (typeof window !== "undefined") {
+    if (typeof window.normalizarMaestriasJugador === "function") {
+      try { window.normalizarMaestriasJugador(yo); } catch (_) {}
+    }
+    if (typeof window.sincronizarEstadoDungeonAlCargar === "function") {
+      try { window.sincronizarEstadoDungeonAlCargar(); } catch (_) {}
+    }
   }
   state.mensajesCronicaLocal = Array.isArray(guardada.historialCronica) ? guardada.historialCronica.slice(-100) : [];
   if (typeof window.renderizarChat === "function") window.renderizarChat();

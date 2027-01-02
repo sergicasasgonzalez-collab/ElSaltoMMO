@@ -32,6 +32,36 @@ import {
   registrarVictoriaMaestria
 } from "./maestrias.js";
 
+function esZonaSubsuelo(zId) {
+  const id = String(normalizarIdPieza(zId) || "").trim().toLowerCase();
+  return id === "subsuelo" || id.startsWith("subsuelo_");
+}
+
+function obtenerZonaSegura(zId) {
+  const pId = normalizarIdPieza(zId);
+  if (ZONAS[pId]) return ZONAS[pId];
+  if (typeof window !== "undefined" && window.ZONAS && window.ZONAS[pId]) {
+    return window.ZONAS[pId];
+  }
+  return null;
+}
+
+function tipoCasillaSubsuelo(pId, x, y) {
+  if (x === 0 || x === 19 || y === 0 || y === 19) {
+    if (x === 10 && y === 19) return "portal";
+    return "wall";
+  }
+  if (pId === "subsuelo_1" && x === 10 && y === 1) return "portal";
+  if (x === 10 && y >= 1 && y <= 18) return "path";
+  if (y === 10 && x >= 4 && x <= 15) return "path";
+  if ((x === 5 || x === 15) && y >= 4 && y <= 15) return "path";
+  if ((x === 3 || x === 16) && (y === 6 || y === 13)) return "stone_iron";
+  if ((x === 7 || x === 12) && (y === 7 || y === 12)) return "stone_coal";
+  if ((x === 8 || x === 11) && (y === 3 || y === 16)) return "stone";
+  if (pId === "subsuelo_2" && ((x + y) % 5 === 0)) return "stone";
+  return "stone";
+}
+
 function obtenerEdicionCasilla(zId, x, y) {
   if (!state.EDICIONES_MAPA) return null;
   const pId = normalizarIdPieza(zId);
@@ -60,7 +90,10 @@ export function tipoCasilla(zId, x, y) {
     if (ed.tipo === "hierba") return "grass";
     if (ed.tipo === "rio" || ed.tipo === "agua") return "river";
   }
-  const z = ZONAS[pId];
+  if (esZonaSubsuelo(pId)) {
+    return tipoCasillaSubsuelo(pId, x, y);
+  }
+  const z = obtenerZonaSegura(pId);
   if (!z) return "grass";
   const zonaBase = z.zonaBase || pId;
   if (z.cantina && z.cantina[0] === x && z.cantina[1] === y) return "cantina";
@@ -159,7 +192,7 @@ export function puedeMoverDeA(zId, ox, oy, dx, dy) {
 }
 
 export function direccionSalidaPortal(zId, x, y) {
-  const z = ZONAS[normalizarIdPieza(zId)];
+  const z = obtenerZonaSegura(zId);
   if (y === 0 || (z && z.portalNorte && z.portalNorte[0] === x && z.portalNorte[1] === y && y <= 1)) return { dx: 0, dy: -1, borde: "norte" };
   if (y === 19 || (z && z.portalSur && z.portalSur[0] === x && z.portalSur[1] === y)) return { dx: 0, dy: 1, borde: "sur" };
   if (x === 19 || (z && z.portal && z.portal[0] === x && z.portal[1] === y && x >= 18)) return { dx: 1, dy: 0, borde: "este" };
@@ -179,7 +212,36 @@ export function rumboEntradaDesdePortal(zId, x, y, destinoZona) {
 
 export function obtenerDestinoPortalActual(zId, x, y) {
   const pId = normalizarIdPieza(zId);
-  const z = ZONAS[pId] || ZONAS.villa;
+  const z = obtenerZonaSegura(pId) || ZONAS.villa;
+
+  if (pId === "subsuelo_2") {
+    return {
+      destinoZona: "subsuelo_1",
+      destX: 10,
+      destY: 18,
+      etiqueta: "Escalera hacia Subsuelo Nv. 1",
+      mensajeLlegada: "Subes de vuelta a Subsuelo Nv. 1 · Galerías Húmedas (10, 18)."
+    };
+  }
+  if (pId === "subsuelo_1") {
+    if (x === 10 && y === 1 && typeof window !== "undefined" && window.CAPAS_DUNGEON?.subsuelo_2) {
+      return {
+        destinoZona: "subsuelo_2",
+        destX: 10,
+        destY: 18,
+        etiqueta: "Escalera hacia Subsuelo Nv. 2",
+        mensajeLlegada: "Desciendes a Subsuelo Nv. 2 · Fosa Profunda (10, 18)."
+      };
+    }
+    return {
+      destinoZona: normalizarIdPieza("bosque_espeso"),
+      destX: 10,
+      destY: 10,
+      etiqueta: "Salida hacia Bosque espeso",
+      mensajeLlegada: "Sales de la cueva y regresas a la entrada en Bosque espeso (10, 10)."
+    };
+  }
+
   if (pId === "villa") {
     if (z.portalNorte && x === z.portalNorte[0] && y === z.portalNorte[1]) {
       const pDunas = ZONAS.dunas.portal;
@@ -303,12 +365,20 @@ export function atravesarPortalActual(conTransicionSuave) {
   const t = tipoCasilla(yo.zona, yo.x, yo.y);
   if (t !== "portal") return false;
   const dest = obtenerDestinoPortalActual(yo.zona, yo.x, yo.y);
-  if (!ZONAS[dest.destinoZona]) return false;
+  if (!obtenerZonaSegura(dest.destinoZona) && !esZonaSubsuelo(dest.destinoZona)) return false;
 
   const ejecutarCruce = () => {
     yo.zona = normalizarIdPieza(dest.destinoZona);
     yo.x = dest.destX;
     yo.y = dest.destY;
+    if (esZonaSubsuelo(yo.zona) && typeof window !== "undefined") {
+      if (state.dungeons && typeof state.dungeons === "object") {
+        state.dungeons.capaActiva = yo.zona;
+      }
+      if (typeof window.sincronizarEstadoDungeonAlCargar === "function") {
+        try { window.sincronizarEstadoDungeonAlCargar(); } catch (_) {}
+      }
+    }
     const nuevoRumbo = rumboEntradaDesdePortal(yo.zona, yo.x, yo.y, dest.destinoZona);
     if (typeof window.establecerRumboCamara3D === "function") {
       window.establecerRumboCamara3D(nuevoRumbo);
@@ -417,7 +487,7 @@ export function esCasillaForja(zId, x, y) {
 export function esCasillaCantinaExacta(zId, x, y) {
   const nx = Number(x);
   const ny = Number(y);
-  const z = ZONAS[normalizarIdPieza(zId)];
+  const z = obtenerZonaSegura(zId);
   if (z && Array.isArray(z.cantina) && Number(z.cantina[0]) === nx && Number(z.cantina[1]) === ny) {
     return true;
   }
@@ -446,7 +516,6 @@ export function esCasillaTablonExacta(zId, x, y) {
   );
 }
 
-
 export function esCasillaCueva(zId, x, y) {
   const nx = Number(x);
   const ny = Number(y);
@@ -468,7 +537,7 @@ export function esCasillaCueva(zId, x, y) {
 export function esCasillaMercado(zId, x, y) {
   const nx = Number(x);
   const ny = Number(y);
-  const z = ZONAS[normalizarIdPieza(zId)];
+  const z = obtenerZonaSegura(zId);
   if (z && Array.isArray(z.mercado) && Number(z.mercado[0]) === nx && Number(z.mercado[1]) === ny) return true;
   const ed = obtenerEdicionCasilla(zId, nx, ny);
   const punt = obtenerPuntualCasilla(zId, nx, ny);
@@ -591,9 +660,10 @@ export function elegirEnemigoParaZona(zId) {
 }
 
 export function probabilidadEncuentroCasilla(zId, t) {
-  const z = ZONAS[normalizarIdPieza(zId)];
-  if (!z || z.segura) return 0;
-  let base = 0.20;
+  const z = obtenerZonaSegura(zId);
+  if (!z && !esZonaSubsuelo(zId)) return 0;
+  if (z && z.segura) return 0;
+  let base = esZonaSubsuelo(zId) ? 0.24 : 0.20;
   if (t === "tree" || t === "sand") base += 0.05;
   else if (t === "path") base -= 0.06;
   else if (t === "portal") base -= 0.08;
@@ -968,13 +1038,14 @@ export function abrirVentanaCombate(zId, t, probPct) {
   const yoAgi = obtenerAgilidadEfectivaJugador();
   const enAgi = Math.max(1, Number(enemigo.agilidad ?? enemigo.agiBase) || 10);
   const enemigoPrimero = enAgi >= yoAgi;
+  const zObj = obtenerZonaSegura(zId);
 
   escribirLogCombate(
     "<strong>¡Apareció un " + enemigo.nombre + "!</strong> (Elem: " + enemigo.elemento +
     ", PV: " + enemigo.maxHp + ", AGI: " + enAgi + " vs tu AGI: " + yoAgi + ")."
   );
   if (typeof window.logMensaje === "function") {
-    window.logMensaje("Alerta", "¡Un <strong>" + enemigo.nombre + "</strong> surge en " + (ZONAS[zId] ? ZONAS[zId].nombre : zId) + " (" + probPct + "% prob.)!");
+    window.logMensaje("Alerta", "¡Un <strong>" + enemigo.nombre + "</strong> surge en " + (zObj ? zObj.nombre : zId) + " (" + probPct + "% prob.)!");
   }
   pintarVentanaCombate();
   iniciarAnimacionCombate(enemigo);
@@ -1182,11 +1253,12 @@ export function finalizarVictoriaCombate() {
     window.mostrarAvisoSuceso("¡Subida de nivel! Ahora eres <strong>Nivel " + yo.nivel + "</strong> y tienes <strong>" + yo.puntosStat + "</strong> puntos de atributo libres.", false);
   }
 
+  const zObj = obtenerZonaSegura(zId);
   const datosResumen = {
     enemigoId: en.id || "",
     enemigoNombre: en.nombre,
     elemento: en.elemento,
-    zonaNombre: ZONAS[zId] ? ZONAS[zId].nombre : zId,
+    zonaNombre: zObj ? zObj.nombre : zId,
     critico,
     xpGanada,
     oroGanado,
@@ -1405,8 +1477,9 @@ export function combateIntentarHuir() {
 }
 
 export function comprobarEncuentroAlMoverse(zId, x, y, t) {
-  const z = ZONAS[normalizarIdPieza(zId)];
-  if (!z || z.segura) return false;
+  const z = obtenerZonaSegura(zId);
+  if (!z && !esZonaSubsuelo(zId)) return false;
+  if (z && z.segura) return false;
   const prob = probabilidadEncuentroCasilla(zId, t);
   const pct = Math.round(prob * 100);
   if (Math.random() < prob) {
@@ -1415,7 +1488,6 @@ export function comprobarEncuentroAlMoverse(zId, x, y, t) {
   }
   return false;
 }
-
 
 const CONEXIONES_CONTIGUAS = [
   { a: "villa", b: "dunas", bordeA: "norte", bordeB: "sur" },
@@ -1444,7 +1516,7 @@ function resolverTransicionContigua(zId, nx, ny) {
       destinoZona = c.a;
       bordeDestino = c.bordeA;
     }
-    if (!destinoZona || !ZONAS[destinoZona]) continue;
+    if (!destinoZona || !obtenerZonaSegura(destinoZona)) continue;
 
     let destX = Math.max(0, Math.min(19, nx));
     let destY = Math.max(0, Math.min(19, ny));
@@ -1452,19 +1524,19 @@ function resolverTransicionContigua(zId, nx, ny) {
 
     if (bordeDestino === "sur") {
       destY = 19;
-      rumbo = 0; // mirando al norte hacia el interior
+      rumbo = 0;
     } else if (bordeDestino === "norte") {
       destY = 0;
-      rumbo = 2; // mirando al sur hacia el interior
+      rumbo = 2;
     } else if (bordeDestino === "oeste") {
       destX = 0;
-      rumbo = 1; // mirando al este hacia el interior
+      rumbo = 1;
     } else if (bordeDestino === "este") {
       destX = 19;
-      rumbo = 3; // mirando al oeste hacia el interior
+      rumbo = 3;
     }
 
-    const nombreDest = ZONAS[destinoZona]?.nombre || destinoZona;
+    const nombreDest = obtenerZonaSegura(destinoZona)?.nombre || destinoZona;
     return {
       destinoZona: normalizarIdPieza(destinoZona),
       destX,
@@ -1478,7 +1550,7 @@ function resolverTransicionContigua(zId, nx, ny) {
 }
 
 function atravesarBordeContiguo(transicion, conTransicionSuave = true) {
-  if (!transicion || !ZONAS[transicion.destinoZona]) return false;
+  if (!transicion || !obtenerZonaSegura(transicion.destinoZona)) return false;
   const yo = state.yo;
 
   const ejecutarCruce = () => {
@@ -1649,16 +1721,22 @@ export function irCasilla(tx, ty) {
 
 export function cambiarZona(zId) {
   const pId = normalizarIdPieza(zId);
-  if (!ZONAS[pId]) return;
+  if (typeof window !== "undefined" && esZonaSubsuelo(pId) && typeof window.registrarCapasDungeonEnZonas === "function") {
+    try { window.registrarCapasDungeonEnZonas(); } catch (_) {}
+  }
+  const zObj = obtenerZonaSegura(pId);
+  if (!zObj && !esZonaSubsuelo(pId)) return;
   state.enInteriorCasa = false;
   state.yo.zona = pId;
-  state.yo.x = ZONAS[pId].spawn[0];
-  state.yo.y = ZONAS[pId].spawn[1];
+  if (zObj && Array.isArray(zObj.spawn)) {
+    state.yo.x = zObj.spawn[0];
+    state.yo.y = zObj.spawn[1];
+  }
   if (typeof window.mostrarNivel === "function") window.mostrarNivel(2);
   if (typeof window.pintarTodo === "function") window.pintarTodo();
   try { registrarExploracionZonaMaestria(pId, 5); } catch (_) {}
   if (typeof window.logMensaje === "function") {
-    window.logMensaje("Viaje", "Cruzas hacia " + ZONAS[pId].nombre + " (" + ZONAS[pId].continente + ").");
+    window.logMensaje("Viaje", "Cruzas hacia " + (zObj ? zObj.nombre : pId) + (zObj?.continente ? " (" + zObj.continente + ")." : "."));
   }
   guardarPartida();
 }
@@ -1667,9 +1745,16 @@ export function accionCasilla() {
   normalizarFichaJugador();
   _resolviendoTurnoCombate = false;
   const yo = state.yo;
-  const z = ZONAS[normalizarIdPieza(yo.zona)];
+  const pId = normalizarIdPieza(yo.zona);
+  const z = obtenerZonaSegura(pId);
   const info = resolverCasilla(yo.zona, yo.x, yo.y);
   const t = info.tipo;
+
+  if (pId === "subsuelo_1" && yo.x === 10 && yo.y === 1 && typeof window.bajarSiguienteCapaDungeon === "function") {
+    window.bajarSiguienteCapaDungeon();
+    return;
+  }
+
   if (t === "portal") {
     atravesarPortalActual(true);
     return;
@@ -1689,14 +1774,14 @@ export function accionCasilla() {
     return;
   }
   const maxHp = calcularVidaMaxima();
-  if (t === "cantina" || z.segura) {
+  if (t === "cantina" || (z && z.segura)) {
     const bonosEq = calcularBonosEquipo();
     const bonusSab = Math.floor(((yo.atributos.sabiduria || 1) - 1) * 1.5);
     const curacion = (yo.estilo === "Parroquiano" ? 100 : 85) + bonusSab + bonosEq.extraHpDescanso;
     yo.hp = Math.min(maxHp, yo.hp + curacion);
     if (typeof window.pintarTodo === "function") window.pintarTodo();
     if (typeof window.logMensaje === "function") {
-      window.logMensaje("Descanso", yo.nombre + " descansa en " + z.nombre + " y recupera vida (" + yo.hp + "/" + maxHp + " HP).");
+      window.logMensaje("Descanso", yo.nombre + " descansa en " + (z ? z.nombre : pId) + " y recupera vida (" + yo.hp + "/" + maxHp + " HP).");
     }
   } else {
     const enemigoBuscado = elegirEnemigoParaZona(yo.zona);
@@ -1722,7 +1807,7 @@ export function accionCasilla() {
     if (subB) subB.classList.add("hidden");
     escribirLogCombate("<strong>¡Exploraste la zona y encontraste a " + enemigoBuscado.nombre + "!</strong> (Elemento: " + enemigoBuscado.elemento + ", PV: " + enemigoBuscado.maxHp + ").");
     if (typeof window.logMensaje === "function") {
-      window.logMensaje("Explorar", yo.nombre + " explora (" + yo.x + "," + yo.y + ") en " + z.nombre + " y provoca un encuentro con <strong>" + enemigoBuscado.nombre + "</strong>.");
+      window.logMensaje("Explorar", yo.nombre + " explora (" + yo.x + "," + yo.y + ") en " + (z ? z.nombre : pId) + " y provoca un encuentro con <strong>" + enemigoBuscado.nombre + "</strong>.");
     }
     pintarVentanaCombate();
     iniciarAnimacionCombate(enemigoBuscado);
