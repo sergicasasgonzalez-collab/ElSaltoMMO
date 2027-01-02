@@ -466,6 +466,7 @@
         <select id="selEnemigoZona" onchange="actualizarListaEnemigosAdmin()">
           <option value="bosque">Bosque</option>
           <option value="dunas">Dunas</option>
+          <option value="subsuelo">Subsuelo</option>
         </select>
         <select id="selEnemigoExistente" onchange="cargarEnemigoEnEditor()">
           <option value="__nuevo__">+ Nuevo enemigo...</option>
@@ -478,6 +479,11 @@
           <option value="agua">Agua</option>
           <option value="luz">Luz</option>
           <option value="electrico">Eléctrico</option>
+        </select>
+        <select id="selEnemigoHorario" title="Momento en que puede aparecer">
+          <option value="siempre">Día y noche</option>
+          <option value="dia">Solo día</option>
+          <option value="noche">Solo noche</option>
         </select>
         <input id="inpEnemigoHp" type="number" placeholder="HP" style="width:68px;" />
         <input id="inpEnemigoAtq" type="number" placeholder="ATQ" style="width:68px;" />
@@ -754,12 +760,45 @@
   <script src="./js/interiors_manager.js"></script>
   <script src="./js/gathering_manager.js"></script>
   <script type="module" src="./js/maestrias.js"></script>
+  <script type="module" src="./js/dungeons.js"></script>
   <script type="module" src="./js/mapa_nivel3.js"></script>
+  <script>
+    window.normalizarHorarioCriatura = function (raw) {
+      const v = String(raw || "siempre").trim().toLowerCase();
+      if (v === "dia" || v === "día" || v === "day") return "dia";
+      if (v === "noche" || v === "night") return "noche";
+      return "siempre";
+    };
+    window.obtenerFaseDiaActual = function () {
+      try {
+        if (typeof window.__obtenerEstadoReloj === "function") {
+          const st = window.__obtenerEstadoReloj();
+          if (st && (st.fase === "dia" || st.fase === "noche")) return st.fase;
+        }
+      } catch (_) {}
+      return "dia";
+    };
+    window.filtrarEnemigosPorFaseActual = function (pool, faseOpcional) {
+      const arr = Array.isArray(pool) ? pool : [];
+      if (!arr.length) return arr;
+      const fase = (faseOpcional === "dia" || faseOpcional === "noche")
+        ? faseOpcional
+        : window.obtenerFaseDiaActual();
+      const compatibles = arr.filter((en) => {
+        const h = window.normalizarHorarioCriatura(en && (en.momentoDia || en.horario));
+        return h === "siempre" || h === fase;
+      });
+      if (compatibles.length > 0) return compatibles;
+      const siemprePool = arr.filter((en) => window.normalizarHorarioCriatura(en && (en.momentoDia || en.horario)) === "siempre");
+      return siemprePool.length > 0 ? siemprePool : arr;
+    };
+  </script>
   <script type="module">
     import {
       sincronizarTiempoOffline,
       iniciarRelojMundo,
-      actualizarIndicadorRelojHUD
+      actualizarIndicadorRelojHUD,
+      obtenerEstadoReloj
     } from "./js/time_bank.js";
 
     import {
@@ -869,6 +908,8 @@
       if (msg) msg.textContent = res.ok ? `Retirados ${res.cantidad} oro.` : res.motivo;
       renderBancoModal();
     };
+
+    window.__obtenerEstadoReloj = obtenerEstadoReloj;
 
     function arrancarTiempoSiHayPartida() {
       const screenJuego = document.getElementById("screenJuego");
